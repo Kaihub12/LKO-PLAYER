@@ -9,6 +9,7 @@ public partial class MainWindow
     enum EditorMode { Import, Rename, Delete }
     EditorMode _mode;
     bool _saving;
+    CancellationTokenSource? _importCancellation;
     string ActiveName => _library.Label(_active);
 
     void AddCatalog(int number) =>
@@ -175,7 +176,11 @@ public partial class MainWindow
         }
     }
 
-    void OnCancelEdit(object sender, RoutedEventArgs e) => CloseEditor();
+    void OnCancelEdit(object sender, RoutedEventArgs e)
+    {
+        if (_importCancellation is not null) { _importCancellation.Cancel(); EditorFeedback.Text = "Cancelando importação…"; return; }
+        if (!_saving) CloseEditor();
+    }
 
     void CloseEditor()
     {
@@ -223,22 +228,30 @@ public partial class MainWindow
         }
 
         _saving = true;
-        Browse.IsEnabled = ConfirmEdit.IsEnabled = CancelEdit.IsEnabled = Source.IsEnabled = false;
-        EditorFeedback.Text = "Importando canais…";
+        Browse.IsEnabled = ConfirmEdit.IsEnabled = Source.IsEnabled = false;
+        CancelEdit.Content = "Cancelar importação";
+        using var cancellation = new CancellationTokenSource();
+        _importCancellation = cancellation;
+        EditorFeedback.Text = "Lendo lista (até 256 MiB e 250 mil itens)…";
         try
         {
-            var channels = await SourceLoader.LoadAsync(Source.Text.Trim());
+            var source = Source.Text.Trim();
+            var channels = await Task.Run(() => SourceLoader.LoadAsync(source, cancellation.Token), cancellation.Token);
             var store = _store;
-            await Task.Run(() => store.Replace(channels));
+            EditorFeedback.Text = $"Salvando {channels.Count:N0} itens no catálogo…";
+            await Task.Run(() => store.Replace(channels, cancellation.Token), cancellation.Token);
             if (!IsLoaded) return;
             CloseEditor();
             LoadGroups();
             Status.Text = CountLabel(channels.Count, "canal importado.", "canais importados.");
         }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { EditorFeedback.Text = "Importação cancelada. A lista anterior foi mantida."; }
         catch (FormatException ex) { EditorFeedback.Text = ex.Message; }
         catch (Exception ex) { EditorFeedback.Text = ImportError.Describe(ex); }
         finally
         {
+            _importCancellation = null;
+            CancelEdit.Content = "Cancelar";
             Browse.IsEnabled = ConfirmEdit.IsEnabled = CancelEdit.IsEnabled = Source.IsEnabled = true;
             _saving = false;
         }

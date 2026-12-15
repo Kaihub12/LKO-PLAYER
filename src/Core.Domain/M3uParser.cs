@@ -3,14 +3,34 @@ namespace Core.Domain;
 
 public static partial class M3uParser
 {
-    public const int MaxItems = 100_000;
+    public const int MaxItems = 250_000;
     [GeneratedRegex("([\\w-]+)=\"([^\"]*)\"")] private static partial Regex Attr();
 
     public static List<Channel> Parse(TextReader reader)
     {
-        var list = new List<Channel>();
-        string? name = null; string group = "", id = "", type = "";
-        while (reader.ReadLine() is { } raw)
+        var parser = new Parser();
+        while (reader.ReadLine() is { } raw) parser.Add(raw);
+        return parser.Finish();
+    }
+
+    public static async Task<List<Channel>> ParseAsync(IAsyncEnumerable<string> lines, CancellationToken ct = default)
+    {
+        var parser = new Parser();
+        await foreach (var line in lines.WithCancellation(ct).ConfigureAwait(false))
+        {
+            ct.ThrowIfCancellationRequested();
+            parser.Add(line);
+        }
+        ct.ThrowIfCancellationRequested();
+        return parser.Finish();
+    }
+
+    sealed class Parser
+    {
+        readonly List<Channel> list = [];
+        string? name; string group = "", id = "", type = "";
+
+        public void Add(string raw)
         {
             var line = raw.Trim();
             if (line.StartsWith("#EXT-X-"))
@@ -32,13 +52,13 @@ public static partial class M3uParser
             {
                 if (IsAllowed(line))
                 {
-                    if (list.Count >= MaxItems) throw new FormatException("A lista excede 100 mil itens.");
+                    if (list.Count >= MaxItems) throw new FormatException("A lista excede 250 mil itens.");
                     list.Add(new($"{id}|{name}|{group}", name, group, line, id.Trim(), MediaClassifier.Classify(group, line, type)));
                 }
                 name = null; group = id = type = "";
             }
         }
-        return list.Count > 0 ? list : throw new FormatException("Nenhum canal válido encontrado.");
+        public List<Channel> Finish() => list.Count > 0 ? list : throw new FormatException("Nenhum canal válido encontrado.");
     }
 
     public static bool IsAllowed(string url) =>

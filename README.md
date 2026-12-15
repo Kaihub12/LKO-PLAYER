@@ -107,3 +107,7 @@ Durante a reprodução ou pausa, abra **Áudio / CC** para consultar as faixas d
 ### Temporadas e episódios
 
 Na seção Séries, abra **Temporadas e episódios** para navegar por títulos, temporadas e episódios reconhecidos pelos padrões S01E02 ou 1x02 dos nomes originais. A busca usa o título e preserva a categoria selecionada. Itens com numeração não reconhecida continuam na lista convencional, sem temporadas inventadas. Títulos idênticos em categorias distintas não são mesclados. A janela abre o episódio no player interno, mantendo favoritos e progresso individuais. A classificação por metadados específicos de provedores e capas permanece pendente.
+
+### Listas grandes
+
+A importação M3U aceita até 256 MiB e 250 mil itens válidos, com limite de 1 MiB por linha e prazo de cinco minutos para leitura. Os bytes são processados em blocos, sem copiar toda a lista em memória; os itens interpretados ainda ocupam RAM. O botão Cancelar importação interrompe leitura e gravação transacional, preservando o catálogo anterior. O limite de EPG XMLTV não foi alterado.

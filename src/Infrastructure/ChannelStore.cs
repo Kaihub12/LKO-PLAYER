@@ -59,23 +59,34 @@ public partial class ChannelStore
     }
 
     // Troca o catálogo numa única transação: se falhar, o anterior permanece.
-    public void Replace(IEnumerable<Channel> channels)
+    public void Replace(IEnumerable<Channel> channels, CancellationToken token = default)
     {
+        token.ThrowIfCancellationRequested();
         using var db = Open();
         using var tx = db.BeginTransaction();
         Cmd(db, "DELETE FROM series_episodes; DELETE FROM channels; DELETE FROM search").ExecuteNonQuery();
         long id = 0;
+        using var insert = Cmd(db, "INSERT INTO channels(id,key,name,grp,url,tvg_id,media_kind) VALUES($p0,$p1,$p2,$p3,$p4,$p5,$p6); INSERT INTO search(rowid,name,grp) VALUES($p0,$p2,$p3)", 0L, "", "", "", Array.Empty<byte>(), "", 0);
+        insert.Prepare();
         foreach (var ch in channels)
         {
+            token.ThrowIfCancellationRequested();
             id++;
             var kind = ch.Kind == MediaKind.Unknown ? MediaClassifier.Classify(ch.Group, ch.Url) : ch.Kind;
-            Cmd(db, "INSERT INTO channels(id,key,name,grp,url,tvg_id,media_kind) VALUES($p0,$p1,$p2,$p3,$p4,$p5,$p6); INSERT INTO search(rowid,name,grp) VALUES($p0,$p2,$p3)",
-                id, ch.Key, ch.Name, ch.Group, _secret.Protect(ch.Url), ch.TvgId, (int)kind).ExecuteNonQuery();
+            insert.Parameters[0].Value = id;
+            insert.Parameters[1].Value = ch.Key;
+            insert.Parameters[2].Value = ch.Name;
+            insert.Parameters[3].Value = ch.Group;
+            insert.Parameters[4].Value = _secret.Protect(ch.Url);
+            insert.Parameters[5].Value = ch.TvgId;
+            insert.Parameters[6].Value = (int)kind;
+            insert.ExecuteNonQuery();
             if (kind == MediaKind.Series) SaveSeriesEpisode(db, id, ch.Name);
         }
         // Os IDs mudam a cada importação. Só é seguro retomar uma chave ainda única.
         Cmd(db, "DELETE FROM progress WHERE (SELECT COUNT(*) FROM channels WHERE key=progress.key) <> 1")
             .ExecuteNonQuery();
+        token.ThrowIfCancellationRequested();
         tx.Commit();
     }
 
