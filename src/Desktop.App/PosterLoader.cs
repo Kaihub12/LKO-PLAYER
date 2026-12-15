@@ -56,7 +56,8 @@ static class PosterLoader
     }
     static readonly HttpClient Http = new(new HttpClientHandler
     {
-        AllowAutoRedirect = false, UseCookies = false, UseDefaultCredentials = false
+        AllowAutoRedirect = false, UseCookies = false, UseDefaultCredentials = false,
+        AutomaticDecompression = System.Net.DecompressionMethods.GZip | System.Net.DecompressionMethods.Deflate | System.Net.DecompressionMethods.Brotli
     }) { Timeout = Timeout.InfiniteTimeSpan };
 
     public static async Task<ImageSource?> LoadAsync(string? address, CancellationToken token, int dimension = 340, bool allowNetwork = true)
@@ -143,7 +144,8 @@ static class PosterLoader
         {
             if (ArtworkAddress.Accept(address.AbsoluteUri,allowHttp && AllowHttp) is null) return null;
             using var request = new HttpRequestMessage(HttpMethod.Get,address);
-            request.Headers.Accept.ParseAdd("image/jpeg, image/png, image/webp, */*;q=0.1");
+            request.Headers.Accept.ParseAdd("image/jpeg, image/png, image/webp, image/*;q=0.8, */*;q=0.1");
+            request.Headers.UserAgent.ParseAdd("LKO-PLAYER/0.22.0");
             var response = await Http.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,token).ConfigureAwait(false);
             if ((int)response.StatusCode is not (301 or 302 or 303 or 307 or 308)) return response;
             var next = ArtworkAddress.Redirect(address,response.Headers.Location,allowHttp && AllowHttp);

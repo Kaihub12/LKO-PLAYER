@@ -363,3 +363,7 @@ categorias, pesquisa assíncrona com atraso de 250 ms, favoritos, histórico (fi
 ## 0.21.1 — Cobertura e benchmark
 
 - Acrescentados dois testes de integração com servidor sintético: prioridade da busca e retomada após reabrir SQLite, preservação de favoritos/histórico/progresso, e consulta compartilhada. Benchmark de 60 séries com atraso artificial de 15 ms por detalhe compara tempo para catálogo disponível e seleção; não é benchmark de provedor real. Filtros antecipados na agregação; CI pendente. A versão só deve ser distribuída após CI aprovada.
+
+## 0.22.0 — Hotfix de capas
+
+- CI 0.21.1 falhou em CS8999 no literal SQL de ChannelStore.Series.cs (run 49675128280). Corrigida a indentação e montagem de filtros; confirmação depende da nova CI. Capas automáticas e HTTP continuam opt-in, com oferta ao finalizar importação. M3U remoto resolve caminhos relativos sem herdar query; detalhes VOD examinam info, movie_data e raiz. Decoder existente preservado. Sem teste real no provedor e sem SDK local.

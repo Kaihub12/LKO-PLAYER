@@ -49,7 +49,8 @@ public static class SourceLoader
             if (response.Content.Headers.ContentLength > MaxBytes) throw TooLarge();
             await using var stream = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
             timeout.CancelAfter(Timeout.InfiniteTimeSpan);
-            await foreach (var channel in M3uParser.ParseItemsAsync(ReadLines(stream, MaxBytes, ct, response.Content.Headers.ContentLength, progress), ct).ConfigureAwait(false))
+            await foreach (var channel in M3uParser.ParseItemsAsync(ReadLines(stream, MaxBytes, ct, response.Content.Headers.ContentLength, progress), ct,
+                response.RequestMessage?.RequestUri ?? new Uri(location)).ConfigureAwait(false))
                 yield return channel;
             yield break;
         }

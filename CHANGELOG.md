@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.22.0 — Correção de capas e compilação (15/12/2026)
+
+- Oferta explícita de ativar capas na importação, incluindo HTTP somente após consentimento; M3U remoto resolve caminhos relativos sem herdar credenciais. Fallback VOD consulta campos de info, movie_data e raiz. Aceita compressão HTTP e identifica cliente de imagens.
+- Corrige CS8999 da CI 0.21.1. Testes novos de compatibilidade e CI pendentes; não validado no provedor real.
+
 ## 0.21.1 — Testes e medições híbridas (15/12/2026)
 
 - Testes de prioridade de busca, persistência, deduplicação, favoritos, histórico e progresso; benchmark sintético de 60 séries com latência artificial, ao lado do benchmark de 50 mil itens.

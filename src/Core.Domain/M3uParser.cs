@@ -25,9 +25,9 @@ public static partial class M3uParser
     }
 
     public static async IAsyncEnumerable<Channel> ParseItemsAsync(IAsyncEnumerable<string> lines,
-        [EnumeratorCancellation] CancellationToken ct = default)
+        [EnumeratorCancellation] CancellationToken ct = default, Uri? artworkBase = null)
     {
-        var parser = new Parser();
+        var parser = new Parser(artworkBase);
         await foreach (var line in lines.WithCancellation(ct).ConfigureAwait(false))
         {
             ct.ThrowIfCancellationRequested();
@@ -37,7 +37,7 @@ public static partial class M3uParser
         parser.Finish();
     }
 
-    sealed class Parser
+    sealed class Parser(Uri? artworkBase = null)
     {
         int count;
         string? name; string group = "", id = "", type = "", artwork = "";
@@ -59,7 +59,7 @@ public static partial class M3uParser
                 group = attrs.GetValueOrDefault("group-title", "");
                 id = attrs.GetValueOrDefault("tvg-id", "");
                 type = attrs.GetValueOrDefault("tvg-type", attrs.GetValueOrDefault("type", ""));
-                artwork = ArtworkAddress.FromAttributes(attrs) ?? "";
+                artwork = ArtworkAddress.FromAttributes(attrs,artworkBase) ?? "";
                 metadata = ContentMetadata.FromSource(attrs.GetValueOrDefault("tvg-description",
                     attrs.GetValueOrDefault("description", "")), attrs.GetValueOrDefault("tvg-year", attrs.GetValueOrDefault("year", "")));
                 if (metadata.Synopsis.Length == 0 && metadata.Year is null) metadata = null;

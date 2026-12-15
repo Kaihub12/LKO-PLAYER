@@ -72,30 +72,26 @@ public partial class ChannelStore
                 """ + (group.Length>0 ? " AND c.grp=$p1" : ""), (int)MediaKind.Series, group);
             ungrouped = Convert.ToInt64(count.ExecuteScalar());
         }
+        var episodeFilter = (normalized.Length>0 ? " AND instr(s.normalized_title,$p0)>0" : "") +
+            (group.Length>0 ? " AND c.grp=$p1" : "") +
+            (favorites ? " AND EXISTS(SELECT 1 FROM series_favorites f WHERE f.series_title=s.series_title AND f.grp=c.grp)" : "");
+        var basicFilter = (normalized.Length>0 ? " AND instr(normalized,$p0)>0" : "") +
+            (group.Length>0 ? " AND grp=$p1" : "") +
+            (favorites ? " AND EXISTS(SELECT 1 FROM series_favorites f WHERE f.series_title=deferred_series.title AND f.grp=deferred_series.grp)" : "");
         using var cmd = Cmd(db, """
             WITH titles AS (
                 SELECT s.series_title AS title,c.grp,s.normalized_title AS normalized,
                     COUNT(*) AS episodes,COUNT(DISTINCT s.season) AS seasons
                 FROM series_episodes s JOIN channels c ON c.id=s.channel_id
                 WHERE 1=1
-                """ + (normalized.Length>0 ? " AND instr(s.normalized_title,$p0)>0" : "") +
-                (group.Length>0 ? " AND c.grp=$p1" : "") + (favorites ? " AND EXISTS(SELECT 1 FROM series_favorites f WHERE f.series_title=s.series_title AND f.grp=c.grp)" : "") + """
-                
+            """ + episodeFilter + "\n" + """
                 GROUP BY s.series_title,c.grp
                 UNION ALL
-                SELECT title,grp,normalized,0,0 FROM deferred_series
-                WHERE 1=1
-                """ + (normalized.Length>0 ? " AND instr(normalized,$p0)>0" : "") +
-                (group.Length>0 ? " AND grp=$p1" : "") + (favorites ? " AND EXISTS(SELECT 1 FROM series_favorites f WHERE f.series_title=deferred_series.title AND f.grp=deferred_series.grp)" : "") + """
-                
+                SELECT title,grp,normalized,0,0 FROM deferred_series WHERE 1=1
+            """ + basicFilter + "\n" + """
             )
             SELECT t.title,t.grp,MAX(t.episodes),MAX(t.seasons),sf.series_title IS NOT NULL
             FROM titles t LEFT JOIN series_favorites sf ON sf.series_title=t.title AND sf.grp=t.grp
-            WHERE 1=1
-            """ + (favorites ? " AND sf.series_title IS NOT NULL" : "") +
-            (normalized.Length>0 ? " AND instr(t.normalized,$p0)>0" : "") +
-            (group.Length>0 ? " AND t.grp=$p1" : "") + """
-            
             GROUP BY t.title,t.grp ORDER BY t.normalized,t.title,t.grp
             LIMIT $p2 OFFSET $p3
             """,normalized,group,SeriesPageSize+1,offset);

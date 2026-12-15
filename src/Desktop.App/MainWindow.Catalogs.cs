@@ -412,6 +412,7 @@ public partial class MainWindow
                 cancellation.Token, progress, finish, remember ? source : null), cancellation.Token);
             if (!IsLoaded) return;
             CloseEditor();
+            OfferArtworkAfterImport(source);
             LoadGroups();
             Status.Text = CountLabel(count, "item importado.", "itens importados.");
         }

@@ -78,15 +78,23 @@ public static partial class XtreamApiSource
             acquired = true;
             var uri = new Uri(location);
             using var doc = await Document(client ?? Http,uri,DetailLimit,timeout.Token).ConfigureAwait(false);
-            if (!doc.RootElement.TryGetProperty("info",out var info) || info.ValueKind != System.Text.Json.JsonValueKind.Object)
+            var root=doc.RootElement;
+            if(root.ValueKind!=System.Text.Json.JsonValueKind.Object) return null;
+            root.TryGetProperty("info",out var info);
+            root.TryGetProperty("movie_data",out var movieData);
+            string[] fields=["movie_image","cover_big","cover","stream_icon","poster","image","poster_url","cover_url","logo","icon"];
+            var artwork = Artwork(info,uri,fields);
+            if(artwork.Length==0) artwork=Artwork(movieData,uri,fields);
+            if(artwork.Length==0) artwork=Artwork(root,uri,fields);
+            string Pick(string field)
             {
-                if (client is null) VodFailures.Put(key,new(null,DateTimeOffset.UtcNow.AddMinutes(2)),128);
-                return null;
+                foreach(var item in new[]{info,movieData,root})
+                    if(Field(item,field) is { Length: > 0 } value) return value;
+                return "";
             }
-            var artwork = Artwork(info,uri,"movie_image","cover_big","cover","stream_icon","poster","image");
             var metadata = ContentMetadata.FromSource(
-                Field(info,"plot") is { Length: > 0 } plot ? plot : Field(info,"description"),
-                Field(info,"year") is { Length: > 0 } year ? year : Field(info,"releasedate").Split('-')[0]);
+                Pick("plot") is { Length: > 0 } plot ? plot : Pick("description"),
+                Pick("year") is { Length: > 0 } year ? year : Pick("releasedate").Split('-')[0]);
             var result = new ProviderMovieInfo(artwork,metadata);
             if (client is null && (artwork.Length>0 || metadata.Synopsis.Length>0 || metadata.Year is not null))
                 VodCache.Put(key,new(result,DateTimeOffset.UtcNow.AddMinutes(15)),256L+2L*(artwork.Length+metadata.Synopsis.Length));

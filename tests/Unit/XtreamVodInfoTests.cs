@@ -32,6 +32,20 @@ public sealed class XtreamVodInfoTests
                 """{"info":{"movie_image":"/images/poster.jpg","plot":"Sinopse","releasedate":"2024-01-02"}}""") });
         }
     }
+    sealed class Alternate : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken ct) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content=new StringContent(
+                """{"info":{"plot":"Sinopse"},"movie_data":{"stream_icon":"images/poster.webp","year":"2024"}}""") });
+    }
+    [Fact] public async Task Consulta_capa_alternativa_em_movie_data()
+    {
+        using var client=new HttpClient(new Alternate());
+        var info=Assert.IsType<ProviderMovieInfo>(await XtreamApiSource.FetchMovieInfoAsync(Source,Movie,false,client:client));
+        Assert.Equal("https://example.test/base/images/poster.webp",info.Artwork);
+        Assert.Equal(2024,info.Metadata.Year);
+    }
+
     [Fact] public async Task Consulta_detalhes_quando_solicitado()
     {
         using var client = new HttpClient(new Fake());

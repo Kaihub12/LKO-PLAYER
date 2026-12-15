@@ -53,6 +53,8 @@ public sealed class ArtworkCompatibilityTests
 
     [Theory]
     [InlineData("/images/poster.jpg","https://example.test/images/poster.jpg")]
+    [InlineData("images/poster.jpg","https://example.test/images/poster.jpg")]
+    [InlineData("?username=u&password=p",null)]
     [InlineData("//cdn.example.test/poster.jpg","https://cdn.example.test/poster.jpg")]
     [InlineData("http://example.test/poster.jpg","http://example.test/poster.jpg")]
     [InlineData("file:///tmp/img",null)]
@@ -62,6 +64,22 @@ public sealed class ArtworkCompatibilityTests
     {
         var endpoint = new Uri("https://example.test/player_api.php?username=u&password=p");
         Assert.Equal(expected,ArtworkAddress.ResolveProvider(address,endpoint));
+    }
+
+    [Fact]
+    public async Task M3u_remoto_resolve_capa_relativa_sem_credenciais()
+    {
+        async IAsyncEnumerable<string> Lines()
+        {
+            await Task.Yield();
+            yield return "#EXTM3U";
+            yield return "#EXTINF:-1 tvg-logo=\"images/poster.webp\",Filme";
+            yield return "https://example.test/movie/1";
+        }
+        var rows=new List<Channel>();
+        await foreach(var row in M3uParser.ParseItemsAsync(Lines(),artworkBase:new Uri("https://example.test/base/get.php?username=u&password=p")))
+            rows.Add(row);
+        Assert.Equal("https://example.test/base/images/poster.webp",Assert.Single(rows).Artwork);
     }
 
     [Fact]

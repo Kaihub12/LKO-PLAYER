@@ -20,6 +20,23 @@ public partial class MainWindow
         ImportBar.Style = (Style)FindResource(_performance.Animate ? "ImportProgressBar" : "EconomyImportProgressBar");
     }
 
+    void OfferArtworkAfterImport(string source)
+    {
+        bool httpSource = Uri.TryCreate(source,UriKind.Absolute,out var uri) && uri.Scheme == Uri.UriSchemeHttp;
+        if (_performance.AutomaticArtwork && (!httpSource || _performance.AllowHttpArtwork)) return;
+        var prompt = httpSource
+            ? "Carregar automaticamente capas e logos das listas, incluindo imagens HTTP sem criptografia? Use somente fontes confiáveis. Você pode desativar em Desempenho."
+            : "Carregar automaticamente capas e logos HTTPS fornecidos pelas listas? Você pode desativar em Desempenho.";
+        if (MessageBox.Show(this,prompt,"Capas e logos",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        var next = _performance with { AutomaticArtwork=true, AllowHttpArtwork=_performance.AllowHttpArtwork || httpSource };
+        try { PerformanceSettings.Save(_settingsFolder,next); }
+        catch (Exception) { return; }
+        _performance=next;
+        PosterLoader.ClearFailures();
+        XtreamApiSource.ClearMovieInfoFailures();
+        ApplyPerformanceMode();
+    }
+
     void OnPerformanceSettings(object sender, RoutedEventArgs e)
     {
         if (_saving) return;

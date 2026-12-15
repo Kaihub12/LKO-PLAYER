@@ -13,11 +13,12 @@ public static class ArtworkAddress
         return uri.AbsoluteUri;
     }
 
-    static readonly string[] Fields = ["tvg-logo","tvg-cover","cover","cover_big","poster","stream_icon","movie_image","movie-image","logo","icon","image"];
-    public static string? FromAttributes(IReadOnlyDictionary<string,string> attrs)
+    static readonly string[] Fields = ["tvg-logo","tvg-cover","cover","cover_big","poster","stream_icon","movie_image","movie-image","logo","icon","image","tvg_logo","tvg-art","tvg-poster","poster_url","cover_url"];
+    public static string? FromAttributes(IReadOnlyDictionary<string,string> attrs,Uri? endpoint = null)
     {
         foreach (var key in Fields)
-            if (attrs.TryGetValue(key,out var value) && Accept(value,allowHttp:true) is { } address)
+            if (attrs.TryGetValue(key,out var value) &&
+                (endpoint is null ? Accept(value,allowHttp:true) : ResolveProvider(value,endpoint)) is { } address)
                 return address;
         return null;
     }
@@ -29,8 +30,11 @@ public static class ArtworkAddress
         if (Accept(value,allowHttp:true) is { } absolute) return absolute;
         if (string.IsNullOrWhiteSpace(value) || value.Length > 4096) return null;
         var relative = value.Trim();
-        if (!relative.StartsWith("/",StringComparison.Ordinal) || relative.Contains('\\')) return null;
-        if (!Uri.TryCreate(endpoint,relative,out var target)) return null;
+        if (relative.Contains('\\') || relative.StartsWith("?",StringComparison.Ordinal) ||
+            relative.StartsWith("#",StringComparison.Ordinal) || relative.Contains(':')) return null;
+        // Aceitar caminhos relativos à raiz e à pasta da API/lista, sem herdar a query.
+        var clean = new UriBuilder(endpoint) { Query="", Fragment="", UserName="", Password="" }.Uri;
+        if (!Uri.TryCreate(clean,relative,out var target)) return null;
         if (endpoint.Scheme == Uri.UriSchemeHttps && target.Scheme != Uri.UriSchemeHttps) return null;
         return Accept(target.AbsoluteUri,allowHttp:true);
     }
