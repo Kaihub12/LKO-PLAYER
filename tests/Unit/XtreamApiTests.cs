@@ -20,7 +20,7 @@ public sealed class XtreamApiTests
                 "get_live_categories" => """[{"category_id":"1","category_name":"Notícias"}]""",
                 "get_live_streams" => """[{"stream_id":11,"name":"Canal","category_id":1,"stream_icon":"https://example.test/logo.png","epg_channel_id":"epg"}]""",
                 "get_vod_categories" => """[{"category_id":2,"category_name":"Drama"}]""",
-                "get_vod_streams" => """[{"stream_id":"22","name":"Filme","category_id":"2","container_extension":"mp4","stream_icon":"https://example.test/poster.jpg","plot":"Sinopse","year":"2020"}]""",
+                "get_vod_streams" => """[{"stream_id":"22","name":"Filme","category_id":"2","container_extension":"mp4","stream_icon":"","movie_image":"/images/poster.jpg","plot":"Sinopse","year":"2020"}]""",
                 "get_series_categories" => """[{"category_id":"3","category_name":"Séries"}]""",
                 "get_series" => """[{"series_id":33,"name":"Série","category_id":"3","cover":"https://example.test/cover.jpg"}]""",
                 "get_series_info" => """{"info":{"plot":"História"},"episodes":{"1":[{"id":"44","episode_num":2,"title":"Piloto","container_extension":"mkv"}]}}""",
@@ -42,6 +42,7 @@ public sealed class XtreamApiTests
         Assert.Equal("Notícias",rows[0].Group);
         Assert.Equal("epg",rows[0].TvgId);
         Assert.Equal("https://example.test/base/live/u%26x/p%2Bq/11.ts",rows[0].Url);
+        Assert.Equal("https://example.test/images/poster.jpg",rows[1].Artwork);
         Assert.Equal("Sinopse",rows[1].Metadata!.Synopsis);
         Assert.Equal(2020,rows[1].Metadata!.Year);
         Assert.Equal("https://example.test/cover.jpg",rows[2].Artwork);

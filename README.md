@@ -11,7 +11,7 @@ TV ao vivo, filmes, séries e organização local da sua biblioteca.
 [![.NET](https://img.shields.io/badge/.NET-10-512BD4?style=flat-square)](#desenvolvimento)
 [![Build](https://github.com/Kaihub12/LKO-PLAYER/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/Kaihub12/LKO-PLAYER/actions/workflows/build.yml)
 
-[![Baixar ZIP Windows x64](https://img.shields.io/badge/BAIXAR_ZIP-Windows_x64-8B5CF6?style=for-the-badge)](https://github.com/Kaihub12/LKO-PLAYER/actions/runs/49666108258/artifacts/16938763911)
+[![Baixar ZIP Windows x64](https://img.shields.io/badge/BAIXAR_ZIP-Windows_x64-8B5CF6?style=for-the-badge)](https://github.com/Kaihub12/LKO-PLAYER/releases/download/v0.10.0/LKO-PLAYER-0.10.0-win-x64.zip)
 
 [**Releases**](https://github.com/Kaihub12/LKO-PLAYER/releases) · [Instalação](#baixar-para-windows) · [Recursos](#recursos) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)
 
@@ -34,11 +34,11 @@ Um player independente para organizar e reproduzir suas fontes autorizadas, sem 
 
 **LKO PLAYER 0.10.0 — pré-estável, Windows x64**
 
-[**Baixar ZIP compilado (184 MB)**](https://github.com/Kaihub12/LKO-PLAYER/actions/runs/49666108258/artifacts/16938763911) · [Releases oficiais](https://github.com/Kaihub12/LKO-PLAYER/releases) · [CI aprovada](https://github.com/Kaihub12/LKO-PLAYER/actions/runs/49666108258)
+[**Baixar ZIP compilado (184 MB)**](https://github.com/Kaihub12/LKO-PLAYER/releases/download/v0.10.0/LKO-PLAYER-0.10.0-win-x64.zip) · [Releases oficiais](https://github.com/Kaihub12/LKO-PLAYER/releases) · [CI aprovada](https://github.com/Kaihub12/LKO-PLAYER/actions/runs/49666108258)
 
 O ZIP contém o aplicativo compilado, runtime .NET, LibVLC, instalador e manifesto SHA-256. Não é o ZIP do código-fonte.
 
-1. Baixe o pacote da release, quando publicada, ou o ZIP da CI (requer conta GitHub).
+1. Baixe o ZIP da release oficial ou consulte os builds de desenvolvimento na CI.
 2. Extraia o ZIP inteiro em uma pasta.
 3. Abra **Desktop.App.exe** ou instale conforme a seção abaixo.
 

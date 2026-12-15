@@ -67,3 +67,20 @@ Validar todos os itens P0 aplicáveis, inclusive execução e reprodução real 
 - 0.10.0: backup/restauração por lista e distribuição manual versionada. Ainda faltam backup global/configurações, assinatura confiável, atualização automática segura (opcional), inspeção Windows em hardware real e aceite de 8 h. Não declarar 1.0.0 estável.
 
 - 0.10.1: priorizar falha relatada ao abrir Filmes. Corrigir binding de progresso e reagrupamento durante layout; validar galeria populada na CI e com catálogo real. Capas continuam pendentes.
+
+## Ciclo de dez entregas após 0.10.1 (prioridade solicitada em 15/12/2026)
+
+| Entrega planejada | Escopo | Aceite mínimo |
+|---|---|---|
+| 0.11.0 | Smart Artwork — campos, compatibilidade de URL e configuração visível | Testes sintéticos e CI Windows, verificar capas reais sem prometer compatibilidade universal |
+| 0.12.0 | Xtream VOD Info sob demanda | get_vod_info só quando necessário; sem N+1 na importação; cache, timeout e segurança |
+| 0.13.0 | Artwork Reliability | cache negativo temporário, retry limitado, diagnóstico sem segredos, fallback opcional de metadados documentado (sem chaves embutidas) |
+| 0.14.0 | Fast Catalog | medir importação e busca, reduzir gargalos de listas grandes e séries sem perda de dados |
+| 0.15.0 | Purple Cinema UI | corrigir cortes e escalas, navegação responsiva, teclado e smoke WPF preenchido |
+| 0.16.0 | Player Reliability | seek, buffering, retomada, erros, reconexão e testes de formatos autorizados |
+| 0.17.0 | Live TV & Search | EPG, pesquisa unificada, atualização de fontes com rollback |
+| 0.18.0 | Backup Library | exportação/restauração multi-lista e preferências, sem sobrescrever dados |
+| 0.19.0 | Distribution | ZIP oficial por versão aprovada, integridade, instalação/rollback e assinatura quando disponível |
+| 0.20.0 | Release Readiness | matriz P0, testes de carga, estabilidade, acessibilidade e aceite real quando possível |
+
+Sequência proposta, ajustável à CI e a regressões. Antes de lançar próxima entrega, validar hotfix 0.10.1 e corrigir qualquer falha crítica. Versões sem CI aprovada não recebem release; não declarar 1.0.0 até cumprir todos os P0. Não criar dez versões vazias; cada versão representa uma mudança funcional verificável.

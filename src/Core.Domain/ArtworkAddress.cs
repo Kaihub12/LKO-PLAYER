@@ -13,13 +13,26 @@ public static class ArtworkAddress
         return uri.AbsoluteUri;
     }
 
-    static readonly string[] Fields = ["tvg-logo","tvg-cover","cover","cover_big","poster","stream_icon","logo","image"];
+    static readonly string[] Fields = ["tvg-logo","tvg-cover","cover","cover_big","poster","stream_icon","movie_image","movie-image","logo","icon","image"];
     public static string? FromAttributes(IReadOnlyDictionary<string,string> attrs)
     {
         foreach (var key in Fields)
             if (attrs.TryGetValue(key,out var value) && Accept(value,allowHttp:true) is { } address)
                 return address;
         return null;
+    }
+
+    // API pode fornecer caminho absoluto no servidor ou URL sem esquema.
+    // Não carregar credenciais da query da API junto com a imagem.
+    public static string? ResolveProvider(string? value,Uri endpoint)
+    {
+        if (Accept(value,allowHttp:true) is { } absolute) return absolute;
+        if (string.IsNullOrWhiteSpace(value) || value.Length > 4096) return null;
+        var relative = value.Trim();
+        if (!relative.StartsWith("/",StringComparison.Ordinal) || relative.Contains('\\')) return null;
+        if (!Uri.TryCreate(endpoint,relative,out var target)) return null;
+        if (endpoint.Scheme == Uri.UriSchemeHttps && target.Scheme != Uri.UriSchemeHttps) return null;
+        return Accept(target.AbsoluteUri,allowHttp:true);
     }
 
     public static Uri? Redirect(Uri current, Uri? location, bool allowHttp)

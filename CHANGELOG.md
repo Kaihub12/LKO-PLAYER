@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.0 — Smart Artwork: compatibilidade de fontes (15/12/2026)
+
+- Mais campos de capas M3U e Xtream JSON, caminhos relativos à raiz e URLs sem esquema na API, sem copiar query de autenticação.
+- Atalho de configurações de capas na home e indicação explícita de bloqueio HTTP/consentimento. Mantém rede optativa, cache e limites existentes.
+- Seis casos de resolução de URL e teste Xtream ampliado. CI pendente; sem teste com provedor real.
+
 ## 0.10.1 — Correção de galeria (15/12/2026)
 
 - Binding unidirecional explícito na barra de progresso dos pôsteres, evitando escrita em propriedade calculada somente de leitura.

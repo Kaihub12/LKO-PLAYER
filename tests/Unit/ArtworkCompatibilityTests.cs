@@ -51,6 +51,19 @@ public sealed class ArtworkCompatibilityTests
         finally { folder.Delete(true); }
     }
 
+    [Theory]
+    [InlineData("/images/poster.jpg","https://example.test/images/poster.jpg")]
+    [InlineData("//cdn.example.test/poster.jpg","https://cdn.example.test/poster.jpg")]
+    [InlineData("http://example.test/poster.jpg","http://example.test/poster.jpg")]
+    [InlineData("file:///tmp/img",null)]
+    [InlineData("/\\evil.test/img",null)]
+    [InlineData("https://user:pass@example.test/img",null)]
+    public void Resolve_imagem_do_provedor_sem_copiar_query(string address,string? expected)
+    {
+        var endpoint = new Uri("https://example.test/player_api.php?username=u&password=p");
+        Assert.Equal(expected,ArtworkAddress.ResolveProvider(address,endpoint));
+    }
+
     [Fact]
     public void Enderecos_e_redirecionamentos()
     {

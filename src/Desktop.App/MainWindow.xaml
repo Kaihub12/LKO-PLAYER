@@ -113,6 +113,10 @@
                     </StackPanel>
                   </Grid>
                 </Border>
+                <DockPanel x:Name="ArtworkSetup" Margin="0,14,0,0">
+                  <Button DockPanel.Dock="Right" Content="Configurar capas" Style="{StaticResource Ghost}" Click="OnPerformanceSettings" Margin="8,0,0,0"/>
+                  <TextBlock x:Name="ArtworkSetupText" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{StaticResource ThemeMuted}" FontSize="13"/>
+                </DockPanel>
                 <StackPanel x:Name="ContinueShelf" Visibility="Collapsed" Margin="0,24,0,0">
                   <TextBlock Text="Continuar assistindo" FontSize="22" FontWeight="SemiBold" Margin="0,0,0,12"/>
                   <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">

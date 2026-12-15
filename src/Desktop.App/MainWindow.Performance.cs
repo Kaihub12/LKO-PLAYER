@@ -12,6 +12,9 @@ public partial class MainWindow
     void ApplyPerformanceMode()
     {
         PosterLoader.Configure(_settingsFolder, _performance);
+        ArtworkSetup.Visibility = !_performance.AutomaticArtwork || !_performance.AllowHttpArtwork ? Visibility.Visible : Visibility.Collapsed;
+        ArtworkSetupText.Text = !_performance.AutomaticArtwork ? "Capas automáticas desativadas. Configure para carregar as imagens fornecidas pela lista." :
+            "Capas HTTPS ativadas. Se seu provedor usa HTTP, habilite essa opção somente se confiar na fonte.";
         PerformanceNav.Content = _performance.Economy ? "Desempenho · Eco" : "Desempenho";
         ImportBar.BeginAnimation(System.Windows.Controls.Primitives.RangeBase.ValueProperty, null);
         ImportBar.Style = (Style)FindResource(_performance.Animate ? "ImportProgressBar" : "EconomyImportProgressBar");

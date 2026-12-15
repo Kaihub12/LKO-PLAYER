@@ -105,8 +105,13 @@ public static class XtreamApiSource
     }
     static ContentMetadata Metadata(JsonElement item) =>
         ContentMetadata.FromSource(Field(item,"plot"),Field(item,"year"));
-    static string Artwork(JsonElement item,string field) =>
-        ArtworkAddress.Accept(Field(item,field),allowHttp:true) ?? "";
+    static string Artwork(JsonElement item,Uri endpoint,params string[] fields)
+    {
+        foreach (var field in fields)
+            if (ArtworkAddress.ResolveProvider(Field(item,field),endpoint) is { } address)
+                return address;
+        return "";
+    }
 
     public static async IAsyncEnumerable<Channel> StreamAsync(string location,
         [EnumeratorCancellation] CancellationToken ct = default,
@@ -148,7 +153,7 @@ public static class XtreamApiSource
                     if (++count > M3uParser.MaxItems) throw TooMany();
                     yield return new Channel($"xtream|{prefix}|{id}",title,group,
                         access.Media(kind == MediaKind.Live ? "live" : "movie",id,ext),tvg,kind,
-                        Artwork(item,"stream_icon"),Metadata(item));
+                        Artwork(item,access.Endpoint,"stream_icon","movie_image","cover_big","cover","poster","icon","logo","image"),Metadata(item));
                     continue;
                 }
                 var seriesId = Id(item,"series_id");
@@ -158,11 +163,11 @@ public static class XtreamApiSource
                 if (!root.TryGetProperty("episodes",out var seasons) ||
                     seasons.ValueKind is not (JsonValueKind.Object or JsonValueKind.Array))
                     throw new FormatException("Episódios ausentes na resposta Xtream.");
-                var artwork = Artwork(item,"cover");
+                var artwork = Artwork(item,access.Endpoint,"cover","cover_big","stream_icon","poster","movie_image","image");
                 var metadata = Metadata(item);
                 if (root.TryGetProperty("info",out var info))
                 {
-                    if (Artwork(info,"cover") is { Length: > 0 } cover) artwork = cover;
+                    if (Artwork(info,access.Endpoint,"cover","cover_big","stream_icon","poster","movie_image","image") is { Length: > 0 } cover) artwork = cover;
                     var more = Metadata(info);
                     metadata = new(more.Synopsis.Length > 0 ? more.Synopsis : metadata.Synopsis,more.Year ?? metadata.Year);
                 }
