@@ -178,7 +178,16 @@ public partial class MainWindow
 
     void OnCancelEdit(object sender, RoutedEventArgs e)
     {
-        if (_importCancellation is not null) { _importCancellation.Cancel(); EditorFeedback.Text = "Cancelando importação…"; return; }
+        if (_importCancellation is not null)
+        {
+            _importCancellation.Cancel();
+            ImportPhase.Text = "Cancelando…";
+            ImportPercent.Text = "";
+            ImportBar.IsIndeterminate = true;
+            ImportDetail.Text = "Desfazendo alterações ainda não confirmadas.";
+            CancelEdit.IsEnabled = false;
+            return;
+        }
         if (!_saving) CloseEditor();
     }
 
@@ -232,7 +241,20 @@ public partial class MainWindow
         CancelEdit.Content = "Cancelar importação";
         using var cancellation = new CancellationTokenSource();
         _importCancellation = cancellation;
-        EditorFeedback.Text = "Importando lista (até 1 GiB e 2 milhões de itens)…";
+        EditorFeedback.Text = "";
+        EntryFields.Visibility = Visibility.Collapsed;
+        ConfirmEdit.Visibility = Visibility.Collapsed;
+        ImportPanel.Visibility = Visibility.Visible;
+        ImportPhase.Text = "Conectando à fonte…";
+        ImportItems.Text = "0 itens";
+        ImportBytes.Text = "";
+        ImportPercent.Text = "";
+        ImportDetail.Text = "Aguardando resposta ou abertura do arquivo.";
+        ImportBar.BeginAnimation(System.Windows.Controls.Primitives.RangeBase.ValueProperty, null);
+        ImportBar.Value = 0;
+        ImportBar.IsIndeterminate = true;
+        bool finalizing = false;
+        bool IsCurrent() => ReferenceEquals(_importCancellation, cancellation) && !cancellation.IsCancellationRequested && IsLoaded;
         try
         {
             var source = Source.Text.Trim();
@@ -240,11 +262,42 @@ public partial class MainWindow
             // Progress captura a thread da interface e publica só a cada 2 mil itens.
             var progress = new Progress<long>(count =>
             {
-                if (ReferenceEquals(_importCancellation, cancellation) && !cancellation.IsCancellationRequested && IsLoaded)
-                    EditorFeedback.Text = $"Processando {count:N0} itens…";
+                if (IsCurrent() && !finalizing) ImportItems.Text = $"{count:N0} itens processados";
             });
-            var count = await Task.Run(() => store.ReplaceAsync(SourceLoader.StreamAsync(source, cancellation.Token),
-                cancellation.Token, progress), cancellation.Token);
+            var bytes = new Progress<ImportReadProgress>(read =>
+            {
+                if (!IsCurrent() || finalizing) return;
+                ImportPhase.Text = "Importando conteúdos";
+                ImportDetail.Text = "Lendo a lista e organizando os itens no banco de dados.";
+                ImportBytes.Text = read.TotalBytes is > 0
+                    ? $"{read.Bytes / 1048576d:N1} / {read.TotalBytes.Value / 1048576d:N1} MiB"
+                    : $"{read.Bytes / 1048576d:N1} MiB";
+                if (read.Percent is double percent)
+                {
+                    ImportBar.IsIndeterminate = false;
+                    double target = Math.Min(percent, 99);
+                    ImportPercent.Text = $"{target:0}% da leitura";
+                    ImportBar.BeginAnimation(System.Windows.Controls.Primitives.RangeBase.ValueProperty,
+                        new System.Windows.Media.Animation.DoubleAnimation(target, TimeSpan.FromMilliseconds(180)));
+                }
+                else
+                {
+                    ImportPercent.Text = "";
+                    ImportBar.IsIndeterminate = true;
+                }
+            });
+            var finish = new Progress<long>(n =>
+            {
+                if (!IsCurrent()) return;
+                finalizing = true;
+                ImportItems.Text = $"{n:N0} itens processados";
+                ImportPhase.Text = "Finalizando biblioteca";
+                ImportPercent.Text = "";
+                ImportBar.IsIndeterminate = true;
+                ImportDetail.Text = "Conferindo posições salvas e confirmando a transação.";
+            });
+            var count = await Task.Run(() => store.ReplaceAsync(SourceLoader.StreamAsync(source, cancellation.Token, bytes),
+                cancellation.Token, progress, finish), cancellation.Token);
             if (!IsLoaded) return;
             CloseEditor();
             LoadGroups();
@@ -256,6 +309,10 @@ public partial class MainWindow
         finally
         {
             _importCancellation = null;
+            ImportPanel.Visibility = Visibility.Collapsed;
+            ImportBar.IsIndeterminate = false;
+            ImportBar.BeginAnimation(System.Windows.Controls.Primitives.RangeBase.ValueProperty, null);
+            EntryFields.Visibility = ConfirmEdit.Visibility = Visibility.Visible;
             CancelEdit.Content = "Cancelar";
             Browse.IsEnabled = ConfirmEdit.IsEnabled = CancelEdit.IsEnabled = Source.IsEnabled = true;
             _saving = false;

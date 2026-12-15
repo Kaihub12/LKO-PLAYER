@@ -80,7 +80,7 @@ public partial class ChannelStore
     // Backpressure natural: só se pede o próximo item depois da gravação do anterior.
     // Nenhum catálogo interpretado inteiro é retido em memória.
     public async Task<long> ReplaceAsync(IAsyncEnumerable<Channel> channels, CancellationToken token = default,
-        IProgress<long>? progress = null)
+        IProgress<long>? progress = null, IProgress<long>? finalizing = null)
     {
         token.ThrowIfCancellationRequested();
         using var db = Open();
@@ -96,6 +96,7 @@ public partial class ChannelStore
             if (id % 2000 == 0) progress?.Report(id);
         }
         if (id == 0) throw new FormatException("Nenhum canal válido encontrado.");
+        finalizing?.Report(id);
         CompleteCatalog(db, token);
         tx.Commit();
         return id;

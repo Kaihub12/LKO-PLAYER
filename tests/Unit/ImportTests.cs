@@ -150,4 +150,31 @@ public class ImportTests
         }
         finally { folder.Delete(true); }
     }
+
+    sealed class Capture<T> : IProgress<T>
+    {
+        public List<T> Values { get; } = [];
+        public void Report(T value) => Values.Add(value);
+    }
+
+    [Fact]
+    public async Task Progresso_informa_bytes_reais_e_finalizacao()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var path = Path.Combine(folder.FullName, "lista.m3u");
+            await File.WriteAllTextAsync(path, "#EXTM3U\n#EXTINF:-1,Ação\nhttps://example.test/a");
+            var store = new CatalogLibrary(folder.FullName, new Protector()).Open(1);
+            var reads = new Capture<ImportReadProgress>();
+            var finish = new Capture<long>();
+            Assert.Equal(1L, await store.ReplaceAsync(SourceLoader.StreamAsync(path, progress: reads), finalizing: finish));
+            Assert.Equal(0L, reads.Values[0].Bytes);
+            Assert.Equal(new FileInfo(path).Length, reads.Values[^1].Bytes);
+            Assert.Equal(100d, reads.Values[^1].Percent);
+            Assert.Equal(1L, Assert.Single(finish.Values));
+            Assert.Null(new ImportReadProgress(1024, null).Percent);
+        }
+        finally { folder.Delete(true); }
+    }
 }

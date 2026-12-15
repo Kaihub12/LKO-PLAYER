@@ -3,6 +3,11 @@ using System.Runtime.CompilerServices;
 using Core.Domain;
 namespace Infrastructure;
 
+public sealed record ImportReadProgress(long Bytes, long? TotalBytes)
+{
+    public double? Percent => TotalBytes is > 0 ? Math.Clamp(100d * Bytes / TotalBytes.Value, 0, 100) : null;
+}
+
 public static class SourceLoader
 {
     public const long MaxBytes = 1024L * 1024 * 1024;
@@ -18,7 +23,7 @@ public static class SourceLoader
     }
 
     public static async IAsyncEnumerable<Channel> StreamAsync(string location,
-        [EnumeratorCancellation] CancellationToken ct = default)
+        [EnumeratorCancellation] CancellationToken ct = default, IProgress<ImportReadProgress>? progress = null)
     {
         if (string.IsNullOrWhiteSpace(location)) throw new FormatException("Informe um arquivo ou endereço de lista.");
         if (location.Contains("://") && !M3uParser.IsAllowed(location))
@@ -33,13 +38,13 @@ public static class SourceLoader
             if (response.Content.Headers.ContentLength > MaxBytes) throw TooLarge();
             await using var stream = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
             timeout.CancelAfter(Timeout.InfiniteTimeSpan);
-            await foreach (var channel in M3uParser.ParseItemsAsync(ReadLines(stream, MaxBytes, ct), ct).ConfigureAwait(false))
+            await foreach (var channel in M3uParser.ParseItemsAsync(ReadLines(stream, MaxBytes, ct, response.Content.Headers.ContentLength, progress), ct).ConfigureAwait(false))
                 yield return channel;
             yield break;
         }
         await using var input = new FileStream(location, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true);
         if (input.Length > MaxBytes) throw TooLarge();
-        await foreach (var channel in M3uParser.ParseItemsAsync(ReadLines(input, MaxBytes, ct), ct).ConfigureAwait(false))
+        await foreach (var channel in M3uParser.ParseItemsAsync(ReadLines(input, MaxBytes, ct, input.Length, progress), ct).ConfigureAwait(false))
             yield return channel;
     }
 
@@ -54,12 +59,15 @@ public static class SourceLoader
     static FormatException TooLarge() => new("A lista excede o limite de 1 GiB (ou o limite configurado).");
 
     static async IAsyncEnumerable<string> ReadLines(Stream input, long limit,
-        [EnumeratorCancellation] CancellationToken ct)
+        [EnumeratorCancellation] CancellationToken ct, long? length = null,
+        IProgress<ImportReadProgress>? progress = null)
     {
         var buffer = new byte[81920];
         using var line = new MemoryStream();
         long total = 0;
         bool first = true;
+        long lastReport = Environment.TickCount64;
+        progress?.Report(new(0, length));
         while (true)
         {
             int read;
@@ -85,9 +93,15 @@ public static class SourceLoader
                 first = false;
                 line.SetLength(0);
             }
+            if (progress is not null && Environment.TickCount64 - lastReport >= 200)
+            {
+                lastReport = Environment.TickCount64;
+                progress.Report(new(total, length));
+            }
         }
         ct.ThrowIfCancellationRequested();
         if (line.Length > 0) yield return Decode(line, first);
+        progress?.Report(new(total, length));
     }
 
     static string Decode(MemoryStream line, bool first)

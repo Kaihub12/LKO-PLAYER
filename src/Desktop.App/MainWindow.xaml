@@ -305,6 +305,23 @@
             <Button DockPanel.Dock="Right" x:Name="Browse" Content="Arquivo…" Click="OnBrowse" Margin="8,0,0,0"/>
             <TextBox x:Name="Source" IsUndoEnabled="False" Height="40" AutomationProperties.Name="Origem ou nome da lista"/>
           </DockPanel>
+          <Border x:Name="ImportPanel" Visibility="Collapsed" Background="#131720" CornerRadius="12"
+                  BorderBrush="#343A49" BorderThickness="1" Padding="16" Margin="0,16,0,0">
+            <StackPanel>
+              <DockPanel>
+                <TextBlock x:Name="ImportPercent" DockPanel.Dock="Right" Foreground="#FFB28A" FontWeight="SemiBold" Text=""/>
+                <TextBlock x:Name="ImportPhase" FontSize="14" FontWeight="SemiBold" Text="Conectando…"/>
+              </DockPanel>
+              <ProgressBar x:Name="ImportBar" Style="{StaticResource ImportProgressBar}" Margin="0,12,0,12"
+                           AutomationProperties.Name="Progresso de leitura da lista"/>
+              <DockPanel>
+                <TextBlock x:Name="ImportBytes" DockPanel.Dock="Right" Foreground="#B2BBCC" FontSize="12"/>
+                <TextBlock x:Name="ImportItems" Foreground="#F6F7FA" FontSize="13" FontWeight="Medium" Text="0 itens"/>
+              </DockPanel>
+              <TextBlock x:Name="ImportDetail" Foreground="#B2BBCC" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"
+                         Text="Conectando à fonte. O catálogo anterior será mantido até concluir."/>
+            </StackPanel>
+          </Border>
           <TextBlock x:Name="EditorFeedback" Margin="0,10,0,0" Foreground="#FFB492" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
           <DockPanel Margin="0,14,0,0">
             <Button x:Name="DeleteList" Style="{StaticResource Ghost}" Foreground="#FF938B" Content="Excluir lista…"

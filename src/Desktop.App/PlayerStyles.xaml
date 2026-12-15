@@ -83,6 +83,57 @@
     </Setter>
   </Style>
 
+  <Style x:Key="ImportProgressBar" TargetType="ProgressBar">
+    <Setter Property="Height" Value="8"/>
+    <Setter Property="Minimum" Value="0"/>
+    <Setter Property="Maximum" Value="100"/>
+    <Setter Property="Background" Value="#363D4C"/>
+    <Setter Property="Foreground" Value="#FF895D"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ProgressBar">
+          <Grid x:Name="PART_Track" ClipToBounds="True">
+            <Border Background="{TemplateBinding Background}" CornerRadius="4"/>
+            <Border x:Name="PART_Indicator" HorizontalAlignment="Left" CornerRadius="4">
+              <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                  <GradientStop Color="#E85B39" Offset="0"/>
+                  <GradientStop Color="#FFB28A" Offset="1"/>
+                </LinearGradientBrush>
+              </Border.Background>
+            </Border>
+            <Border x:Name="Pulse" Width="128" HorizontalAlignment="Left" CornerRadius="4" Visibility="Collapsed">
+              <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                  <GradientStop Color="#00FF895D" Offset="0"/>
+                  <GradientStop Color="#FF895D" Offset="0.45"/>
+                  <GradientStop Color="#FFD0AA" Offset="0.7"/>
+                  <GradientStop Color="#00FF895D" Offset="1"/>
+                </LinearGradientBrush>
+              </Border.Background>
+              <Border.RenderTransform><TranslateTransform X="-128"/></Border.RenderTransform>
+            </Border>
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsIndeterminate" Value="True">
+              <Setter TargetName="PART_Indicator" Property="Visibility" Value="Collapsed"/>
+              <Setter TargetName="Pulse" Property="Visibility" Value="Visible"/>
+              <Trigger.EnterActions>
+                <BeginStoryboard x:Name="Sweep">
+                  <Storyboard>
+                    <DoubleAnimation Storyboard.TargetName="Pulse" Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)"
+                        From="-128" To="465" Duration="0:0:1.35" RepeatBehavior="Forever"/>
+                  </Storyboard>
+                </BeginStoryboard>
+              </Trigger.EnterActions>
+              <Trigger.ExitActions><RemoveStoryboard BeginStoryboardName="Sweep"/></Trigger.ExitActions>
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
   <Style x:Key="ChannelItem" TargetType="ListBoxItem">
     <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
     <Setter Property="Foreground" Value="#F3F5FA"/>

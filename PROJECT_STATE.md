@@ -114,3 +114,9 @@ categorias, pesquisa assíncrona com atraso de 250 ms, favoritos, histórico (fi
 
 - CI Windows 49606773040 do commit 39a71bf aprovada. Novo relato: fonte ultrapassa 250 mil itens. Limite M3U ampliado para 2 milhões de itens e 1 GiB; EPG inalterado. Parser incremental retorna cada item, importador desktop grava diretamente em transação SQLite e reaproveita comandos de canais/episódios. Não materializa lista inteira em RAM. Progresso a cada 2 mil itens; cancelamento e erro fazem rollback, inclusive falha tardia de leitura. Prazo de dois minutos por leitura e resposta HTTP inicial, sem limite total de tempo. Fechamento solicita cancelamento.
 - Três novos testes: 250.001 itens via fluxo sintético, rollback em falha tardia e gravação de índice de série, cancelamento após item gravado. CI pendente; SDK local indisponível. Sem dados reais de provedores. Limites não representam benchmark comprovado de 2 milhões; desempenho, espaço em disco e memória em hardware real ainda precisam ser medidos.
+
+## Interface de carregamento da importação (15/12/2026)
+
+- CI Windows do commit c55b4d0 aprovada: https://github.com/Kaihub12/LKO-PLAYER/actions/runs/49607518071.
+- Nova barra com gradiente laranja, animação contínua quando o tamanho é desconhecido ou durante finalização, transição suave de percentual baseado nos bytes lidos quando Content-Length/tamanho local é conhecido. Contador de itens, volume lido, estado e cancelamento com rollback. Não exibe percentual fictício; limita leitura a 99% até fase final. Campo da fonte oculto durante importação. Atualizações de bytes limitadas a cerca de 5/s; sem dependências novas.
+- Novo teste para progresso real de bytes, total e fase final. CI da nova alteração pendente; não validada animação visual no Windows real. Limites e desempenho da importação de dois milhões de itens permanecem sem benchmark de hardware real.
