@@ -218,6 +218,32 @@ public class CoreTests
     }
 
     [Fact]
+    public void Resumo_conta_duplicatas_e_ignora_a_chave_mais_recente_se_foi_removida()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var store = new CatalogLibrary(folder.FullName, new Plain()).Open(1);
+            Channel[] kept = [new("a", "A", "TV", ""), new("a", "A", "TV", ""), new("b", "B", "", "")];
+            store.Replace([.. kept, new("c", "C", "TV", "")]);
+            store.ToggleFavorite("a");
+            store.ToggleFavorite("c");
+            store.RecordPlayed("b");
+            store.RecordPlayed("a");
+            store.RecordPlayed("c");
+            store.Replace(kept);
+
+            var recent = store.Search("", "", false, 10, recents: true);
+            var favorites = store.Search("", "", true, 10);
+            Assert.Equal(3, recent.Count);
+            Assert.Equal(2, favorites.Count);
+            Assert.Equal(1, recent[0].Id);
+            Assert.Equal(new LibrarySummary(3, 1, favorites.Count, recent.Count, recent[0]), store.Summary());
+        }
+        finally { folder.Delete(true); }
+    }
+
+    [Fact]
     public void Resumo_ignora_canais_removidos_e_usa_os_dados_da_nova_importacao()
     {
         var folder = Directory.CreateTempSubdirectory();

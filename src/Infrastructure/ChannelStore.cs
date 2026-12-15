@@ -200,16 +200,20 @@ public partial class ChannelStore
     public LibrarySummary Summary()
     {
         using var db = Open();
+        // CROSS JOIN deixa favoritos e histórico no laço externo. Assim cada chave
+        // consulta channels_key, preservando duplicatas e ignorando itens removidos.
         using var cmd = Cmd(db, $"""
             WITH totals AS (
-                SELECT COUNT(*), COUNT(DISTINCT NULLIF(c.grp, '')), COUNT(f.key), COUNT(h.key)
-                FROM channels c
-                LEFT JOIN favorites f ON f.key = c.key
-                LEFT JOIN history h ON h.key = c.key
+                SELECT COUNT(*), COUNT(DISTINCT NULLIF(grp, '')),
+                    (SELECT COUNT(*) FROM favorites f CROSS JOIN channels c WHERE c.key = f.key),
+                    (SELECT COUNT(*) FROM history h CROSS JOIN channels c WHERE c.key = h.key)
+                FROM channels
             ), latest AS (
                 {ChannelSelect}
-                JOIN history h ON h.key = c.key
-                {RecentOrder} LIMIT 1
+                WHERE c.id = (
+                    SELECT c.id FROM history h CROSS JOIN channels c WHERE c.key = h.key
+                    {RecentOrder} LIMIT 1
+                )
             )
             SELECT * FROM totals LEFT JOIN latest ON 1
             """);

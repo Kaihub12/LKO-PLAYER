@@ -19,12 +19,27 @@ try
     {
         // Porta dinâmica em loopback. A única resposta possível é o padrão de teste.
         var bytes = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "pattern.mp4"));
+        var segment = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "pattern.ts"));
+        const string playlist = """
+            #EXTM3U
+            #EXT-X-VERSION:3
+            #EXT-X-TARGETDURATION:6
+            #EXT-X-MEDIA-SEQUENCE:0
+            #EXTINF:6.0,
+            pattern.ts
+            #EXT-X-ENDLIST
+
+            """;
         var builder = WebApplication.CreateSlimBuilder();
         builder.Logging.ClearProviders();
         builder.WebHost.ConfigureKestrel(k => k.Listen(IPAddress.Loopback, 0));
         await using var app = builder.Build();
         app.MapMethods("/item/{id:int}", ["GET", "HEAD"],
             () => Results.Bytes(bytes, "video/mp4", enableRangeProcessing: true));
+        app.MapMethods("/pattern.ts", ["GET", "HEAD"],
+            () => Results.Bytes(segment, "video/mp2t", enableRangeProcessing: true));
+        app.MapMethods("/pattern.m3u8", ["GET", "HEAD"],
+            () => Results.Text(playlist, "application/vnd.apple.mpegurl"));
         await app.StartAsync();
         var address = app.Urls.Single();
         await RunAsync(dir.FullName, address);
@@ -148,6 +163,20 @@ static void Play(ChannelStore store, ChannelRow row, Uri uri, string nextAddress
         engine.Stop();
         if (retries != 1 || ends != 1) throw new InvalidDataException();
         Console.WriteLine("TV reconectada uma vez e encerrada pelo teste.");
+
+        // O manifesto aponta para o mesmo segmento de seis segundos, via caminho relativo.
+        foreach (var file in new[] { "pattern.ts", "pattern.m3u8" })
+        {
+            var startFrames = Volatile.Read(ref frames);
+            int startEnds = ends;
+            engine.Open(new Uri(uri, "/" + file), options, MediaKind.Movie);
+            WaitFor(file, () => state == PlaybackState.Ended);
+            int decoded = Volatile.Read(ref frames) - startFrames;
+            if (ends != startEnds + 1 || retries != 1 || decoded < 5)
+                throw new InvalidDataException();
+            engine.Stop();
+            Console.WriteLine($"Fim natural OK em {file}, {decoded} quadros, sem novas reconexões.");
+        }
     }
     finally
     {
