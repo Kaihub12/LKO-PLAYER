@@ -6,7 +6,9 @@ namespace Desktop.App;
 
 public partial class MainWindow
 {
-    bool _renaming, _saving;
+    enum EditorMode { Import, Rename, Delete }
+    EditorMode _mode;
+    bool _saving;
     string ActiveName => _library.Label(_active);
 
     void AddCatalog(int number) =>
@@ -53,7 +55,7 @@ public partial class MainWindow
         try
         {
             var result = await Task.Run(store.Diagnose);
-            if (!IsLoaded) return;
+            if (!IsLoaded || !ReferenceEquals(store, _store) || _saving) return;
             var health = result.Healthy ? "OK" : "Falha na verificação";
             MessageBox.Show(this, $"""
                 Canais: {result.Channels}
@@ -64,7 +66,11 @@ public partial class MainWindow
                 """, $"Diagnóstico da Lista {number}", MessageBoxButton.OK,
                 result.Healthy ? MessageBoxImage.Information : MessageBoxImage.Warning);
         }
-        catch (Exception) { Status.Text = $"Não foi possível verificar a Lista {number}."; }
+        catch (Exception)
+        {
+            if (ReferenceEquals(store, _store) && !_saving)
+                Status.Text = $"Não foi possível verificar a Lista {number}.";
+        }
         finally { button.IsEnabled = true; }
     }
 
@@ -86,19 +92,79 @@ public partial class MainWindow
 
     void OpenEditor(bool rename)
     {
-        _renaming = rename;
+        _mode = rename ? EditorMode.Rename : EditorMode.Import;
+        EntryFields.Visibility = Visibility.Visible;
+        DeleteList.Visibility = rename ? Visibility.Visible : Visibility.Collapsed;
+        ConfirmEdit.ClearValue(BackgroundProperty);
         Shell.IsEnabled = false;
         Editor.Visibility = Visibility.Visible;
         Browse.Visibility = rename ? Visibility.Collapsed : Visibility.Visible;
-        EditorTitle.Text = rename ? "Renomear lista" : "Importar lista";
+        EditorTitle.Text = rename ? "Gerenciar lista" : "Importar lista";
         EditorHelp.Text = rename
-            ? "Escolha um nome local com até 40 caracteres. Não inclua dados de acesso."
+            ? $"Renomeie “{ActiveName}” ou exclua a lista. Use até 40 caracteres e não inclua dados de acesso."
             : $"Cole o link ou escolha um arquivo M3U. A importação substitui os canais de “{ActiveName}” e mantém seus favoritos.";
         EditorFeedback.Text = "";
         ConfirmEdit.Content = rename ? "Salvar" : "Importar";
         Source.MaxLength = rename ? 40 : 0;
-        Source.Clear();
+        Source.Text = rename ? _library.CustomName(_active) ?? "" : "";
         Source.Focus();
+        Source.SelectAll();
+    }
+
+    void OnRequestDelete(object sender, RoutedEventArgs e)
+    {
+        if (_mode != EditorMode.Rename || _saving) return;
+        _mode = EditorMode.Delete;
+        EntryFields.Visibility = DeleteList.Visibility = Visibility.Collapsed;
+        EditorTitle.Text = "Excluir lista?";
+        EditorHelp.Text = $"Você vai apagar “{ActiveName}”, incluindo canais, favoritos e histórico. "
+            + "O arquivo M3U original será mantido. Esta ação não pode ser desfeita."
+            + (Catalogs.Items.Count == 1 ? " Uma Lista 1 vazia ficará disponível." : "");
+        EditorFeedback.Text = "";
+        ConfirmEdit.Content = "Excluir lista";
+        ConfirmEdit.Background = System.Windows.Media.Brushes.LightCoral;
+        CancelEdit.Focus();
+    }
+
+    async Task DeleteActiveAsync()
+    {
+        int target = _active;
+        _saving = true;
+        CancelEdit.IsEnabled = ConfirmEdit.IsEnabled = false;
+        EditorFeedback.Text = "Excluindo lista…";
+        _timer.Stop();
+        ++_seq;
+        bool deleted = false;
+        try
+        {
+            var next = await Task.Run(() => _library.Delete(target));
+            deleted = true;
+            if (!IsLoaded) return;
+            _store = _library.Open(next);
+            _active = next;
+            Catalogs.Items.Clear();
+            foreach (var number in _library.Numbers()) AddCatalog(number);
+            Catalogs.SelectedIndex = 0;
+            CloseEditor();
+            LoadGroups();
+            Status.Text = "Lista excluída.";
+        }
+        catch (Exception) when (!deleted)
+        {
+            EditorFeedback.Text = "Não foi possível excluir. Verifique se as listas estão acessíveis e feche outras janelas do player.";
+        }
+        catch (Exception)
+        {
+            MessageBox.Show(this, "Lista excluída. Não foi possível abrir a próxima lista. Reinicie o aplicativo.",
+                "Biblioteca indisponível", MessageBoxButton.OK, MessageBoxImage.Error);
+            Close();
+        }
+        finally
+        {
+            _saving = false;
+            CancelEdit.IsEnabled = ConfirmEdit.IsEnabled = true;
+            if (!deleted && IsLoaded) CancelEdit.Focus();
+        }
     }
 
     void OnCancelEdit(object sender, RoutedEventArgs e) => CloseEditor();
@@ -129,7 +195,12 @@ public partial class MainWindow
     async void OnConfirmEdit(object sender, RoutedEventArgs e)
     {
         if (_saving) return;
-        if (_renaming)
+        if (_mode == EditorMode.Delete)
+        {
+            await DeleteActiveAsync();
+            return;
+        }
+        if (_mode == EditorMode.Rename)
         {
             try
             {

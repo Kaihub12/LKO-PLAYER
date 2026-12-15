@@ -18,9 +18,13 @@ public class ChannelStore
 
     public ChannelStore(string path, ISecretProtector secret)
     {
-        _cs = new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString();
+        // Só a inicialização pode criar o banco. Uma consulta atrasada não recria uma lista excluída.
+        var builder = new SqliteConnectionStringBuilder { DataSource = path, Pooling = false };
+        using var db = new SqliteConnection(builder.ToString());
+        db.Open();
+        builder.Mode = SqliteOpenMode.ReadWrite;
+        _cs = builder.ToString();
         _secret = secret;
-        using var db = Open();
         Cmd(db, """
             PRAGMA journal_mode=WAL;
             CREATE TABLE IF NOT EXISTS channels(id INTEGER PRIMARY KEY, key TEXT, name TEXT, grp TEXT, url BLOB);

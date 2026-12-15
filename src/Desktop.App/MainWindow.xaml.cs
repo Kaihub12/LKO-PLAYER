@@ -23,7 +23,7 @@ public partial class MainWindow : Window
     const string AllGroups = "Todas as categorias";
     readonly CatalogLibrary _library;
     ChannelStore _store;
-    int _active = 1;
+    int _active;
     readonly LibVlcEngine _engine = new();
     readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(250) };
     int _limit = 200, _seq;
@@ -36,7 +36,9 @@ public partial class MainWindow : Window
         var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "IptvDesktop");
         Directory.CreateDirectory(folder);
         _library = new CatalogLibrary(folder, new Dpapi());
-        _store = _library.Open(1);
+        var numbers = _library.Numbers();
+        _active = numbers[0];
+        _store = _library.Open(_active);
         InitializeComponent();
         _sleep.Tick += (_, _) =>
         {
@@ -58,7 +60,7 @@ public partial class MainWindow : Window
             _engine.Dispose();
         };
         PreviewKeyDown += OnKey;
-        foreach (var n in _library.Numbers()) AddCatalog(n);
+        foreach (var n in numbers) AddCatalog(n);
         Catalogs.SelectedIndex = 0;
         LoadGroups();
     }

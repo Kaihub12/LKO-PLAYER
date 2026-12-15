@@ -1,6 +1,7 @@
 using System.Text;
 using Core.Domain;
 using Infrastructure;
+using Microsoft.Data.Sqlite;
 using Xunit;
 
 public class CoreTests
@@ -29,6 +30,146 @@ public class CoreTests
             var reopened = new CatalogLibrary(folder.FullName, new Plain());
             Assert.Equal(new[] { 1, 2 }, reopened.Numbers());
             Assert.Equal("A", Assert.Single(reopened.Open(1).Search("", "", true, 10, recents: true)).Name);
+        }
+        finally { folder.Delete(true); }
+    }
+
+    [Theory]
+    [InlineData(1, 3)]
+    [InlineData(3, 1)]
+    public void Excluir_lista_preserva_as_demais_e_consultas_antigas_nao_recriam_o_banco(int removed, int kept)
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var library = new CatalogLibrary(folder.FullName, new Plain());
+            var old = library.Open(removed);
+            old.Replace([new("a", "A", "", "https://example.test/a")]);
+            library.Rename(removed, "Remover");
+            var other = library.Open(kept);
+            other.Replace([new("a", "B", "TV", "https://example.test/b")]);
+            other.ToggleFavorite("a");
+            other.RecordPlayed("a");
+            library.Rename(kept, "Esportes");
+
+            Assert.Equal(kept, library.Delete(removed));
+            Assert.Throws<SqliteException>(() => old.Search("", "", false, 10));
+            var reopened = new CatalogLibrary(folder.FullName, new Plain());
+            Assert.Equal(new[] { kept }, reopened.Numbers());
+            Assert.Equal($"Lista {removed}", reopened.Label(removed));
+            Assert.Equal($"{kept} · Esportes", reopened.Label(kept));
+            Assert.Equal(new LibrarySummary(1, 1, 1, 1, new(1, "a", "B", "TV", true)),
+                         reopened.Open(kept).Summary());
+        }
+        finally { folder.Delete(true); }
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(4)]
+    public void Excluir_ultima_lista_deixa_lista_inicial_sem_dados_anteriores(int number)
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var library = new CatalogLibrary(folder.FullName, new Plain());
+            var store = library.Open(number);
+            Channel[] channels = [new("a", "Esportes", "TV", "https://example.test/a")];
+            store.Replace(channels);
+            store.ToggleFavorite("a");
+            store.RecordPlayed("a");
+            library.Rename(number, "Minha lista");
+
+            Assert.Equal(1, library.Delete(number));
+            var reopened = new CatalogLibrary(folder.FullName, new Plain());
+            Assert.Equal(new[] { 1 }, reopened.Numbers());
+            Assert.Equal($"Lista {number}", reopened.Label(number));
+            var initial = reopened.Open(1);
+            Assert.Equal(new LibrarySummary(0, 0, 0, 0, null), initial.Summary());
+            initial.Replace(channels);
+            Assert.Equal(new LibrarySummary(1, 1, 0, 0, null), initial.Summary());
+            Assert.Single(initial.Search("esportes", "", false, 10));
+        }
+        finally { folder.Delete(true); }
+    }
+
+    [Fact]
+    public void Excluir_numero_invalido_ou_inexistente_nao_altera_a_biblioteca()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var library = new CatalogLibrary(folder.FullName, new Plain());
+            library.Open(2);
+            Assert.Throws<ArgumentOutOfRangeException>(() => library.Delete(0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => library.Delete(-1));
+            Assert.Throws<FileNotFoundException>(() => library.Delete(1));
+            Assert.Throws<FileNotFoundException>(() => library.Delete(3));
+            Assert.Equal(new[] { 2 }, library.Numbers());
+        }
+        finally { folder.Delete(true); }
+    }
+
+    [Fact]
+    public void Falha_na_abertura_da_proxima_lista_preserva_a_atual_e_o_arquivo_original()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var library = new CatalogLibrary(folder.FullName, new Plain());
+            var source = Path.Combine(folder.FullName, "lista.m3u");
+            const string text = "#EXTM3U\n#EXTINF:-1,Canal A\nhttps://example.test/a";
+            File.WriteAllText(source, text);
+            var store = library.Open(1);
+            store.Replace(Parse(File.ReadAllText(source)));
+            library.Rename(1, "Atual");
+            var corrupt = Path.Combine(folder.FullName, "catalogo-2.db");
+            File.WriteAllText(corrupt, "arquivo inválido");
+
+            Assert.Throws<SqliteException>(() => library.Delete(1));
+            Assert.Equal("1 · Atual", library.Label(1));
+            Assert.Equal("Canal A", Assert.Single(store.Search("", "", false, 10)).Name);
+            Assert.Equal("arquivo inválido", File.ReadAllText(corrupt));
+
+            File.Delete(corrupt);
+            library.Delete(1);
+            Assert.Equal(text, File.ReadAllText(source));
+        }
+        finally { folder.Delete(true); }
+    }
+
+    [Fact]
+    public void Leitura_ativa_impede_exclusao_e_preserva_nome_e_conteudo()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var library = new CatalogLibrary(folder.FullName, new Plain());
+            library.Open(1);
+            var store = library.Open(2);
+            store.Replace([new("a", "A", "", "https://example.test/a")]);
+            library.Rename(2, "Esportes");
+            var cs = new SqliteConnectionStringBuilder
+            {
+                DataSource = Path.Combine(folder.FullName, "catalogo-2.db"),
+                Mode = SqliteOpenMode.ReadWrite,
+                Pooling = false
+            };
+            using (var db = new SqliteConnection(cs.ToString()))
+            {
+                db.Open();
+                using var transaction = db.BeginTransaction(deferred: true);
+                using var read = db.CreateCommand();
+                read.Transaction = transaction;
+                read.CommandText = "SELECT COUNT(*) FROM channels";
+                Assert.Equal(1L, read.ExecuteScalar());
+                var error = Record.Exception(() => library.Delete(2));
+                Assert.True(error is SqliteException or IOException);
+            }
+            Assert.Equal(new[] { 1, 2 }, library.Numbers());
+            Assert.Equal("2 · Esportes", library.Label(2));
+            Assert.Equal("A", Assert.Single(store.Search("", "", false, 10)).Name);
+            Assert.Equal(1, library.Delete(2));
         }
         finally { folder.Delete(true); }
     }

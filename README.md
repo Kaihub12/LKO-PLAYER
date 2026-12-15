@@ -27,16 +27,17 @@ Os totais da biblioteca consideram a lista inteira, inclusive canais além da pr
 
 ## Progresso estimado
 
-**50% dos marcos implementados** · 6 de 12, com peso igual, segundo o [estado do projeto](PROJECT_STATE.md). A estimativa é provisória até a conferência da especificação original. Cada marco representa uma entrega e pode exigir um esforço diferente.
+**58% dos marcos implementados** · 7 de 12, com peso igual, segundo o [estado do projeto](PROJECT_STATE.md). A estimativa é provisória até a conferência da especificação original. Cada marco representa uma entrega e pode exigir um esforço diferente.
 
 | Implementados | Pendentes ou parciais |
 |---|---|
-| Importação M3U | Gestão completa de listas, incluindo exclusão |
-| Catálogo e pesquisa | Guia de programação (EPG) |
-| Favoritos e histórico | Filmes e séries |
-| Reprodução e controles | Progresso e retomada de VOD |
-| Início e atalhos | Painel e instalador |
-| Diagnóstico local | Validação no Windows com mídia real |
+| Importação M3U | Guia de programação (EPG) |
+| Catálogo e pesquisa | Filmes e séries |
+| Favoritos e histórico | Progresso e retomada de VOD |
+| Reprodução e controles | Painel e instalador |
+| Início e atalhos | Validação no Windows com mídia real |
+| Diagnóstico local | |
+| Criação, seleção, edição e exclusão de listas | |
 
 ## Compilação
 
@@ -49,7 +50,9 @@ Requisitos para compilar: Windows x64 e SDK do .NET 10.
 
 A Lista 1 mantém o catálogo anterior. Para adicionar outra fonte, clique em **Nova lista** antes de informar o arquivo ou endereço. A importação substitui apenas os canais da lista selecionada. Cada lista mantém seus próprios favoritos e histórico. Ao trocar de lista, a reprodução para e os filtros são limpos.
 
-Ao reabrir o aplicativo, escolha a lista pelo número. Para atualizar seus canais, clique em **Importar lista** e informe a origem novamente.
+Ao reabrir o aplicativo, a primeira lista disponível fica ativa. Para atualizar seus canais, clique em **Importar lista** e informe a origem novamente.
+
+Para excluir, selecione a lista, clique no **lápis** e em **Excluir lista…**. Confira o nome e confirme em **Excluir lista** ou pressione **Esc** para cancelar. A exclusão é permanente e remove o catálogo local, seus favoritos e histórico. O arquivo M3U de origem e as demais listas permanecem intactos. Se você excluir a última lista, o player abre uma nova **Lista 1** vazia.
 
 ## Ferramentas da lista ativa
 
