@@ -118,6 +118,19 @@ public partial class MainWindow : Window
         catch (Exception ex) { if (seq == _seq) Status.Text = $"Falha na pesquisa ({ex.GetType().Name})."; }
     }
 
+    void OnClearHistory(object sender, RoutedEventArgs e)
+    {
+        if (MessageBox.Show(this, $"Apagar o histórico da Lista {_active}? Os favoritos serão mantidos.",
+            "Limpar histórico", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        try
+        {
+            var count = _store.ClearHistory();
+            Status.Text = count == 0 ? "Histórico já vazio." : "Histórico apagado.";
+            Refresh();
+        }
+        catch (Exception) { Status.Text = "Não foi possível limpar o histórico."; }
+    }
+
     void OnBrowse(object sender, RoutedEventArgs e)
     {
         var dialog = new Microsoft.Win32.OpenFileDialog

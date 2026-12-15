@@ -33,6 +33,28 @@ public class CoreTests
         finally { folder.Delete(true); }
     }
 
+    [Fact]
+    public void Limpa_apenas_historico_da_lista_ativa()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var library = new CatalogLibrary(folder.FullName, new Plain());
+            var first = library.Open(1);
+            var second = library.Open(2);
+            first.Replace([new("a", "A", "", "https://example.test/a")]);
+            first.ToggleFavorite("a");
+            first.RecordPlayed("a");
+            second.RecordPlayed("a");
+            Assert.Equal(1, first.ClearHistory());
+            Assert.Empty(first.Search("", "", false, 10, recents: true));
+            Assert.Single(first.Search("", "", true, 10));
+            Assert.Equal(0, first.ClearHistory());
+            Assert.Equal(1, second.ClearHistory());
+        }
+        finally { folder.Delete(true); }
+    }
+
     static List<Channel> Parse(string s) => M3uParser.Parse(new StringReader(s));
 
     [Fact]

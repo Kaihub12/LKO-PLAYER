@@ -82,6 +82,12 @@ public class ChannelStore
         return _secret.Unprotect((byte[])Cmd(db, "SELECT url FROM channels WHERE id=$p0", id).ExecuteScalar()!);
     }
 
+    public int ClearHistory()
+    {
+        using var db = Open();
+        return Cmd(db, "DELETE FROM history").ExecuteNonQuery();
+    }
+
     public void RecordPlayed(string key)
     {
         using var db = Open();
