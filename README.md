@@ -36,7 +36,7 @@ Quando o último vídeo tem uma posição salva, clique em **Continuar** no iní
 
 ## Progresso estimado
 
-**67% dos marcos implementados** · 8 de 12, com peso igual, segundo o [estado do projeto](PROJECT_STATE.md). A estimativa é provisória até a conferência da especificação original. Cada marco representa uma entrega e pode exigir um esforço diferente.
+**MVP local em desenvolvimento; biblioteca e modo gerenciado ainda incompletos.** A especificação original v1.0 foi localizada e inclui requisitos adicionais de reprodução, EPG, desempenho, gestão, segurança e distribuição. A antiga estimativa de 67% cobria apenas uma lista reduzida de marcos, não o escopo total. Consulte o [estado do projeto](PROJECT_STATE.md).
 
 | Implementados | Pendentes ou parciais |
 |---|---|
