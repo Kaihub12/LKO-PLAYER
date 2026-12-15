@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.19.0 — Distribution (15/12/2026)
+
+- Instalador recusa destino dentro da origem, links/junções, caminhos inválidos e versão instalada inconsistente.
+- Smoke de upgrade, instalação repetida, rollback nos dois sentidos, rejeição de adulteração e preservação do estado.
+- Releases novas começam como rascunho e são publicadas após verificar os dois assets. README atualizado com ZIP aprovado e instrução de SHA-256. CI pendente; não há certificado de assinatura.
+
 ## 0.18.0 — Backup Library (15/12/2026)
 
 - Pacote .lkolib de todas as listas, nomes e preferências, com snapshots SQLite, manifesto e SHA-256 por lista.

@@ -6,18 +6,27 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $InstallRoot = [IO.Path]::GetFullPath($InstallRoot)
+$sourceRoot = [IO.Path]::GetFullPath($PSScriptRoot)
+$sourcePrefix = $sourceRoot.TrimEnd('\','/') + [IO.Path]::DirectorySeparatorChar
+if (!$Rollback -and ($InstallRoot.Equals($sourceRoot,[StringComparison]::OrdinalIgnoreCase) -or $InstallRoot.StartsWith($sourcePrefix,[StringComparison]::OrdinalIgnoreCase))) { throw 'O destino nao pode ficar dentro do pacote.' }
 if (Get-Process -Name 'Desktop.App' -ErrorAction SilentlyContinue) { throw 'Feche o LKO PLAYER antes de continuar.' }
 $versions = Join-Path $InstallRoot 'versions'
 $stateFile = Join-Path $InstallRoot 'install-state.json'
 New-Item -ItemType Directory -Path $versions -Force | Out-Null
 
 function Verify-Package([string]$Folder) {
-    $manifest = Get-Content -LiteralPath (Join-Path $Folder 'package-manifest.json') -Raw | ConvertFrom-Json
+    $rootItem = Get-Item -LiteralPath $Folder -Force
+    if (!$rootItem.PSIsContainer -or $rootItem.Attributes.HasFlag([IO.FileAttributes]::ReparsePoint)) { throw 'Pasta de pacote invalida.' }
+    $manifestFile = Get-Item -LiteralPath (Join-Path $Folder 'package-manifest.json') -Force
+    if ($manifestFile.PSIsContainer -or $manifestFile.Length -gt 4194304 -or $manifestFile.Attributes.HasFlag([IO.FileAttributes]::ReparsePoint)) { throw 'Manifesto invalido.' }
+    $manifest = Get-Content -LiteralPath $manifestFile.FullName -Raw | ConvertFrom-Json
     if ($manifest.commit -notmatch '^[0-9a-f]{40}$' -or $manifest.version -notmatch '^\d+\.\d+\.\d+$') { throw 'Manifesto invalido.' }
     $root = [IO.Path]::GetFullPath($Folder)
     $prefix = $root.TrimEnd('\','/') + [IO.Path]::DirectorySeparatorChar
     $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    if (@($manifest.files).Count -gt 20000) { throw 'Manifesto excede limite de arquivos.' }
     foreach ($entry in $manifest.files) {
+        if ([IO.Path]::IsPathRooted([string]$entry.path) -or $entry.path -match '(^|[\\/])\.\.?([\\/]|$)|:') { throw 'Caminho de manifesto invalido.' }
         $path = [IO.Path]::GetFullPath((Join-Path $root $entry.path))
         if (!$path.StartsWith($prefix,[StringComparison]::OrdinalIgnoreCase) -or
             !$seen.Add($path) -or $entry.sha256 -notmatch '^[a-fA-F0-9]{64}$') { throw 'Entrada de manifesto invalida.' }
@@ -25,6 +34,7 @@ function Verify-Package([string]$Folder) {
             (Get-Item -LiteralPath $path).Attributes.HasFlag([IO.FileAttributes]::ReparsePoint) -or
             (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $entry.sha256) { throw 'Falha de integridade do pacote.' }
     }
+    if (@(Get-ChildItem -LiteralPath $root -Recurse -Force | Where-Object { $_.Attributes.HasFlag([IO.FileAttributes]::ReparsePoint) }).Count -ne 0) { throw 'Pacote contem links ou juncoes.' }
     $actual = @(Get-ChildItem -LiteralPath $root -Recurse -Force -File | Where-Object { $_.FullName -ne (Join-Path $root 'package-manifest.json') })
     if ($actual.Count -ne $seen.Count -or @($actual | Where-Object { !$seen.Contains($_.FullName) }).Count -ne 0 -or
         !$seen.Contains((Join-Path $root 'Desktop.App.exe'))) { throw 'Pacote incompleto ou com arquivos extras.' }
@@ -66,7 +76,10 @@ if ($Rollback) {
             $null = Verify-Package $stage
             [IO.Directory]::Move($stage,$target)
         } finally { if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force } }
-    } else { $null = Verify-Package $target }
+    } else {
+        $installedManifest = Verify-Package $target
+        if ($key -ne "$($installedManifest.version)-$($installedManifest.commit)") { throw 'Instalacao existente inconsistente.' }
+    }
 }
 if (!$NoShortcut) {
     $desktop = [Environment]::GetFolderPath('DesktopDirectory')

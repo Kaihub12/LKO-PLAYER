@@ -59,5 +59,10 @@ jobs:
           $installed = Join-Path (Join-Path $testRoot 'versions') $state.current
           if (!(Test-Path (Join-Path $installed 'Desktop.App.exe'))) { throw 'Instalacao incompleta.' }
           & out/Instalar.ps1 -InstallRoot $testRoot -NoShortcut
+      - name: Testar upgrade, rollback e rejeição de pacote adulterado
+        shell: pwsh
+        timeout-minutes: 3
+        run: |
+          & tests/InstallerSmoke.ps1 -Installer Instalar.ps1 -Root (Join-Path $env:RUNNER_TEMP 'lko-installer-regression')
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: "iptv-${{ github.sha }}", path: out }

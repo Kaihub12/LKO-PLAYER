@@ -42,6 +42,9 @@ jobs:
             [[ "$version" =~ ^0\.[0-9]+\.[0-9]+$ ]] || { echo 'Somente versões pré-estáveis nesta rotina.'; return 0; }
             tag="v$version"
             if gh release view "$tag" --repo "$REPO" >/dev/null 2>&1; then
+              # Não confundir release criada com upload efetivamente concluído.
+              gh release view "$tag" --repo "$REPO" --json assets,isDraft > release.json
+              jq -e --arg zip "LKO-PLAYER-$version-win-x64.zip" '.isDraft==false and ([.assets[]|select(.name==$zip or .name==($zip+".sha256"))]|length)==2' release.json >/dev/null
               echo "$tag já publicada; não substituir."
               return 0
             fi
@@ -58,7 +61,10 @@ jobs:
             unzip -Z1 "$file" | grep -Fx 'Instalar.ps1' >/dev/null
             sha256sum "$file" > "$file.sha256"
             printf '%s\n' "Pré-release oficial Windows x64. Extraia todo o ZIP e abra Desktop.App.exe." "CI: https://github.com/$REPO/actions/runs/$run" "Inclui instalador e manifesto; sem assinatura digital e sem aceite integral 1.0." > notes.md
-            gh release create "$tag" "$file" "$file.sha256" --repo "$REPO" --target "$sha" --title "LKO PLAYER $version — Windows x64" --notes-file notes.md --prerelease --latest=false
+            gh release create "$tag" "$file" "$file.sha256" --repo "$REPO" --target "$sha" --title "LKO PLAYER $version — Windows x64" --notes-file notes.md --prerelease --latest=false --draft
+            # Só tornar visível após envio dos dois arquivos. Não sobrescrever releases.
+            gh release view "$tag" --repo "$REPO" --json assets | jq -e --arg zip "$file" '([.assets[]|select(.name==$zip or .name==($zip+".sha256"))]|length)==2' >/dev/null
+            gh release edit "$tag" --repo "$REPO" --draft=false --latest=false
             rm -f "$file" "$file.sha256"
           }
           if [[ -n "$RUN_ID" ]]; then
