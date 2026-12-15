@@ -26,7 +26,7 @@ public static class PerformanceSettings
         try
         {
             // Apenas a escolha persistente; valores derivados são calculados novamente.
-            File.WriteAllText(temp, JsonSerializer.Serialize(new { mode.Economy, NetworkBufferMs = mode.Playback.NetworkBufferMs, mode.SoftwareDecoding }));
+            File.WriteAllText(temp, JsonSerializer.Serialize(new { mode.Economy, NetworkBufferMs = mode.Playback.NetworkBufferMs, mode.SoftwareDecoding, mode.AutomaticArtwork }));
             File.Move(temp, path, overwrite: true);
         }
         finally

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0 — Purple Cinema, descoberta (15/12/2026)
+
+- Prateleiras horizontais com conteúdo real: filmes, séries agrupadas, favoritos, TV e recentes, navegação e setas.
+- Destaque com capa da fonte e sinopse disponível; ação de detalhes de filmes.
+- Consentimento persistente para capas automáticas, padrão desativado, com limites e cancelamento.
+- CI da 0.1.0 aprovada; nova CI pendente.
+
 ## 0.1.0 — Purple Cinema, etapa 1 (15/12/2026)
 
 Primeira versão semântica explícita centralizada. Versão de desenvolvimento, não release estável.

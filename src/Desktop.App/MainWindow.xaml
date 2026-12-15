@@ -127,6 +127,7 @@
                     <Grid.ColumnDefinitions>
                       <ColumnDefinition Width="58*"/><ColumnDefinition Width="42*"/>
                     </Grid.ColumnDefinitions>
+                    <Image x:Name="HeroArtwork" Grid.Column="1" Stretch="Uniform" MaxHeight="270" HorizontalAlignment="Right" Margin="18,0,0,0"/>
                     <StackPanel VerticalAlignment="Center">
                       <TextBlock x:Name="HeroLabel" Foreground="{StaticResource ThemeHighlight}" FontSize="12" FontWeight="Bold" Margin="0,0,0,10" Text="PRIMEIROS PASSOS"/>
                       <TextBlock x:Name="HeroTitle" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" FontSize="34" FontWeight="SemiBold" Text="Adicione sua lista" TextTrimming="CharacterEllipsis"/>
@@ -150,6 +151,7 @@
                       </WrapPanel>
                       <WrapPanel x:Name="WatchActions" Visibility="Collapsed">
                         <Button x:Name="WatchLast" Click="OnWatchLast" Style="{StaticResource Primary}" Content="▶  Assistir" Height="44" Margin="0,0,10,4"/>
+                        <Button x:Name="HeroDetails" Content="Mais informações" Click="OnHeroDetails" Visibility="Collapsed" Height="44" Margin="0,0,10,4"/>
                         <Button x:Name="ViewAll" Content="Ver canais" Tag="all" Click="OnShortcut" Height="44"/>
                       </WrapPanel>
                     </StackPanel>
@@ -172,6 +174,46 @@
                     </ItemsControl>
                   </ScrollViewer>
                 </StackPanel>
+                <ItemsControl x:Name="HomeShelves" Margin="0,8,0,0">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <StackPanel Margin="0,20,0,0">
+                        <DockPanel Margin="0,0,0,10">
+                          <Button DockPanel.Dock="Right" Content="Ver todos" Style="{StaticResource Ghost}" Click="OnHomeShelfAll" Tag="{Binding Filter}"/>
+                          <TextBlock Text="{Binding Title}" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <DockPanel>
+                          <Button DockPanel.Dock="Right" Content="›" FontSize="24" Width="34" Padding="0" Style="{StaticResource Ghost}" Click="OnShelfScroll" Tag="1" AutomationProperties.Name="Próximos títulos"/>
+                          <Button DockPanel.Dock="Left" Content="‹" FontSize="24" Width="34" Padding="0" Style="{StaticResource Ghost}" Click="OnShelfScroll" Tag="-1" AutomationProperties.Name="Títulos anteriores"/>
+                          <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                            <ItemsControl ItemsSource="{Binding Cards}">
+                              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                              <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                  <Button Click="OnOpenSeries" Style="{StaticResource Ghost}" Width="142" Margin="0,0,10,4" Padding="0" HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding Title}">
+                                    <StackPanel>
+                                      <Border Background="{StaticResource ThemeRaised}" CornerRadius="6" Height="198" ClipToBounds="True">
+                                        <Grid>
+                                          <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                            <TextBlock Text="▷" FontSize="32" Foreground="{StaticResource ThemeHighlight}" HorizontalAlignment="Center"/>
+                                            <TextBlock Text="{Binding KindLabel}" FontSize="10" Foreground="{StaticResource ThemeMuted}"/>
+                                          </StackPanel>
+                                          <Image Source="{Binding Artwork}" Stretch="Uniform"/>
+                                        </Grid>
+                                      </Border>
+                                      <TextBlock Text="{Binding Title}" FontSize="13" Foreground="{StaticResource ThemeInk}" TextTrimming="CharacterEllipsis" Margin="0,8,0,0" ToolTip="{Binding Title}"/>
+                                      <TextBlock Text="{Binding Detail}" FontSize="11" Foreground="{StaticResource ThemeMuted}" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                  </Button>
+                                </DataTemplate>
+                              </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                          </ScrollViewer>
+                        </DockPanel>
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
                 <DockPanel Margin="0,26,0,15">
                   <TextBlock Text="Sua biblioteca" FontSize="20" FontWeight="SemiBold"/>
                   <TextBlock x:Name="HomeInfo" Foreground="{StaticResource ThemeMuted}" HorizontalAlignment="Right" VerticalAlignment="Center"/>

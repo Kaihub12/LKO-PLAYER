@@ -36,8 +36,8 @@ Validar todos os itens P0 aplicáveis, inclusive execução e reprodução real 
 
 ## Purple Cinema — reformulação solicitada em 15/12/2026
 
-- Etapa 1 (0.1.0): tema roxo, navegação, pôsteres responsivos e prateleira de retomada; implementação inicial, CI e inspeção visual pendentes. Paginação limita a 50 cartões, não equivale a virtualização integral.
-- Etapa 2: home com prateleiras reais de filmes, séries, favoritos, canais e categorias; imagem autorizada no destaque, consentimento persistente para capas, carregamento sob demanda.
+- Etapa 1 (0.1.0): tema roxo, navegação, pôsteres responsivos e prateleira de retomada; CI aprovada, inspeção visual pendente. Paginação limita a 50 cartões, não equivale a virtualização integral.
+- Etapa 2 (0.2.0): prateleiras de filmes, séries, favoritos, TV e recentes, destaque com capa/sinopse e consentimento persistente implementados; CI pendente. Categorias na home e priorização por viewport ainda pendentes.
 - Etapa 3: detalhes integrados, temporadas e episódios na página, progresso e conclusão real, Minha lista unificada.
 - Etapa 4: player cinematográfico, controles compatíveis com superfície VLC WPF, buffering e próximo episódio configurável, TV e EPG integrados, busca unificada.
 - Etapa 5: restantes P0 do roadmap, acessibilidade, benchmark, DPI, Windows real e distribuição segura. Sem efeitos pesados nem serviços de ativação.

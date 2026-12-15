@@ -130,6 +130,9 @@ public partial class MainWindow : Window
         Status.Text = "";
         _lastPlayed = null;
         WatchLast.Visibility = Visibility.Collapsed;
+        HomeShelves.ItemsSource = null;
+        HeroArtwork.Source = null;
+        HeroDetails.Visibility = Visibility.Collapsed;
         ContinueCards.ItemsSource = null;
         ContinueShelf.Visibility = Visibility.Collapsed;
         var seq = ++_seq;
@@ -143,6 +146,7 @@ public partial class MainWindow : Window
             if (seq != _seq || !ReferenceEquals(store, _store)) return;
             ContinueCards.ItemsSource = continuing;
             ContinueShelf.Visibility = continuing.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            if (summary.Channels > 0) await PopulateHomeShelves(store, seq);
         }
         catch (Exception)
         {
@@ -208,6 +212,8 @@ public partial class MainWindow : Window
         var alphabetical = Alphabetical.IsChecked == true;
         var (fav, recent) = (OnlyFavorites.IsChecked == true, OnlyRecent.IsChecked == true);
         Home.Visibility = Visibility.Collapsed;
+        HomeShelves.ItemsSource = null;
+        HeroArtwork.Source = null;
         Browser.Visibility = Visibility.Visible;
         var kind = _mediaKind;
         var (section, sectionTitle) = kind switch

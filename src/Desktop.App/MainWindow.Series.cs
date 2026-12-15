@@ -78,7 +78,7 @@ public partial class MainWindow
                 movies ? "Escolha um filme para assistir." : fav ? "Suas séries favoritas. Use episódios avulsos para favoritos individuais." : "Escolha uma série para acessar suas temporadas.") +
                 (ungrouped > 0 ? $" {ungrouped:N0} itens sem numeração reconhecida estão disponíveis em Ver episódios avulsos." : "");
             // Reaproveitar capas já autorizadas sem iniciar solicitações de rede.
-            if (cards.Count > 0) await LoadGalleryArtwork(cards, store, seq, allowNetwork: false);
+            if (cards.Count > 0) await LoadGalleryArtwork(cards, store, seq, allowNetwork: _performance.AutomaticArtwork);
         }
         catch (Exception)
         {
@@ -179,6 +179,7 @@ public partial class MainWindow
 
     void CancelArtwork()
     {
+        CancelHomeArtwork();
         _artworkCancellation?.Cancel();
         _artworkCancellation = null;
     }
@@ -188,7 +189,7 @@ public partial class MainWindow
         if (_artworkCancellation is not null || SeriesCards.ItemsSource is not List<VodCard> cards) return;
         int seq = _seq;
         var store = _store;
-        if (MessageBox.Show(this, "As imagens HTTPS fornecidas pela lista serão solicitadas aos respectivos servidores e as miniaturas ficarão no cache local. Nenhum serviço externo de busca será usado. Continuar?",
+        if (!_performance.AutomaticArtwork && MessageBox.Show(this, "As imagens HTTPS fornecidas pela lista serão solicitadas aos respectivos servidores e as miniaturas ficarão no cache local. Nenhum serviço externo de busca será usado. Continuar?",
             "Carregar capas", MessageBoxButton.YesNo, MessageBoxImage.Information, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         if (seq != _seq || !ReferenceEquals(cards, SeriesCards.ItemsSource)) return;
         await LoadGalleryArtwork(cards, store, seq, allowNetwork: true);
@@ -266,7 +267,7 @@ public sealed class VodCard : INotifyPropertyChanged
     public string FavoriteAction => IsFavorite ? "Remover dos favoritos" : "Adicionar aos favoritos";
     public string Title => Movie?.Name ?? Series?.Title ?? "";
     public string Group => Movie?.Group ?? Series?.Group ?? "";
-    public string KindLabel => Movie is null ? "SÉRIE" : "FILME";
+    public string KindLabel => Movie?.Kind switch { MediaKind.Live => "TV AO VIVO", MediaKind.Series => "EPISÓDIO", MediaKind.Unknown => "VÍDEO", _ => Movie is null ? "SÉRIE" : "FILME" };
     public string Detail => Series is { } s ? $"{s.Seasons} temp. · {s.Episodes} ep." :
         Movie?.Progress is { } progress ? $"Continuar · {progress.TimeLabel}" : IsFavorite ? "Favorito · Assistir" : "Assistir";
     ImageSource? _artwork;
