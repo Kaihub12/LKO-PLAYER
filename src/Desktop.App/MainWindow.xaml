@@ -184,6 +184,8 @@
                 <CheckBox x:Name="OnlyRecent" Content="Recentes" Click="OnFilter" Margin="0,0,0,8" VerticalAlignment="Center"/>
               </WrapPanel>
               <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                <Button x:Name="SeriesBrowser" Content="Temporadas e episódios" Click="OnBrowseSeries"
+                        DockPanel.Dock="Right" Visibility="Collapsed" Margin="5,0" Padding="8,4"/>
                 <Button x:Name="ClearHistory" Style="{StaticResource Ghost}" Visibility="Collapsed" Content="Limpar histórico" Click="OnClearHistory" DockPanel.Dock="Right" FontSize="12" Padding="6,0"/>
                 <TextBlock x:Name="Results" Style="{StaticResource Caption}" VerticalAlignment="Center"/>
               </DockPanel>

@@ -198,6 +198,7 @@ public partial class MainWindow : Window
         };
         Highlight(kind is not null ? section : recent ? RecentNav : fav ? FavoritesNav : ChannelsNav,
             kind is not null ? sectionTitle : recent && fav ? "Favoritos recentes" : recent ? "Recentes" : fav ? "Favoritos" : sectionTitle);
+        SeriesBrowser.Visibility = kind == MediaKind.Series && !IsWatching ? Visibility.Visible : Visibility.Collapsed;
         ClearHistory.Visibility = recent ? Visibility.Visible : Visibility.Collapsed;
         if (!IsWatching) Status.Text = "";
         try

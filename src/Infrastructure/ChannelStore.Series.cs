@@ -1,0 +1,114 @@
+using Core.Domain;
+using Microsoft.Data.Sqlite;
+
+namespace Infrastructure;
+
+public sealed record SeriesTitle(string Title, string Group, int Episodes, int Seasons)
+{
+    public string Label => $"{Title} — {Episodes} episódio(s), {Seasons} temporada(s)" +
+        (Group.Length == 0 ? "" : $" · {Group}");
+}
+public sealed record SeriesPage(IReadOnlyList<SeriesTitle> Titles, bool HasMore, long Ungrouped);
+public sealed record EpisodeRow(ChannelRow Channel, int Season, int Episode)
+{
+    public string Label => $"E{Episode:D2} · {Channel.Label}" +
+        (Channel.Progress is { } progress ? $" · {progress.TimeLabel}" : "");
+}
+public sealed record EpisodePage(IReadOnlyList<EpisodeRow> Episodes, bool HasMore);
+
+public partial class ChannelStore
+{
+    public const int SeriesPageSize = 50;
+    public const int EpisodePageSize = 100;
+
+    static void MigrateSeries(SqliteConnection db)
+    {
+        using var tx = db.BeginTransaction();
+        Cmd(db, """
+            CREATE TABLE IF NOT EXISTS series_episodes(
+                channel_id INTEGER PRIMARY KEY, series_title TEXT NOT NULL, normalized_title TEXT NOT NULL,
+                season INTEGER NOT NULL, episode INTEGER NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS series_title_order ON series_episodes(series_title,season,episode,channel_id);
+            """).ExecuteNonQuery();
+        if (Convert.ToInt64(Cmd(db, "PRAGMA user_version").ExecuteScalar()) < 6)
+        {
+            List<(long Id, string Name)> rows = [];
+            using (var cmd = Cmd(db, "SELECT id,name FROM channels WHERE media_kind=$p0", (int)MediaKind.Series))
+            using (var reader = cmd.ExecuteReader())
+                while (reader.Read()) rows.Add((reader.GetInt64(0), reader.GetString(1)));
+            foreach (var row in rows) SaveSeriesEpisode(db, row.Id, row.Name);
+            Cmd(db, "PRAGMA user_version=6").ExecuteNonQuery();
+        }
+        tx.Commit();
+    }
+
+    static void SaveSeriesEpisode(SqliteConnection db, long id, string name)
+    {
+        if (SeriesEpisode.Parse(name) is not { } item) return;
+        using var cmd = Cmd(db, """
+            INSERT OR REPLACE INTO series_episodes(channel_id,series_title,normalized_title,season,episode)
+            VALUES($p0,$p1,$p2,$p3,$p4)
+            """, id, item.Title, EpgGuide.NormalizeName(item.Title), item.Season, item.Episode);
+        cmd.ExecuteNonQuery();
+    }
+
+    public SeriesPage ReadSeries(string text, string group, int offset = 0)
+    {
+        if (offset < 0) throw new ArgumentOutOfRangeException(nameof(offset));
+        using var db = Open();
+        using var tx = db.BeginTransaction(deferred: true);
+        var normalized = EpgGuide.NormalizeName(text);
+        using var count = Cmd(db, """
+            SELECT COUNT(*) FROM channels c LEFT JOIN series_episodes s ON c.id=s.channel_id
+            WHERE c.media_kind=$p0 AND s.channel_id IS NULL AND ($p1='' OR c.grp=$p1)
+            """, (int)MediaKind.Series, group);
+        var ungrouped = Convert.ToInt64(count.ExecuteScalar());
+        using var cmd = Cmd(db, """
+            SELECT s.series_title,c.grp,COUNT(*),COUNT(DISTINCT s.season)
+            FROM series_episodes s JOIN channels c ON c.id=s.channel_id
+            WHERE ($p0='' OR instr(s.normalized_title,$p0)>0) AND ($p1='' OR c.grp=$p1)
+            GROUP BY s.series_title,c.grp ORDER BY s.normalized_title,s.series_title,c.grp
+            LIMIT $p2 OFFSET $p3
+            """, normalized, group, SeriesPageSize+1, offset);
+        using var reader = cmd.ExecuteReader();
+        List<SeriesTitle> rows = [];
+        while (reader.Read())
+            rows.Add(new(reader.GetString(0), reader.GetString(1), reader.GetInt32(2), reader.GetInt32(3)));
+        bool more = rows.Count > SeriesPageSize;
+        if (more) rows.RemoveAt(SeriesPageSize);
+        return new(rows.AsReadOnly(), more, ungrouped);
+    }
+
+    public IReadOnlyList<int> ReadSeasons(SeriesTitle title)
+    {
+        using var db = Open();
+        using var cmd = Cmd(db, """
+            SELECT DISTINCT s.season FROM series_episodes s JOIN channels c ON c.id=s.channel_id
+            WHERE s.series_title=$p0 AND c.grp=$p1 ORDER BY s.season
+            """, title.Title, title.Group);
+        using var reader = cmd.ExecuteReader();
+        List<int> seasons = [];
+        while (reader.Read()) seasons.Add(reader.GetInt32(0));
+        return seasons.AsReadOnly();
+    }
+
+    public EpisodePage ReadEpisodes(SeriesTitle title, int season, int offset = 0)
+    {
+        if (season < 0 || offset < 0) throw new ArgumentOutOfRangeException();
+        using var db = Open();
+        // Acrescentar campos ao SELECT existente para reutilizar favorito e progresso.
+        var sql = ChannelSelect.Replace("c.media_kind", "c.media_kind,s.season,s.episode") + """
+             JOIN series_episodes s ON s.channel_id=c.id
+             WHERE s.series_title=$p0 AND c.grp=$p1 AND s.season=$p2
+             ORDER BY s.episode,c.id LIMIT $p3 OFFSET $p4
+            """;
+        using var cmd = Cmd(db, sql, title.Title, title.Group, season, EpisodePageSize+1, offset);
+        using var reader = cmd.ExecuteReader();
+        List<EpisodeRow> rows = [];
+        while (reader.Read()) rows.Add(new(ReadRow(reader), reader.GetInt32(9), reader.GetInt32(10)));
+        bool more = rows.Count > EpisodePageSize;
+        if (more) rows.RemoveAt(EpisodePageSize);
+        return new(rows.AsReadOnly(), more);
+    }
+}

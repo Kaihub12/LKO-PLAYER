@@ -46,6 +46,7 @@ public partial class ChannelStore
             """).ExecuteNonQuery();
         MigrateEpg(db);
         MigrateMediaKind(db);
+        MigrateSeries(db);
     }
 
     SqliteConnection Open() { var c = new SqliteConnection(_cs); c.Open(); return c; }
@@ -62,13 +63,15 @@ public partial class ChannelStore
     {
         using var db = Open();
         using var tx = db.BeginTransaction();
-        Cmd(db, "DELETE FROM channels; DELETE FROM search").ExecuteNonQuery();
+        Cmd(db, "DELETE FROM series_episodes; DELETE FROM channels; DELETE FROM search").ExecuteNonQuery();
         long id = 0;
         foreach (var ch in channels)
         {
             id++;
+            var kind = ch.Kind == MediaKind.Unknown ? MediaClassifier.Classify(ch.Group, ch.Url) : ch.Kind;
             Cmd(db, "INSERT INTO channels(id,key,name,grp,url,tvg_id,media_kind) VALUES($p0,$p1,$p2,$p3,$p4,$p5,$p6); INSERT INTO search(rowid,name,grp) VALUES($p0,$p2,$p3)",
-                id, ch.Key, ch.Name, ch.Group, _secret.Protect(ch.Url), ch.TvgId, (int)(ch.Kind == MediaKind.Unknown ? MediaClassifier.Classify(ch.Group, ch.Url) : ch.Kind)).ExecuteNonQuery();
+                id, ch.Key, ch.Name, ch.Group, _secret.Protect(ch.Url), ch.TvgId, (int)kind).ExecuteNonQuery();
+            if (kind == MediaKind.Series) SaveSeriesEpisode(db, id, ch.Name);
         }
         // Os IDs mudam a cada importação. Só é seguro retomar uma chave ainda única.
         Cmd(db, "DELETE FROM progress WHERE (SELECT COUNT(*) FROM channels WHERE key=progress.key) <> 1")
