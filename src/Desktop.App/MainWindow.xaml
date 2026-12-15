@@ -5,9 +5,13 @@
     <Grid.ColumnDefinitions><ColumnDefinition x:Name="SideColumn" Width="340" MinWidth="0"/><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
     <DockPanel x:Name="Side" Margin="10">
       <StackPanel DockPanel.Dock="Top">
+        <DockPanel Margin="0,0,0,8">
+          <Button DockPanel.Dock="Right" x:Name="NewCatalog" Content="+ Nova lista" Click="OnNewCatalog" Padding="8,2" Margin="6,0,0,0"/>
+          <ComboBox x:Name="Catalogs" SelectionChanged="OnCatalog" AutomationProperties.Name="Lista ativa"/>
+        </DockPanel>
         <TextBlock Text="Fonte autorizada (URL ou arquivo M3U)" Foreground="White"/>
         <TextBox x:Name="Source" Margin="0,4"/>
-        <Button x:Name="Import" Content="Importar / atualizar" Click="OnImport"/>
+        <Button x:Name="Import" Content="Substituir conteúdo da lista ativa" Click="OnImport"/>
         <TextBlock Text="Pesquisar (Ctrl+K)" Foreground="White" Margin="0,10,0,0"/>
         <TextBox x:Name="Query" TextChanged="OnFilter" Margin="0,4"/>
         <ComboBox x:Name="Groups" SelectionChanged="OnFilter"/>

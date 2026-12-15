@@ -11,6 +11,28 @@ public class CoreTests
         public string Unprotect(byte[] d) => Encoding.UTF8.GetString(d);
     }
 
+    [Fact]
+    public void Listas_isolam_canais_favoritos_e_historico_e_preservam_banco_original()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var original = new ChannelStore(Path.Combine(folder.FullName, "catalogo.db"), new Plain());
+            original.Replace([new("a", "A", "", "https://example.test/a")]);
+            original.ToggleFavorite("a");
+            original.RecordPlayed("a");
+            var library = new CatalogLibrary(folder.FullName, new Plain());
+            var second = library.Open(2);
+            second.Replace([new("a", "B", "", "https://example.test/b")]);
+            Assert.False(Assert.Single(second.Search("", "", false, 10)).Favorite);
+            Assert.Empty(second.Search("", "", false, 10, recents: true));
+            var reopened = new CatalogLibrary(folder.FullName, new Plain());
+            Assert.Equal(new[] { 1, 2 }, reopened.Numbers());
+            Assert.Equal("A", Assert.Single(reopened.Open(1).Search("", "", true, 10, recents: true)).Name);
+        }
+        finally { folder.Delete(true); }
+    }
+
     static List<Channel> Parse(string s) => M3uParser.Parse(new StringReader(s));
 
     [Fact]

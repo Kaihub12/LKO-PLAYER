@@ -19,7 +19,9 @@ sealed class Dpapi : ISecretProtector
 public partial class MainWindow : Window
 {
     const string AllGroups = "Todas as categorias";
-    readonly ChannelStore _store;
+    readonly CatalogLibrary _library;
+    ChannelStore _store;
+    int _active = 1;
     readonly LibVlcEngine _engine = new();
     readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(250) };
     int _limit = 200, _seq;
@@ -29,7 +31,8 @@ public partial class MainWindow : Window
     {
         var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "IptvDesktop");
         Directory.CreateDirectory(folder);
-        _store = new ChannelStore(Path.Combine(folder, "catalogo.db"), new Dpapi());
+        _library = new CatalogLibrary(folder, new Dpapi());
+        _store = _library.Open(1);
         InitializeComponent();
         _timer.Tick += (_, _) => { _timer.Stop(); _limit = 200; Refresh(); };
         _engine.StateChanged += s => Status.Text = s switch
@@ -44,13 +47,55 @@ public partial class MainWindow : Window
         Loaded += (_, _) => Video.MediaPlayer = _engine.Player;
         Closed += (_, _) => { Video.MediaPlayer = null; _engine.Dispose(); };
         PreviewKeyDown += OnKey;
+        foreach (var n in _library.Numbers()) AddCatalog(n);
+        Catalogs.SelectedIndex = 0;
         LoadGroups();
     }
 
-    void LoadGroups()
+    void AddCatalog(int number) =>
+        Catalogs.Items.Add(new ComboBoxItem { Content = $"Lista {number}", Tag = number });
+
+    void OnNewCatalog(object sender, RoutedEventArgs e)
+    {
+        var number = _library.Numbers().Max() + 1;
+        AddCatalog(number);
+        Catalogs.SelectedIndex = Catalogs.Items.Count - 1;
+        if (_active != number) Catalogs.Items.RemoveAt(Catalogs.Items.Count - 1);
+    }
+
+    void OnCatalog(object sender, SelectionChangedEventArgs e)
+    {
+        if (Catalogs.SelectedItem is not ComboBoxItem { Tag: int number } || number == _active) return;
+        ChannelStore next;
+        List<string> groups;
+        try
+        {
+            next = _library.Open(number);
+            groups = next.Groups();
+        }
+        catch (Exception)
+        {
+            Catalogs.SelectedItem = Catalogs.Items.Cast<ComboBoxItem>().First(i => (int)i.Tag == _active);
+            Status.Text = "Não foi possível abrir a lista selecionada.";
+            return;
+        }
+        _engine.Stop();
+        _store = next;
+        _active = number;
+        Source.Clear();
+        Query.Clear();
+        _timer.Stop();
+        OnlyRecent.IsChecked = OnlyFavorites.IsChecked = false;
+        Status.Text = $"Lista {number} selecionada.";
+        LoadGroups(groups);
+    }
+
+    void LoadGroups(List<string>? groups = null)
     {
         _ready = false;
-        Groups.ItemsSource = _store.Groups().Prepend(AllGroups).ToList();
+        List.ItemsSource = null;
+        _limit = 200;
+        Groups.ItemsSource = (groups ?? _store.Groups()).Prepend(AllGroups).ToList();
         Groups.SelectedIndex = 0;
         _ready = true;
         Refresh();
@@ -61,12 +106,13 @@ public partial class MainWindow : Window
     {
         if (!_ready) return;
         var seq = ++_seq;
+        var store = _store;
         var (text, limit) = (Query.Text, _limit);
         var group = Groups.SelectedItem as string is { } g && g != AllGroups ? g : "";
         var (fav, recent) = (OnlyFavorites.IsChecked == true, OnlyRecent.IsChecked == true);
         try
         {
-            var rows = await Task.Run(() => _store.Search(text, group, fav, limit, recent));
+            var rows = await Task.Run(() => store.Search(text, group, fav, limit, recent));
             if (seq == _seq) List.ItemsSource = rows;
         }
         catch (Exception ex) { if (seq == _seq) Status.Text = $"Falha na pesquisa ({ex.GetType().Name})."; }
@@ -74,7 +120,7 @@ public partial class MainWindow : Window
 
     async void OnImport(object sender, RoutedEventArgs e)
     {
-        Import.IsEnabled = false;
+        Import.IsEnabled = Catalogs.IsEnabled = NewCatalog.IsEnabled = Source.IsEnabled = List.IsEnabled = false;
         Status.Text = "Importando…";
         try
         {
@@ -87,7 +133,7 @@ public partial class MainWindow : Window
         // A mensagem não repete a URL, que pode conter credenciais.
         catch (FormatException ex) { Status.Text = ex.Message; }
         catch (Exception ex) { Status.Text = ImportError.Describe(ex); }
-        finally { Import.IsEnabled = true; }
+        finally { Import.IsEnabled = Catalogs.IsEnabled = NewCatalog.IsEnabled = Source.IsEnabled = List.IsEnabled = true; }
     }
 
     void Play()
