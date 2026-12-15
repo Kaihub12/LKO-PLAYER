@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Threading;
 using Core.Domain;
 using Infrastructure;
 
@@ -9,6 +10,66 @@ namespace Desktop.App;
 public partial class MainWindow
 {
     CancellationTokenSource? _epgCancellation;
+    readonly DispatcherTimer _epgTimer = new() { Interval = TimeSpan.FromMinutes(1) };
+    DateTimeOffset _nextEpgCheck = DateTimeOffset.MinValue;
+    bool _epgDialog;
+
+    void StartEpgTimer()
+    {
+        _epgTimer.Tick += (_, _) => CheckEpg();
+        _epgTimer.Start();
+    }
+
+    async void CheckEpg()
+    {
+        if (_epgCancellation is not null || _epgDialog || _saving || Editor.Visibility == Visibility.Visible
+            || !IsLoaded || DateTimeOffset.UtcNow < _nextEpgCheck) return;
+        await RefreshSavedEpgAsync(false);
+    }
+
+    async Task RefreshSavedEpgAsync(bool manual)
+    {
+        if (_epgCancellation is not null) return;
+        var store = _store;
+        var now = DateTimeOffset.UtcNow;
+        _nextEpgCheck = now.AddMinutes(30);
+        using var cancellation = new CancellationTokenSource();
+        _epgCancellation = cancellation;
+        try
+        {
+            var saved = await Task.Run(() =>
+            {
+                store.PruneEpg(now);
+                return store.ReadEpgSource();
+            });
+            if (saved is null || (!manual && !saved.IsDue(now)) || cancellation.IsCancellationRequested) return;
+            if (IsLoaded && ReferenceEquals(store, _store))
+            {
+                EpgImport.Content = "Cancelar EPG";
+                if (manual) Status.Text = "Atualizando programação…";
+            }
+            var fetch = await EpgSourceLoader.FetchAsync(saved.Subscription.Source, saved.Subscription.Validators, cancellation.Token);
+            await Task.Run(() =>
+            {
+                var completed = DateTimeOffset.UtcNow;
+                if (fetch.Guide is null) store.ConfirmEpgUnchanged(saved, fetch.Validators, completed, cancellation.Token);
+                else store.ReplaceRemoteEpg(fetch, saved.Subscription.Source, true, completed, cancellation.Token, saved.Revision);
+            });
+            if (IsLoaded && ReferenceEquals(store, _store) && manual)
+                Status.Text = fetch.Guide is null ? "Guia já atualizado." : "Programação atualizada.";
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+        catch (Exception error)
+        {
+            if (IsLoaded && ReferenceEquals(store, _store) && manual)
+                Status.Text = EpgSourceLoader.Describe(error) + " O guia anterior foi preservado.";
+        }
+        finally
+        {
+            _epgCancellation = null;
+            if (IsLoaded) EpgImport.Content = "Importar EPG";
+        }
+    }
 
     async void OnImportEpg(object sender, RoutedEventArgs e)
     {
@@ -17,11 +78,25 @@ public partial class MainWindow
             _epgCancellation.Cancel();
             return;
         }
-        var picker = new EpgSourceWindow { Owner = this };
-        if (picker.ShowDialog() != true) return;
+        var store = _store;
+        EpgSourceWindow picker;
+        _epgDialog = true;
+        try
+        {
+            picker = new EpgSourceWindow(store.HasSavedEpgSource()) { Owner = this };
+            if (picker.ShowDialog() != true) return;
+        }
+        catch (Exception) { Status.Text = "Não foi possível abrir as configurações do EPG."; return; }
+        finally { _epgDialog = false; }
+        if (picker.ForgetSource)
+        {
+            try { store.ForgetEpgSource(); Status.Text = "Atualização automática desativada. Guia mantido."; }
+            catch (Exception) { Status.Text = "Não foi possível remover a fonte salva."; }
+            return;
+        }
+        if (picker.RefreshSource) { await RefreshSavedEpgAsync(true); return; }
         var source = picker.TakeSource();
         var remote = picker.Remote;
-        var store = _store;
         var active = _active;
         if (MessageBox.Show(this, $"Substituir a programação EPG de “{ActiveName}” pela fonte escolhida? A lista de canais será mantida.",
             "Importar EPG", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
@@ -32,10 +107,19 @@ public partial class MainWindow
         Status.Text = "Importando programação…";
         try
         {
-            var guide = remote
-                ? await EpgSourceLoader.LoadUrlAsync(source, cancellation.Token)
-                : await EpgSourceLoader.LoadFileAsync(source, cancellation.Token);
-            var result = await Task.Run(() => store.ReplaceEpg(guide, DateTimeOffset.UtcNow, cancellation.Token));
+            EpgImportResult result;
+            if (remote)
+            {
+                var fetch = await EpgSourceLoader.FetchAsync(source, null, cancellation.Token);
+                result = await Task.Run(() => store.ReplaceRemoteEpg(fetch, source, picker.RememberSource,
+                    DateTimeOffset.UtcNow, cancellation.Token));
+            }
+            else
+            {
+                var guide = await EpgSourceLoader.LoadFileAsync(source, cancellation.Token);
+                result = await Task.Run(() => store.ReplaceEpg(guide, DateTimeOffset.UtcNow, cancellation.Token));
+            }
+            _nextEpgCheck = DateTimeOffset.UtcNow.AddMinutes(30);
             if (!IsLoaded || _active != active || !ReferenceEquals(store, _store)) return;
             Status.Text = $"{result.Programmes:N0} programas importados.";
             MessageBox.Show(this, $"Canais no guia: {result.Channels:N0}\nProgramas: {result.Programmes:N0}\nRegistros inválidos: {result.Skipped:N0}\nFora do período: {result.OutsideWindow:N0}",

@@ -11,8 +11,11 @@
     <Button Content="Selecionar arquivo XMLTV ou GZIP" Click="OnFile" HorizontalAlignment="Stretch"/>
     <TextBlock Margin="0,18,0,7" Text="Ou cole o endereço remoto"/>
     <PasswordBox x:Name="Address" Padding="8" FontSize="14" MinHeight="38" AutomationProperties.Name="Endereço remoto do guia"/>
+    <CheckBox x:Name="Remember" Content="Salvar fonte protegida e atualizar a cada 8 horas" Margin="0,10,0,0"/>
+    <Button x:Name="Forget" Content="Desativar atualização automática" Click="OnForget" Visibility="Collapsed" Margin="0,8,0,0"/>
+    <Button x:Name="RefreshSaved" Content="Atualizar fonte salva agora" Click="OnRefreshSaved" Visibility="Collapsed" Margin="0,8,0,0"/>
     <TextBlock Margin="0,6,0,12" Foreground="#B2BBCC" TextWrapping="Wrap"
-               Text="O endereço fica oculto e não é salvo. Prefira HTTPS: HTTP pode expor dados de acesso durante a transmissão."/>
+               Text="O endereço fica oculto. Só será salvo com sua autorização, protegido pelo usuário do Windows. Prefira HTTPS."/>
     <TextBlock x:Name="Feedback" Foreground="#FF956D" TextWrapping="Wrap" Margin="0,0,0,10"/>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
       <Button Content="Cancelar" IsCancel="True" Margin="0,0,8,0"/>

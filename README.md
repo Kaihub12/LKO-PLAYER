@@ -87,3 +87,7 @@ Use **EPG** ao lado de um item do catálogo para consultar os programas atuais e
 ### Fonte remota EPG
 
 No botão **Importar EPG**, selecione arquivo local ou cole um endereço HTTP/HTTPS autorizado no campo oculto. A importação manual limita o download a 50 MB, detecta gzip pelo conteúdo, aplica timeout de download de 30 segundos e permite cancelamento. HTTPS não é redirecionado para HTTP. O endereço não é salvo; a atualização automática e os validadores HTTP persistentes ainda não estão implementados. Erros são apresentados sem endereço ou credenciais.
+
+### Atualização automática do EPG
+
+Marque a opção de salvar fonte protegida ao importar um endereço remoto para habilitar atualização a cada oito horas enquanto o aplicativo estiver aberto e a lista estiver ativa. A verificação ocorre aproximadamente a cada 30 minutos, com atualização manual pelo mesmo menu. URL e validadores HTTP são cifrados pelo protetor da instalação (DPAPI no Windows). Respostas 304 mantêm a programação; erros não substituem o guia. O expurgo remove programas fora da janela de retenção. Desativar a atualização mantém o guia; nova importação local ou sem salvar substitui o guia e remove a fonte automática anterior. Não há serviço de atualização com o aplicativo fechado.

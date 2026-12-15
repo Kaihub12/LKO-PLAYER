@@ -30,15 +30,22 @@ public partial class ChannelStore
                 title TEXT NOT NULL, description TEXT NOT NULL, CHECK(ends > starts)
             );
             CREATE INDEX IF NOT EXISTS epg_schedule ON epg_programmes(channel_id, starts);
+            CREATE TABLE IF NOT EXISTS epg_source(
+                id INTEGER PRIMARY KEY CHECK(id=1), revision TEXT NOT NULL,
+                payload BLOB NOT NULL, checked_at INTEGER NOT NULL
+            );
             """).ExecuteNonQuery();
-        if (Convert.ToInt64(Cmd(db, "PRAGMA user_version").ExecuteScalar()) < 3)
-            Cmd(db, "PRAGMA user_version=3").ExecuteNonQuery();
+        if (Convert.ToInt64(Cmd(db, "PRAGMA user_version").ExecuteScalar()) < 4)
+            Cmd(db, "PRAGMA user_version=4").ExecuteNonQuery();
         tx.Commit();
     }
 
-    // Um guia por lista, sem armazenar caminho, URL ou credenciais da fonte.
-    // A retenção é aplicada ao importar; a substituição só ocorre se houver programação válida.
-    public EpgImportResult ReplaceEpg(EpgGuide guide, DateTimeOffset now, CancellationToken token = default)
+    // Um guia por lista. Importações manuais não salvas removem a fonte automática anterior.
+    public EpgImportResult ReplaceEpg(EpgGuide guide, DateTimeOffset now, CancellationToken token = default) =>
+        ReplaceEpgCore(guide, now, null, null, token);
+
+    EpgImportResult ReplaceEpgCore(EpgGuide guide, DateTimeOffset now, EpgSubscription? subscription,
+        string? expectedRevision, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(guide);
         token.ThrowIfCancellationRequested();
@@ -49,6 +56,7 @@ public partial class ChannelStore
             throw new FormatException("O guia não contém programação válida na janela de retenção.");
         using var db = Open();
         using var tx = db.BeginTransaction();
+        EnsureEpgRevision(db, expectedRevision);
         Cmd(db, "DELETE FROM epg_names; DELETE FROM epg_programmes; DELETE FROM epg_channels").ExecuteNonQuery();
         long row = 0;
         foreach (var channel in guide.Channels)
@@ -77,6 +85,7 @@ public partial class ChannelStore
             insert.Parameters[4].Value = p.Description;
             insert.ExecuteNonQuery();
         }
+        SaveEpgSource(db, subscription, now);
         token.ThrowIfCancellationRequested();
         tx.Commit();
         return new(guide.Channels.Count, programmes.Length, guide.Skipped, guide.Programmes.Count - programmes.Length);

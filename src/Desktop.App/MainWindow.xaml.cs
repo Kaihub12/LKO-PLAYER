@@ -50,9 +50,10 @@ public partial class MainWindow : Window
         _timer.Tick += (_, _) => { _timer.Stop(); _limit = 200; Refresh(); };
         _progressTimer.Tick += (_, _) => SampleVideo();
         _engine.StateChanged += OnPlaybackState;
-        Loaded += (_, _) => Video.MediaPlayer = _engine.Player;
+        Loaded += (_, _) => { Video.MediaPlayer = _engine.Player; StartEpgTimer(); };
         Closed += (_, _) =>
         {
+            _epgTimer.Stop();
             _epgCancellation?.Cancel();
             ++_seq;
             _timer.Stop();

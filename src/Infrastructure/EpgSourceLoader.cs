@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using Core.Domain;
 
 namespace Infrastructure;
@@ -23,7 +24,15 @@ public static class EpgSourceLoader
 
     // Sobrecarga com transporte injetável para testes sem provedores reais.
     public static async Task<EpgGuide> LoadUrlAsync(string source, HttpClient http,
-        CancellationToken token = default, int maxBytes = MaxBytes)
+        CancellationToken token = default, int maxBytes = MaxBytes) =>
+        (await FetchAsync(source, null, http, token, maxBytes).ConfigureAwait(false)).Guide
+        ?? throw new FormatException("Resposta sem guia para importação inicial.");
+
+    public static Task<EpgFetch> FetchAsync(string source, EpgValidators? validators,
+        CancellationToken token = default) => FetchAsync(source, validators, Http, token);
+
+    public static async Task<EpgFetch> FetchAsync(string source, EpgValidators? validators,
+        HttpClient http, CancellationToken token = default, int maxBytes = MaxBytes)
     {
         ValidateLimit(maxBytes);
         if (!IsRemote(source)) throw new FormatException("Use um endereço HTTP ou HTTPS válido, sem usuário/senha embutidos ou fragmento.");
@@ -33,6 +42,22 @@ public static class EpgSourceLoader
         for (int redirects = 0; ; redirects++)
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+            // Validadores só valem para o recurso exato que os forneceu.
+            bool conditional = false;
+            if (validators is not null && string.Equals(validators.Resource, uri.AbsoluteUri, StringComparison.Ordinal))
+            {
+                if (validators.ETag is { Length: <= 4096 } tag && EntityTagHeaderValue.TryParse(tag, out var parsed)
+                    && parsed.Tag != "*")
+                {
+                    request.Headers.IfNoneMatch.Add(parsed);
+                    conditional = true;
+                }
+                if (validators.LastModified is { } modified)
+                {
+                    request.Headers.IfModifiedSince = modified;
+                    conditional = true;
+                }
+            }
             using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token)
                 .ConfigureAwait(false);
             if ((int)response.StatusCode is 301 or 302 or 303 or 307 or 308)
@@ -44,6 +69,11 @@ public static class EpgSourceLoader
                 uri = next;
                 continue;
             }
+            if (response.StatusCode == HttpStatusCode.NotModified)
+            {
+                if (!conditional) throw new FormatException("Resposta 304 sem validação prévia.");
+                return new(null, validators!);
+            }
             response.EnsureSuccessStatusCode();
             if (response.Content.Headers.ContentLength > maxBytes)
                 throw new FormatException("O guia excede o limite de download.");
@@ -52,7 +82,10 @@ public static class EpgSourceLoader
                 throw new FormatException("Codificação de conteúdo do guia não suportada.");
             await using var input = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
             using var data = await ReadBoundedAsync(input, maxBytes, timeout.Token).ConfigureAwait(false);
-            return await Task.Run(() => Parse(data, token), token).ConfigureAwait(false);
+            var guide = await Task.Run(() => Parse(data, token), token).ConfigureAwait(false);
+            var etag = response.Headers.ETag?.ToString();
+            if (etag?.Length > 4096) etag = null;
+            return new(guide, new(uri.AbsoluteUri, etag, response.Content.Headers.LastModified));
         }
     }
 
@@ -114,4 +147,17 @@ public static class EpgSourceLoader
         FormatException => "Guia inválido, redirecionamento não permitido, limite excedido ou datas fora do período.",
         _ => "Não foi possível salvar o guia."
     };
+}
+
+// Não usar ToString de record para objetos que podem conter endereços de provedores.
+public sealed class EpgValidators(string resource, string? etag, DateTimeOffset? lastModified)
+{
+    public string Resource { get; } = resource;
+    public string? ETag { get; } = etag;
+    public DateTimeOffset? LastModified { get; } = lastModified;
+}
+public sealed class EpgFetch(EpgGuide? guide, EpgValidators validators)
+{
+    public EpgGuide? Guide { get; } = guide;
+    public EpgValidators Validators { get; } = validators;
 }

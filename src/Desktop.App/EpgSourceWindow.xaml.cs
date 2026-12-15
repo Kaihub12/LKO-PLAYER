@@ -8,7 +8,27 @@ public partial class EpgSourceWindow : Window
     string? _source;
     public bool Remote { get; private set; }
 
-    public EpgSourceWindow() => InitializeComponent();
+    public bool RememberSource { get; private set; }
+    public bool ForgetSource { get; private set; }
+    public bool RefreshSource { get; private set; }
+
+    public EpgSourceWindow(bool hasSaved = false)
+    {
+        InitializeComponent();
+        Forget.Visibility = RefreshSaved.Visibility = hasSaved ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    void OnForget(object sender, RoutedEventArgs e)
+    {
+        ForgetSource = true;
+        DialogResult = true;
+    }
+
+    void OnRefreshSaved(object sender, RoutedEventArgs e)
+    {
+        RefreshSource = true;
+        DialogResult = true;
+    }
 
     public string TakeSource()
     {
@@ -42,6 +62,7 @@ public partial class EpgSourceWindow : Window
         }
         _source = source;
         Remote = true;
+        RememberSource = Remember.IsChecked == true;
         Address.Clear();
         DialogResult = true;
     }
