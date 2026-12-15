@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.0 — Artwork Reliability (15/12/2026)
+
+- Cache negativo limitado e temporário para evitar consultas de capas e detalhes que já falharam; não persiste em disco.
+- Uma tentativa adicional em respostas HTTP transitórias selecionadas, respeitando prazo total e Retry-After curto. Diagnóstico de tentativas e supressão, sem URLs ou credenciais.
+- Botão manual de capas limpa falhas temporárias. Oito casos de teste da política; CI pendente.
+
 ## 0.12.0 — Xtream VOD Info sob demanda (15/12/2026)
 
 - Se a capa original falhar ou faltar, consulta get_vod_info apenas para filmes solicitados, com fonte Xtream lembrada compatível e identidade exata da URL.

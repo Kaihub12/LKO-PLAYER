@@ -12,7 +12,9 @@ public sealed class ProviderMovieInfo(string artwork,ContentMetadata metadata)
 
 public static partial class XtreamApiSource
 {
-    sealed record CachedInfo(ProviderMovieInfo Info,DateTimeOffset Expires);
+    sealed record CachedInfo(ProviderMovieInfo? Info,DateTimeOffset Expires);
+    static readonly BoundedLruCache<CachedInfo> VodFailures = new(128 * 1024);
+    public static void ClearMovieInfoFailures() => VodFailures.Clear();
     static readonly BoundedLruCache<CachedInfo> VodCache = new(2 * 1024 * 1024);
     static readonly SemaphoreSlim[] VodKeys = Enumerable.Range(0,32).Select(_=>new SemaphoreSlim(1,1)).ToArray();
     static readonly SemaphoreSlim VodSlots = new(2,2);
@@ -71,12 +73,16 @@ public static partial class XtreamApiSource
         {
             if (client is null && VodCache.TryGet(key,out var cached) && cached is not null &&
                 cached.Expires > DateTimeOffset.UtcNow) return cached.Info;
+            if (client is null && VodFailures.TryGet(key,out var failure) && failure is not null && failure.Expires>DateTimeOffset.UtcNow) return null;
             await VodSlots.WaitAsync(timeout.Token).ConfigureAwait(false);
             acquired = true;
             var uri = new Uri(location);
             using var doc = await Document(client ?? Http,uri,DetailLimit,timeout.Token).ConfigureAwait(false);
             if (!doc.RootElement.TryGetProperty("info",out var info) || info.ValueKind != System.Text.Json.JsonValueKind.Object)
+            {
+                if (client is null) VodFailures.Put(key,new(null,DateTimeOffset.UtcNow.AddMinutes(2)),128);
                 return null;
+            }
             var artwork = Artwork(info,uri,"movie_image","cover_big","cover","stream_icon","poster","image");
             var metadata = ContentMetadata.FromSource(
                 Field(info,"plot") is { Length: > 0 } plot ? plot : Field(info,"description"),
@@ -84,7 +90,14 @@ public static partial class XtreamApiSource
             var result = new ProviderMovieInfo(artwork,metadata);
             if (client is null && (artwork.Length>0 || metadata.Synopsis.Length>0 || metadata.Year is not null))
                 VodCache.Put(key,new(result,DateTimeOffset.UtcNow.AddMinutes(15)),256L+2L*(artwork.Length+metadata.Synopsis.Length));
+            else if (client is null) VodFailures.Put(key,new(null,DateTimeOffset.UtcNow.AddMinutes(2)),128);
             return result;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception) when (client is null)
+        {
+            if (!ct.IsCancellationRequested) VodFailures.Put(key,new(null,DateTimeOffset.UtcNow.AddSeconds(45)),128);
+            return null;
         }
         finally { if (acquired) VodSlots.Release(); gate.Release(); }
     }

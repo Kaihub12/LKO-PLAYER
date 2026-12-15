@@ -14,8 +14,14 @@ static class PosterLoader
     const int MaxBytes = ArtworkThumbnail.MaxBytes;
     static readonly SemaphoreSlim EcoSlot = new(1,1);
     static volatile bool Economy, AllowHttp;
-    static long _missing, _blocked, _network, _invalid, _loaded;
-    public static string Diagnostics => $"Nesta sessão: {Interlocked.Read(ref _loaded)} downloads; {Interlocked.Read(ref _missing)} sem endereço; {Interlocked.Read(ref _blocked)} bloqueadas; {Interlocked.Read(ref _network)} falhas de rede; {Interlocked.Read(ref _invalid)} imagens inválidas. Contagem de tentativas, não de títulos únicos.";
+    static long _missing, _blocked, _network, _invalid, _loaded, _suppressed, _retry;
+    sealed record Failure(DateTimeOffset Until);
+    static readonly BoundedLruCache<Failure> Failures = new(128 * 1024);
+    public static void ClearFailures() => Failures.Clear();
+    static void RememberFailure(string key,int? status,bool invalid=false) =>
+        Failures.Put(key,new(DateTimeOffset.UtcNow+ArtworkRetryPolicy.FailureLifetime(status,invalid)),128);
+    static bool RecentFailure(string key) => Failures.TryGet(key,out var failure) && failure is not null && failure.Until>DateTimeOffset.UtcNow;
+    public static string Diagnostics => $"Nesta sessão: {Interlocked.Read(ref _loaded)} downloads; {Interlocked.Read(ref _missing)} sem endereço; {Interlocked.Read(ref _blocked)} bloqueadas; {Interlocked.Read(ref _network)} falhas de rede; {Interlocked.Read(ref _invalid)} imagens inválidas; {Interlocked.Read(ref _suppressed)} consultas repetidas evitadas; {Interlocked.Read(ref _retry)} novas tentativas. Contagem de tentativas, não de títulos únicos.";
     static readonly BoundedLruCache<ImageSource> Cache = new(new PerformanceMode(false).ArtworkCacheBytes);
     static readonly SemaphoreSlim Slots = new(3, 3);
     // Faixas fixas: a mesma chave não faz dois downloads simultâneos, sem dicionário crescente.
@@ -43,6 +49,7 @@ static class PosterLoader
         lock (CacheGate)
         {
             Cache.Clear();
+            ClearFailures();
             if (!includeDisk) return true;
             try { Disk?.Clear(); return true; } catch (Exception) { return false; }
         }
@@ -80,24 +87,25 @@ static class PosterLoader
                 return diskImage;
             }
             if (!allowNetwork) return null;
+            if (RecentFailure(key)) { Interlocked.Increment(ref _suppressed); return null; }
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
             timeout.CancelAfter(TimeSpan.FromSeconds(12));
-            using var response = await GetImage(new Uri(url),allowHttp,timeout.Token).ConfigureAwait(false);
-            if (response is null || !response.IsSuccessStatusCode) { Interlocked.Increment(ref _network); return null; }
-            if (response.Content.Headers.ContentLength > MaxBytes) { Interlocked.Increment(ref _invalid); return null; }
+            using var response = await GetImageWithRetry(new Uri(url),allowHttp,timeout.Token).ConfigureAwait(false);
+            if (response is null || !response.IsSuccessStatusCode) { Interlocked.Increment(ref _network); RememberFailure(key,response is null ? null : (int)response.StatusCode); return null; }
+            if (response.Content.Headers.ContentLength > MaxBytes) { Interlocked.Increment(ref _invalid); RememberFailure(key,null,true); return null; }
             await using var stream = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
             using var data = new MemoryStream();
             var buffer = new byte[16384];
             int n;
             while ((n = await stream.ReadAsync(buffer.AsMemory(), timeout.Token).ConfigureAwait(false)) > 0)
             {
-                if (data.Length + n > MaxBytes) { Interlocked.Increment(ref _invalid); return null; }
+                if (data.Length + n > MaxBytes) { Interlocked.Increment(ref _invalid); RememberFailure(key,null,true); return null; }
                 data.Write(buffer, 0, n);
             }
             byte[]? png;
             try { png = ArtworkThumbnail.Decode(data.ToArray(),dimension); }
-            catch (Exception) { Interlocked.Increment(ref _invalid); return null; }
-            if (png is null) { Interlocked.Increment(ref _invalid); return null; }
+            catch (Exception) { Interlocked.Increment(ref _invalid); RememberFailure(key,null,true); return null; }
+            if (png is null) { Interlocked.Increment(ref _invalid); RememberFailure(key,null,true); return null; }
             using var reduced = new MemoryStream(png,writable:false);
             var bitmap = new BitmapImage();
             bitmap.BeginInit();
@@ -111,8 +119,22 @@ static class PosterLoader
             return bitmap;
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
-        catch (Exception) { Interlocked.Increment(ref _network); return null; } // Não exibir URL nem mensagens de transporte.
+        catch (Exception) { Interlocked.Increment(ref _network); if (!token.IsCancellationRequested) RememberFailure(key,null); return null; } // Não exibir URL nem mensagens de transporte.
         finally { if (slot) Slots.Release(); if (ecoSlot) EcoSlot.Release(); keySlot.Release(); }
+    }
+
+    static async Task<HttpResponseMessage?> GetImageWithRetry(Uri address,bool allowHttp,CancellationToken token)
+    {
+        var response = await GetImage(address,allowHttp,token).ConfigureAwait(false);
+        if (response is null) return null;
+        var retryAfter = response.Headers.RetryAfter;
+        var delay = ArtworkRetryPolicy.RetryDelay((int)response.StatusCode,
+            retryAfter?.Delta ?? (retryAfter?.Date is { } date ? date-DateTimeOffset.UtcNow : null));
+        if (delay is null) return response;
+        response.Dispose();
+        await Task.Delay(delay.Value,token).ConfigureAwait(false);
+        Interlocked.Increment(ref _retry);
+        return await GetImage(address,allowHttp,token).ConfigureAwait(false);
     }
 
     static async Task<HttpResponseMessage?> GetImage(Uri address,bool allowHttp,CancellationToken token)

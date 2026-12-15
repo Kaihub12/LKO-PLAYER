@@ -86,3 +86,5 @@ Validar todos os itens P0 aplicáveis, inclusive execução e reprodução real 
 Sequência proposta, ajustável à CI e a regressões. Antes de lançar próxima entrega, validar hotfix 0.10.1 e corrigir qualquer falha crítica. Versões sem CI aprovada não recebem release; não declarar 1.0.0 até cumprir todos os P0. Não criar dez versões vazias; cada versão representa uma mudança funcional verificável.
 
 - 0.12.0: implementado fallback Xtream VOD sob demanda para fontes lembradas nativas e exportação get.php, sem busca de terceiros nem consultas por filme durante a importação. Validação CI e provedores reais pendente. Para fontes não lembradas, reimportar marcando lembrar fonte; URLs não vinculadas são ignoradas.
+
+- 0.13.0: cache negativo, retry HTTP limitado e diagnóstico agregado implementados. Fallback externo opcional (por exemplo, TMDB com chave do usuário) continua proposta, sem chave embutida e sem consulta externa implícita. Validar CI e fonte real.

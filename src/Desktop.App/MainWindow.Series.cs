@@ -192,6 +192,8 @@ public partial class MainWindow
         if (!_performance.AutomaticArtwork && MessageBox.Show(this, "As imagens fornecidas pela lista serão solicitadas aos respectivos servidores e as miniaturas ficarão no cache local. HTTP só será usado se habilitado nas configurações. Nenhuma busca externa. Continuar?",
             "Carregar capas", MessageBoxButton.YesNo, MessageBoxImage.Information, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         if (seq != _seq || !ReferenceEquals(cards, _galleryCards)) return;
+        PosterLoader.ClearFailures();
+        XtreamApiSource.ClearMovieInfoFailures();
         await LoadGalleryArtwork(cards, store, seq, allowNetwork: true);
     }
 
