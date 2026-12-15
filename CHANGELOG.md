@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.17.0 — Live TV & Search (15/12/2026)
+
+- Guia multicanal exclui filmes e séries; categorias correspondentes ao conteúdo elegível para EPG.
+- Seleção do canal no guia inicia a reprodução, verificando identidade no catálogo ativo.
+- Atalhos para atualizar lista e guia lembrados, reutilizando importação transacional e confirmação já existentes. Um teste de filtro do guia; CI pendente.
+
 ## 0.16.0 — Player Reliability (15/12/2026)
 
 - Watchdog monotônico de abertura (30 s) e buffering contínuo (45 s), sem disparo na pausa, integrado às três reconexões existentes.

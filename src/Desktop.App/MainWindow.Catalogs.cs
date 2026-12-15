@@ -144,6 +144,19 @@ public partial class MainWindow
         }
     }
 
+    void OnRefreshCatalogQuick(object sender,RoutedEventArgs e)
+    {
+        if (_saving || _epgCancellation is not null || IsWatching) return;
+        try
+        {
+            if (_store.SavedSourceUpdatedAt() is null)
+            { Status.Text="Nenhuma fonte lembrada. Importe a lista e marque Lembrar a fonte."; return; }
+            OpenEditor(false);
+            if (Editor.Visibility==Visibility.Visible) OnRefreshSavedList(sender,e);
+        }
+        catch (Exception) { Status.Text="Não foi possível consultar a fonte lembrada."; }
+    }
+
     void OnRefreshSavedList(object sender, RoutedEventArgs e)
     {
         if (_saving || _mode != EditorMode.Import) return;

@@ -329,3 +329,7 @@ categorias, pesquisa assíncrona com atraso de 250 ms, favoritos, histórico (fi
 ## 0.16.0 — Player Reliability (15/12/2026)
 
 - Base ae5d4dc; CI 0.15.0 49669661714 com unitários aprovados durante preparação. Watchdog monotônico de 30 s abertura/45 s buffering contínuo, verificação UI a cada 2 s somente no player, pausa/reconexão não contam. Mantém política existente de três tentativas e fallback software; espera cancelável ao abrir/parar/descartar. Botão Tentar novamente após erro terminal reutiliza Play e checkpoint. Três testes unitários de relógio/política. SDK local ausente; CI pendente, sem teste de provedor real, sem comprovação de redução de RAM ou aceite prolongado.
+
+## 0.17.0 — Live TV & Search (15/12/2026)
+
+- Base 19f577a. Guia filtra media_kind Movie/Series inclusive se tvg-id preenchido; Unknown mantido para listas não classificadas. Categorias elegíveis, seleção acessível por botão e validação ID/chave antes de Play. Atalhos Atualizar lista/guia reutilizam confirmação e transações existentes, sem iniciar download sem fonte lembrada. Um teste de regressão do filtro. Busca de canais existente preservada; busca por título de programa ainda pendente. CI Windows pendente, SDK local indisponível; sem validação visual ou provedor real.

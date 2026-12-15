@@ -187,6 +187,18 @@ public partial class MainWindow
         }
     }
 
+    async void OnRefreshEpgQuick(object sender,RoutedEventArgs e)
+    {
+        if (_saving || _epgCancellation is not null || _epgDialog) return;
+        try
+        {
+            if (!_store.HasSavedEpgSource()) { Status.Text="Nenhuma fonte EPG lembrada. Use Importar EPG."; return; }
+            await RefreshSavedEpgAsync(true);
+            if (IsWatching) UpdatePlaybackEpg();
+        }
+        catch (Exception) { Status.Text="Não foi possível atualizar o EPG. O guia anterior foi preservado."; }
+    }
+
     void OnEpgInfo(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { DataContext: ChannelRow row }) return;
@@ -206,7 +218,18 @@ public partial class MainWindow
             return;
         }
         _epgDialog = true;
-        try { new EpgGridWindow(_store, ActiveName) { Owner = this }.ShowDialog(); }
+        var store = _store;
+        try
+        {
+            var grid=new EpgGridWindow(store,ActiveName) { Owner=this };
+            if(grid.ShowDialog()==true && grid.SelectedChannel is { } row && ReferenceEquals(store,_store))
+            {
+                var current=store.ReadDetails(row);
+                if(current is not null && current.Channel.CanShowEpg) Play(current.Channel);
+                else Status.Text="Canal não está mais disponível.";
+            }
+        }
+        catch (Exception) { Status.Text="Não foi possível abrir o canal do guia."; }
         finally { _epgDialog = false; }
     }
 }

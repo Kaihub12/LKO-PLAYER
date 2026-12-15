@@ -94,3 +94,5 @@ Sequência proposta, ajustável à CI e a regressões. Antes de lançar próxima
 - 0.15.0: Purple Cinema UI — cartões proporcionais ao viewport, títulos longos em destaque, margens compactas, editor com rolagem, janela mínima 680×440 DIP e atalhos Ctrl+1 a Ctrl+5. Smoke em larguras lógicas 720/910/1366; não equivale a teste de DPI real. Validar CI e inspeção visual.
 
 - 0.16.0: watchdog de abertura/buffering e cancelamento de reconexão, retry manual após erro; três testes de política. Ensaio prolongado, redes reais e investigação de RAM permanecem pendentes.
+
+- 0.17.0: grade EPG sem VOD, reprodução por seleção do canal e atalhos de atualização de fonte/guia lembrados com rollback existente. Busca por canal e categorias mantida; busca global por título de programa não implementada. Validar CI e uso real.

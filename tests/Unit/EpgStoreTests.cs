@@ -211,6 +211,19 @@ public sealed class EpgStoreTests : IDisposable
     }
 
     [Fact]
+    public void Guia_exclui_vod_mesmo_quando_tem_tvg_id()
+    {
+        var store=Library.Open(1);
+        store.Replace([new("tv","Canal","TV","","a",MediaKind.Live),
+            new("movie","Filme","Filmes","","a",MediaKind.Movie),
+            new("episode","Série S01E01","Séries","","a",MediaKind.Series)]);
+        store.ReplaceEpg(Guide(),Now);
+        Assert.Equal(new[]{"TV"},store.EpgGroups());
+        Assert.Equal("tv",Assert.Single(store.ReadEpgGrid("","",false,Now,Now.AddHours(2)).Channels).Channel.Key);
+        Assert.Empty(store.ReadEpgGrid("","Filmes",false,Now,Now.AddHours(2)).Channels);
+    }
+
+    [Fact]
     public void Grade_multicanal_limita_programas_por_canal_e_respeita_cancelamento()
     {
         var store = Library.Open(1);

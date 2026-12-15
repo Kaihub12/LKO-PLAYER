@@ -17,6 +17,7 @@ public partial class EpgGridWindow : Window
     CancellationTokenSource? _query;
     string _text = "", _group = "";
     bool _favorites;
+    public ChannelRow? SelectedChannel { get; private set; }
 
     public EpgGridWindow(ChannelStore store, string label)
     {
@@ -29,7 +30,7 @@ public partial class EpgGridWindow : Window
         {
             try
             {
-                var groups = await Task.Run(_store.Groups);
+                var groups = await Task.Run(_store.EpgGroups);
                 if (_closed) return;
                 Category.ItemsSource = groups.Prepend("Todas as categorias").ToList();
                 Category.SelectedIndex = 0;
@@ -153,10 +154,14 @@ public partial class EpgGridWindow : Window
         var blocks = EpgTimeline.Layout(row.Programmes, start, end);
         var height = Math.Max(1, blocks.Select(b => b.Lane + 1).DefaultIfEmpty(0).Max()) * LaneHeight + 4;
         var panel = new DockPanel { Width = LabelWidth + TimeWidth, Height = height, Margin = new(0,0,0,2) };
-        var channel = Label(row.Channel.Label);
-        channel.Width = LabelWidth;
-        channel.ToolTip = row.Channel.Name;
-        channel.Padding = new(6,0,8,0);
+        var channel = new Button
+        {
+            Content=Label("▶  "+row.Channel.Label), Width=LabelWidth, ToolTip="Assistir: "+row.Channel.Name,
+            Padding=new(6,0,8,0), HorizontalContentAlignment=HorizontalAlignment.Stretch,
+            Style=(Style)FindResource("Ghost")
+        };
+        System.Windows.Automation.AutomationProperties.SetName(channel,"Assistir "+row.Channel.Name);
+        channel.Click += (_,_) => { SelectedChannel=row.Channel; DialogResult=true; };
         DockPanel.SetDock(channel, Dock.Left);
         panel.Children.Add(channel);
         var canvas = new Canvas { Width = TimeWidth, Height = height, Background = BrushOf("#1C1429"), ClipToBounds = true };

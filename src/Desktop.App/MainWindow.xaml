@@ -29,6 +29,8 @@
               <Button x:Name="UnknownNav" Style="{StaticResource CinemaNav}" Tag="unknown" Click="OnShortcut" Content="Sem classificação"/>
               <Button Style="{StaticResource CinemaNav}" Click="OnEpgGrid" Content="Guia de TV"/>
               <Button Style="{StaticResource CinemaNav}" Click="OnImportPanel" Content="Importar lista"/>
+              <Button Style="{StaticResource CinemaNav}" Click="OnRefreshEpgQuick" Content="Atualizar guia"/>
+              <Button Style="{StaticResource CinemaNav}" Click="OnRefreshCatalogQuick" Content="Atualizar lista"/>
               <Button x:Name="EpgImport" Style="{StaticResource CinemaNav}" Click="OnImportEpg" Content="Importar EPG"/>
               <Button x:Name="PerformanceNav" Style="{StaticResource CinemaNav}" Click="OnPerformanceSettings" Content="Desempenho"/>
               <Button Style="{StaticResource CinemaNav}" Click="OnDiagnose" Content="Diagnóstico"/>

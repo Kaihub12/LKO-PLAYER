@@ -12,6 +12,17 @@ public partial class ChannelStore
     public const int EpgGridPageSize = 20;
     public const int EpgGridProgrammeLimit = 50;
 
+    public List<string> EpgGroups()
+    {
+        using var db=Open();
+        using var cmd=Cmd(db,"SELECT DISTINCT grp FROM channels WHERE grp<>'' AND media_kind NOT IN ($p0,$p1) ORDER BY grp",
+            (int)MediaKind.Movie,(int)MediaKind.Series);
+        using var reader=cmd.ExecuteReader();
+        List<string> result=[];
+        while(reader.Read()) result.Add(reader.GetString(0));
+        return result;
+    }
+
     // Uma transação de leitura mantém catálogo, vínculos e programação no mesmo snapshot.
     public EpgGridPage ReadEpgGrid(string text, string group, bool favorites, DateTimeOffset start,
         DateTimeOffset end, int offset = 0, CancellationToken token = default)
@@ -25,13 +36,13 @@ public partial class ChannelStore
         using var db = Open();
         using var tx = db.BeginTransaction(deferred: true);
         var hasGuide = HasEpg(db);
-        var sql = ChannelSelect + " WHERE 1=1";
+        var sql = ChannelSelect + " WHERE c.media_kind NOT IN ($p4,$p5)";
         if (match.Length > 0) sql += " AND c.id IN (SELECT rowid FROM search WHERE search MATCH $p0)";
         if (group.Length > 0) sql += " AND c.grp=$p1";
         if (favorites) sql += " AND f.key IS NOT NULL";
         List<ChannelRow> channels = [];
         using (var cmd = Cmd(db, sql + " ORDER BY c.id LIMIT $p2 OFFSET $p3",
-            match, group, EpgGridPageSize + 1, offset))
+            match, group, EpgGridPageSize + 1, offset, (int)MediaKind.Movie,(int)MediaKind.Series))
         using (var reader = cmd.ExecuteReader())
             while (reader.Read()) channels.Add(ReadRow(reader));
         bool more = channels.Count > EpgGridPageSize;
