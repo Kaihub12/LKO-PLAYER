@@ -225,9 +225,14 @@ public partial class MainWindow
             }
             return;
         }
+        if (DetailsPage.Visibility == Visibility.Visible && key == Key.Escape)
+        {
+            OnDetailBack(s, e); e.Handled = true; return;
+        }
         if (key == Key.K && Keyboard.Modifiers == ModifierKeys.Control)
         {
             FullScreen(false);
+            if (DetailsPage.Visibility == Visibility.Visible) OnCinemaSearch(s, e);
             Query.Focus();
             Query.SelectAll();
         }

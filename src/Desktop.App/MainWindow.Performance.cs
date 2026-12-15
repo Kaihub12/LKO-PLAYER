@@ -46,7 +46,8 @@ public partial class MainWindow
         ApplyPerformanceMode();
         if (changed || dialog.ClearCache)
         {
-            if (Home.Visibility == Visibility.Visible) ShowHome();
+            if (DetailsPage.Visibility == Visibility.Visible) OnDetailBack(sender,e);
+            else if (Home.Visibility == Visibility.Visible) ShowHome();
             else if (Browser.Visibility == Visibility.Visible) Refresh();
         }
         Status.Text = !cleared ? "Preferência salva, mas não foi possível limpar todo o cache." :

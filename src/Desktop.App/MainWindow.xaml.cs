@@ -50,6 +50,7 @@ public partial class MainWindow : Window
         Loaded += (_, _) => { Video.MediaPlayer = _engine.Player; StartEpgTimer(); };
         Closed += (_, _) =>
         {
+            CloseDetailsPage();
             CancelArtwork();
             _epgTimer.Stop();
             _epgCancellation?.Cancel();
@@ -114,6 +115,7 @@ public partial class MainWindow : Window
 
     async void ShowHome()
     {
+        CloseDetailsPage();
         if (IsWatching)
         {
             FullScreen(false);
@@ -133,6 +135,8 @@ public partial class MainWindow : Window
         _lastPlayed = null;
         WatchLast.Visibility = Visibility.Collapsed;
         HomeShelves.ItemsSource = null;
+        HomeCategories.ItemsSource = Groups.Items.Cast<object>().OfType<string>().Skip(1).Take(24).ToArray();
+        CategoryShelf.Visibility = HomeCategories.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         HeroArtwork.Source = null;
         HeroDetails.Visibility = Visibility.Collapsed;
         ContinueCards.ItemsSource = null;
@@ -206,6 +210,7 @@ public partial class MainWindow : Window
     async void Refresh()
     {
         if (!_ready) return;
+        CloseDetailsPage();
         CancelArtwork();
         var seq = ++_seq;
         var store = _store;
@@ -213,6 +218,7 @@ public partial class MainWindow : Window
         var group = Groups.SelectedIndex > 0 ? Groups.SelectedItem as string ?? "" : "";
         var alphabetical = Alphabetical.IsChecked == true;
         var (fav, recent) = (OnlyFavorites.IsChecked == true, OnlyRecent.IsChecked == true);
+        FavoriteKinds.Visibility = fav && !IsWatching ? Visibility.Visible : Visibility.Collapsed;
         Home.Visibility = Visibility.Collapsed;
         HomeShelves.ItemsSource = null;
         HeroArtwork.Source = null;

@@ -59,3 +59,5 @@ Validar todos os itens P0 aplicáveis, inclusive execução e reprodução real 
 - 0.6.0: modo Xtream JSON experimental com autenticação, categorias, TV, filmes e episódios por série. M3U mantido. Validação real, atualização incremental, detalhes VOD completos, formatos alternativos de servidor e latência de séries pendentes. Próximos: viewport na home, cache e interface.
 
 - 0.7.0: viewport real na home e galeria, cancelamento de capas fora da tela, exclusão por chave e progresso por fase Xtream. Validar WPF, desempenho e redes reais; não confundir limite do cache com RAM total da UI.
+
+- 0.8.0: detalhes de filmes e séries dentro da janela principal, temporadas/episódios paginados, atalhos de categorias e Minha lista combinada na home com filtros rápidos. Aceite WPF e navegação em hardware real pendentes; demais P0 mantidos.

@@ -128,6 +128,20 @@
                     </ItemsControl>
                   </ScrollViewer>
                 </StackPanel>
+                <StackPanel x:Name="CategoryShelf" Margin="0,24,0,0" Visibility="Collapsed">
+                  <DockPanel Margin="0,0,0,8">
+                    <Button DockPanel.Dock="Right" Content="Todas as categorias" Tag="all" Click="OnShortcut" Style="{StaticResource Ghost}"/>
+                    <TextBlock Text="Explore por categoria" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                  </DockPanel>
+                  <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                    <ItemsControl x:Name="HomeCategories">
+                      <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate><DataTemplate>
+                        <Button Content="{Binding}" ToolTip="{Binding}" Click="OnHomeCategory" MaxWidth="240" Margin="0,0,8,5" Padding="14,8"/>
+                      </DataTemplate></ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </ScrollViewer>
+                </StackPanel>
                 <ItemsControl x:Name="HomeShelves" Margin="0,8,0,0">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate>
@@ -203,6 +217,12 @@
                 <CheckBox x:Name="Alphabetical" Content="A–Z" ToolTip="Ordenar de A a Z" Click="OnFilter" Margin="0,0,14,8" VerticalAlignment="Center"/>
                 <CheckBox x:Name="OnlyFavorites" Content="Favoritos" Click="OnFilter" Margin="0,0,14,8" VerticalAlignment="Center"/>
                 <CheckBox x:Name="OnlyRecent" Content="Recentes" Click="OnFilter" Margin="0,0,0,8" VerticalAlignment="Center"/>
+              </WrapPanel>
+              <WrapPanel x:Name="FavoriteKinds" DockPanel.Dock="Top" Margin="0,0,0,8" Visibility="Collapsed">
+                <Button Content="Todos os salvos" Tag="all" Click="OnFavoriteKind" Margin="0,0,6,0"/>
+                <Button Content="Filmes" Tag="movies" Click="OnFavoriteKind" Margin="0,0,6,0"/>
+                <Button Content="Séries" Tag="series" Click="OnFavoriteKind" Margin="0,0,6,0"/>
+                <Button Content="TV" Tag="live" Click="OnFavoriteKind"/>
               </WrapPanel>
               <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                 <Button x:Name="SeriesBrowser" Content="Ver episódios avulsos" Click="OnToggleSeriesView"
@@ -364,6 +384,60 @@
                 </StackPanel>
               </Grid>
             </DockPanel>
+            <ScrollViewer x:Name="DetailsPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+              <StackPanel MaxWidth="1200">
+                <Button x:Name="DetailBack" Click="OnDetailBack" Content="‹  Voltar à biblioteca" HorizontalAlignment="Left" Style="{StaticResource Ghost}" Margin="0,0,0,12"/>
+                <Border Background="{StaticResource Horizon}" CornerRadius="16" Padding="22">
+                  <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="168"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                    <Border Height="242" CornerRadius="8" Background="{StaticResource ThemeRaised}" ClipToBounds="True" VerticalAlignment="Top">
+                      <Grid><TextBlock Text="LKO PLAYER" Foreground="{StaticResource ThemeMuted}" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="Bold"/>
+                        <Image x:Name="DetailCover" Stretch="Uniform"/>
+                      </Grid>
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="22,0,0,0" VerticalAlignment="Center">
+                      <TextBlock x:Name="DetailType" FontSize="12" FontWeight="Bold" Foreground="{StaticResource ThemeHighlight}"/>
+                      <TextBlock x:Name="DetailTitle" FontSize="30" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,5,0,8"/>
+                      <TextBlock x:Name="DetailInfo" Foreground="{StaticResource ThemeMuted}" TextWrapping="Wrap"/>
+                      <TextBlock x:Name="DetailSynopsis" TextWrapping="Wrap" Foreground="#DDD6FE" Margin="0,12,0,14"/>
+                      <TextBlock x:Name="DetailPosition" TextWrapping="Wrap" Foreground="{StaticResource ThemeHighlight}"/>
+                      <ProgressBar x:Name="DetailProgress" Maximum="1" Height="5" Visibility="Collapsed" Margin="0,8,0,8" AutomationProperties.Name="Progresso salvo"/>
+                      <WrapPanel Margin="0,8,0,0">
+                        <Button x:Name="DetailWatch" Content="Assistir" Style="{StaticResource Primary}" Click="OnDetailWatch" IsEnabled="False" Margin="0,0,8,6"/>
+                        <Button x:Name="DetailFavorite" Content="Adicionar à minha lista" Click="OnDetailFavorite" Margin="0,0,0,6"/>
+                      </WrapPanel>
+                    </StackPanel>
+                  </Grid>
+                </Border>
+                <StackPanel x:Name="DetailSeries" Visibility="Collapsed" Margin="0,20,0,0">
+                  <DockPanel Margin="0,0,0,10">
+                    <ComboBox x:Name="DetailSeason" DockPanel.Dock="Right" Width="130" SelectionChanged="OnDetailSeason" AutomationProperties.Name="Temporada"/>
+                    <TextBlock Text="Episódios" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                  </DockPanel>
+                  <ListBox x:Name="DetailEpisodes" MaxHeight="400" MinHeight="100" Background="{StaticResource ThemeSurface}"
+                           Foreground="{StaticResource ThemeInk}" BorderBrush="{StaticResource ThemeLine}" SelectionChanged="OnDetailEpisode"
+                           ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="True"
+                           VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                           AutomationProperties.Name="Episódios da temporada">
+                    <ListBox.ItemTemplate><DataTemplate>
+                      <StackPanel Margin="8,6">
+                        <TextBlock Text="{Binding Label}" FontSize="15" TextWrapping="Wrap" ToolTip="{Binding Channel.Name}"/>
+                        <ProgressBar DataContext="{Binding Channel.Progress}" Height="4" Margin="0,5,0,0">
+                          <ProgressBar.Style><Style TargetType="ProgressBar" BasedOn="{StaticResource WatchProgress}">
+                            <Style.Triggers><DataTrigger Binding="{Binding}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
+                          </Style></ProgressBar.Style>
+                        </ProgressBar>
+                      </StackPanel>
+                    </DataTemplate></ListBox.ItemTemplate>
+                  </ListBox>
+                  <WrapPanel Margin="0,8,0,0">
+                    <Button x:Name="DetailPrev" Content="Anterior" Click="OnDetailPrev" IsEnabled="False" Margin="0,0,8,0"/>
+                    <Button x:Name="DetailNext" Content="Mais episódios" Click="OnDetailNext" IsEnabled="False"/>
+                  </WrapPanel>
+                </StackPanel>
+                <TextBlock x:Name="DetailFeedback" Foreground="{StaticResource ThemeMuted}" TextWrapping="Wrap" Margin="0,12,0,0" AutomationProperties.LiveSetting="Polite"/>
+              </StackPanel>
+            </ScrollViewer>
           </Grid>
         </DockPanel>
         <DockPanel Grid.Column="1" x:Name="PlayerPane" Visibility="Collapsed" Background="{StaticResource ThemeBackground}">

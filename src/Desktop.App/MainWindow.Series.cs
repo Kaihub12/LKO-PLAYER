@@ -149,58 +149,17 @@ public partial class MainWindow
         finally { button.IsEnabled = true; }
     }
 
-    async void OnGalleryDetails(object sender, RoutedEventArgs e)
+    void OnGalleryDetails(object sender, RoutedEventArgs e)
     {
-        if (_saving || IsWatching || sender is not Button { DataContext: VodCard card } button) return;
-        if (card.Series is not null) { OnOpenSeries(sender, e); return; }
-        if (card.Movie is not { } movie) return;
-        var store = _store;
-        var seq = _seq;
-        button.IsEnabled = false;
-        try
-        {
-            var details = await Task.Run(() => store.ReadDetails(movie));
-            if (!IsLoaded || IsWatching || _saving || seq != _seq || !ReferenceEquals(store, _store)) return;
-            if (details is null) { Status.Text = "Conteúdo não está mais disponível."; return; }
-            _epgDialog = true;
-            try
-            {
-                var dialog = new ContentDetailsWindow(details, card.Artwork) { Owner = this };
-                if (dialog.ShowDialog() == true && ReferenceEquals(store, _store) && seq == _seq)
-                {
-                    Play(details.Channel);
-                    Refresh();
-                }
-            }
-            finally { _epgDialog = false; }
-        }
-        catch (Exception) { if (seq == _seq) Status.Text = "Não foi possível consultar os detalhes."; }
-        finally { button.IsEnabled = true; }
+        if (_saving || IsWatching || sender is not Button { DataContext: VodCard card }) return;
+        OpenDetailsPage(card);
     }
 
     void OnOpenSeries(object sender, RoutedEventArgs e)
     {
         if (IsWatching || _saving || sender is not Button { DataContext: VodCard card }) return;
-        if (card.Movie is { } movie)
-        {
-            Play(movie);
-            Refresh();
-            return;
-        }
-        if (card.Series is not { } title) return;
-        var store = _store;
-        _epgDialog = true;
-        try
-        {
-            var browser = new SeriesWindow(store, title.Title, title.Group, title) { Owner = this };
-            if (browser.ShowDialog() == true && ReferenceEquals(store, _store) && browser.SelectedEpisode is { } row)
-            {
-                Play(row);
-                Refresh();
-            }
-        }
-        catch (Exception) { Status.Text = "Não foi possível abrir as temporadas."; }
-        finally { _epgDialog = false; }
+        if (card.Series is not null || card.Movie?.Kind == MediaKind.Movie) { OpenDetailsPage(card); return; }
+        if (card.Movie is { } row) { Play(row); Refresh(); }
     }
 
     CancellationTokenSource? _artworkCancellation;

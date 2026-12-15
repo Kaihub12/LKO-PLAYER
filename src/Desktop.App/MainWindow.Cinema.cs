@@ -34,8 +34,9 @@ public partial class MainWindow
                 var list = cards.Take(12).ToArray();
                 if (list.Length > 0) shelves.Add(new(title, filter, list));
             }
-            Add("Minha lista", "favorites", store.Search("", "", true, 12).Select(row => new VodCard(row)));
-            Add("Séries favoritas", "series", store.ReadSeries("", "", favorites: true).Titles.Select(title => new VodCard(title)));
+            Add("Minha lista", "favorites", ShelfSelection.Merge(
+                store.Search("", "", true, 12).Select(row => new VodCard(row)),
+                store.ReadSeries("", "", favorites: true).Titles.Select(title => new VodCard(title)),12));
             Add("Filmes da biblioteca", "movies", store.Search("", "", false, 12, kind: MediaKind.Movie).Select(row => new VodCard(row)));
             Add("Séries da biblioteca", "series", store.ReadSeries("", "").Titles.Select(title => new VodCard(title)));
             Add("TV ao vivo", "live", store.Search("", "", false, 12, kind: MediaKind.Live).Select(row => new VodCard(row)));
@@ -92,6 +93,24 @@ public partial class MainWindow
         if (_heroCard is null || sender is not Button button) return;
         button.DataContext = _heroCard;
         OnGalleryDetails(button, e);
+    }
+
+    void OnHomeCategory(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: string group }) return;
+        ResetFilters();
+        _ready = false;
+        Groups.SelectedItem = group;
+        _ready = true;
+        Refresh();
+    }
+
+    void OnFavoriteKind(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string kind }) return;
+        ResetFilters(kind);
+        OnlyFavorites.IsChecked = true;
+        Refresh();
     }
 
     void OnHomeShelfAll(object sender, RoutedEventArgs e)

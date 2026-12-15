@@ -1,0 +1,225 @@
+using System.Windows;
+using System.Windows.Controls;
+using Core.Domain;
+using Infrastructure;
+
+namespace Desktop.App;
+
+public partial class MainWindow
+{
+    VodCard? _detailCard;
+    ChannelStore? _detailStore;
+    ChannelRow? _detailRow;
+    CancellationTokenSource? _detailArtwork;
+    int _detailSeq, _episodeSeq, _detailOffset;
+    bool _detailFromHome, _detailMore, _detailBusy;
+
+    bool DetailCurrent(int seq) => seq == _detailSeq && IsLoaded &&
+        DetailsPage.Visibility == Visibility.Visible && ReferenceEquals(_detailStore,_store);
+
+    void CloseDetailsPage()
+    {
+        if (DetailsPage is null || DetailsPage.Visibility != Visibility.Visible) return;
+        ++_detailSeq; ++_episodeSeq;
+        _detailArtwork?.Cancel(); _detailArtwork = null;
+        _detailCard = null; _detailStore = null; _detailRow = null;
+        DetailsPage.Visibility = Visibility.Collapsed;
+        DetailCover.Source = null;
+        DetailSeason.ItemsSource = DetailEpisodes.ItemsSource = null;
+        _detailBusy = false;
+    }
+
+    async void OpenDetailsPage(VodCard card)
+    {
+        if (_saving || IsWatching) return;
+        bool fromHome = Home.Visibility == Visibility.Visible;
+        CloseDetailsPage();
+        CancelArtwork();
+        _detailFromHome = fromHome;
+        _detailCard = card; _detailStore = _store; _detailRow = null;
+        int seq = ++_detailSeq;
+        var store = _store;
+        Home.Visibility = Browser.Visibility = Visibility.Collapsed;
+        DetailsPage.Visibility = Visibility.Visible;
+        DetailsPage.ScrollToTop();
+        PageTitle.Text = "Detalhes";
+        DetailCover.Source = card.Artwork;
+        DetailType.Text = card.KindLabel;
+        DetailTitle.Text = card.Title;
+        DetailInfo.Text = card.Group;
+        DetailSynopsis.Text = "Consultando detalhes…";
+        DetailFeedback.Text = "";
+        DetailWatch.IsEnabled = false;
+        DetailWatch.Content = "Assistir";
+        DetailPosition.Text = "";
+        DetailProgress.Visibility = Visibility.Collapsed;
+        DetailSeries.Visibility = card.Series is null ? Visibility.Collapsed : Visibility.Visible;
+        DetailPrev.IsEnabled = DetailNext.IsEnabled = false;
+        DetailSeason.ItemsSource = DetailEpisodes.ItemsSource = null;
+        _detailOffset = 0; _detailMore = false;
+        DetailFavorite.IsEnabled = true;
+        SetDetailFavoriteLabel();
+        DetailBack.Focus();
+        _ = LoadDetailCover(store,card,seq);
+        try
+        {
+            if (card.Series is { } title)
+            {
+                DetailInfo.Text = string.Join(" · ",new[]{title.Group,$"{title.Seasons} temporada(s)",$"{title.Episodes} episódio(s)"}.Where(x=>x.Length>0));
+                var seasons = await Task.Run(() => store.ReadSeasons(title));
+                if (!DetailCurrent(seq)) return;
+                DetailSeason.ItemsSource = seasons;
+                if (seasons.Count > 0) DetailSeason.SelectedIndex = 0;
+                else { DetailSynopsis.Text = ""; DetailFeedback.Text = "Nenhum episódio disponível."; }
+            }
+            else if (card.Movie is { } row)
+            {
+                var details = await Task.Run(() => store.ReadDetails(row));
+                if (!DetailCurrent(seq)) return;
+                if (details is null) { DetailFeedback.Text = "Conteúdo não está mais disponível."; return; }
+                _detailRow = details.Channel;
+                RenderDetailMetadata(details);
+            }
+        }
+        catch (Exception)
+        {
+            if (DetailCurrent(seq)) { DetailSynopsis.Text = ""; DetailFeedback.Text = "Não foi possível consultar os detalhes."; }
+        }
+    }
+
+    async Task LoadDetailCover(ChannelStore store,VodCard card,int seq)
+    {
+        if (card.Artwork is not null) return;
+        using var cancel = new CancellationTokenSource();
+        _detailArtwork = cancel;
+        var mode = _performance;
+        try
+        {
+            var cover = await Task.Run(async () =>
+            {
+                var address = card.Movie is { } row ? store.ArtworkFor(row) :
+                    card.Series is { } title ? store.ArtworkFor(title) : null;
+                return await PosterLoader.LoadAsync(address,cancel.Token,mode.ArtworkMaxDimension,mode.AutomaticArtwork).ConfigureAwait(false);
+            },cancel.Token);
+            if (DetailCurrent(seq) && !cancel.IsCancellationRequested) { DetailCover.Source = cover; card.Artwork = cover; }
+        }
+        catch (Exception) { }
+        finally { if (ReferenceEquals(_detailArtwork,cancel)) _detailArtwork = null; }
+    }
+
+    void RenderDetailMetadata(ContentDetails details)
+    {
+        var row = details.Channel;
+        DetailSynopsis.Text = details.Metadata.Synopsis.Length == 0 ?
+            "A fonte não fornece uma sinopse para este conteúdo." : details.Metadata.Synopsis;
+        if (_detailCard?.Series is null)
+            DetailInfo.Text = string.Join(" · ",new[]{row.Group,details.Metadata.Year?.ToString() ?? ""}.Where(x=>x.Length>0));
+        var progress = row.Progress;
+        DetailPosition.Text = progress is null ? "" : "Posição salva: " + progress.TimeLabel;
+        DetailProgress.Visibility = progress is null ? Visibility.Collapsed : Visibility.Visible;
+        DetailProgress.Value = progress?.Fraction ?? 0;
+        DetailWatch.Content = progress is null ? (_detailCard?.Series is null ? "Assistir" : "Assistir episódio") : "Continuar";
+        DetailWatch.IsEnabled = true;
+    }
+
+    void OnDetailSeason(object sender,SelectionChangedEventArgs e)
+    {
+        if (DetailEpisodes is null || _detailCard?.Series is null) return;
+        _detailOffset = 0;
+        LoadDetailEpisodes();
+    }
+    void OnDetailPrev(object sender,RoutedEventArgs e)
+    { if (!_detailBusy && _detailOffset > 0) { _detailOffset -= ChannelStore.EpisodePageSize; LoadDetailEpisodes(); } }
+    void OnDetailNext(object sender,RoutedEventArgs e)
+    { if (!_detailBusy && _detailMore) { _detailOffset += ChannelStore.EpisodePageSize; LoadDetailEpisodes(); } }
+
+    async void LoadDetailEpisodes()
+    {
+        if (_detailStore is not { } store || _detailCard?.Series is not { } title ||
+            DetailSeason.SelectedItem is not int season) return;
+        int seq = _detailSeq, episodeSeq = ++_episodeSeq, offset = _detailOffset;
+        _detailBusy = true; _detailRow = null;
+        DetailWatch.IsEnabled = DetailPrev.IsEnabled = DetailNext.IsEnabled = false;
+        DetailEpisodes.ItemsSource = null;
+        // SelectionChanged may increment the sequence; capture it after clearing the list.
+        episodeSeq = _episodeSeq;
+        DetailFeedback.Text = "Carregando episódios…";
+        try
+        {
+            var page = await Task.Run(() => store.ReadEpisodes(title,season,offset));
+            if (!DetailCurrent(seq) || episodeSeq != _episodeSeq) return;
+            _detailMore = page.HasMore;
+            DetailEpisodes.ItemsSource = page.Episodes;
+            DetailFeedback.Text = page.Episodes.Count == 0 ? "Nenhum episódio nesta temporada." :
+                $"Temporada {season} · {offset+1}–{offset+page.Episodes.Count}";
+            _detailBusy = false;
+            DetailPrev.IsEnabled = offset > 0;
+            DetailNext.IsEnabled = _detailMore;
+            if (page.Episodes.Count > 0) DetailEpisodes.SelectedIndex = 0;
+        }
+        catch (Exception)
+        {
+            if (DetailCurrent(seq) && episodeSeq == _episodeSeq)
+            { _detailBusy = false; DetailFeedback.Text = "Não foi possível carregar episódios."; }
+        }
+    }
+
+    async void OnDetailEpisode(object sender,SelectionChangedEventArgs e)
+    {
+        if (DetailWatch is null || _detailStore is not { } store) return;
+        int seq = _detailSeq, episodeSeq = ++_episodeSeq;
+        _detailRow = null; DetailWatch.IsEnabled = false;
+        DetailProgress.Visibility = Visibility.Collapsed;
+        DetailPosition.Text = "";
+        if (DetailEpisodes.SelectedItem is not EpisodeRow episode) return;
+        DetailSynopsis.Text = "Consultando detalhes do episódio…";
+        try
+        {
+            var details = await Task.Run(() => store.ReadDetails(episode.Channel));
+            if (!DetailCurrent(seq) || episodeSeq != _episodeSeq) return;
+            if (details is null) { DetailSynopsis.Text = "Episódio indisponível."; return; }
+            _detailRow = details.Channel;
+            RenderDetailMetadata(details);
+        }
+        catch (Exception)
+        { if (DetailCurrent(seq) && episodeSeq == _episodeSeq) DetailSynopsis.Text = "Não foi possível consultar este episódio."; }
+    }
+
+    void SetDetailFavoriteLabel()
+    {
+        DetailFavorite.Content = _detailCard?.IsFavorite == true ? "Remover da minha lista" : "Adicionar à minha lista";
+    }
+
+    async void OnDetailFavorite(object sender,RoutedEventArgs e)
+    {
+        if (_detailStore is not { } store || _detailCard is not { } card) return;
+        int seq = _detailSeq; bool desired = !card.IsFavorite;
+        DetailFavorite.IsEnabled = false;
+        try
+        {
+            bool saved = await Task.Run(() =>
+            {
+                if (card.Series is { } title) return store.SetSeriesFavorite(title,desired);
+                if (card.Movie is { } row) { store.ToggleFavorite(row.Key); return true; }
+                return false;
+            });
+            if (DetailCurrent(seq) && saved) { card.IsFavorite = desired; SetDetailFavoriteLabel(); }
+        }
+        catch (Exception) { if (DetailCurrent(seq)) DetailFeedback.Text = "Não foi possível salvar o favorito."; }
+        finally { if (DetailCurrent(seq)) DetailFavorite.IsEnabled = true; }
+    }
+
+    void OnDetailBack(object sender,RoutedEventArgs e)
+    {
+        bool home = _detailFromHome;
+        CloseDetailsPage();
+        if (home) ShowHome(); else Refresh();
+    }
+
+    void OnDetailWatch(object sender,RoutedEventArgs e)
+    {
+        if (_detailRow is not { } row || !ReferenceEquals(_detailStore,_store)) return;
+        CloseDetailsPage();
+        Play(row); Refresh();
+    }
+}

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.0 — Purple Cinema detalhes (15/12/2026)
+
+- Página integrada de filmes e séries com capa, dados reais, sinopse, progresso, favorito, seletor de temporada e episódios paginados.
+- Atalhos de categorias na home, prateleira Minha lista combinada e filtros rápidos de favoritos por tipo.
+- Três testes de composição de prateleira. CI e inspeção visual pendentes; janelas anteriores preservadas no código.
+
 ## 0.7.0 — Viewport e desempenho (15/12/2026)
 
 - Capas da home e galeria consultadas apenas quando intersectam as áreas visíveis, com cancelamento e fila limitada; destaque prioritário.
