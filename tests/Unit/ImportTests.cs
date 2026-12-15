@@ -4,6 +4,19 @@ using Xunit;
 
 public class ImportTests
 {
+    [Fact]
+    public async Task Importa_arquivo_local_com_espacos_e_bom()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var path = Path.Combine(folder.FullName, "Minha lista.m3u8");
+            await File.WriteAllTextAsync(path, "#EXTM3U\n#EXTINF:-1,Ação\nhttps://example.test/a", System.Text.Encoding.UTF8);
+            Assert.Equal("Ação", Assert.Single(await SourceLoader.LoadAsync(path)).Name);
+        }
+        finally { folder.Delete(true); }
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.Unauthorized, "Autenticação")]
     [InlineData(HttpStatusCode.Forbidden, "Acesso negado")]

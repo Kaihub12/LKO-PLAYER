@@ -118,9 +118,20 @@ public partial class MainWindow : Window
         catch (Exception ex) { if (seq == _seq) Status.Text = $"Falha na pesquisa ({ex.GetType().Name})."; }
     }
 
+    void OnBrowse(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Selecionar lista de canais",
+            Filter = "Listas M3U e M3U8 (*.m3u, *.m3u8)|*.m3u;*.m3u8|Todos os arquivos (*.*)|*.*",
+            CheckFileExists = true
+        };
+        if (dialog.ShowDialog(this) == true) Source.Text = dialog.FileName;
+    }
+
     async void OnImport(object sender, RoutedEventArgs e)
     {
-        Import.IsEnabled = Catalogs.IsEnabled = NewCatalog.IsEnabled = Source.IsEnabled = List.IsEnabled = false;
+        Browse.IsEnabled = Import.IsEnabled = Catalogs.IsEnabled = NewCatalog.IsEnabled = Source.IsEnabled = List.IsEnabled = false;
         Status.Text = "Importando…";
         try
         {
@@ -133,7 +144,7 @@ public partial class MainWindow : Window
         // A mensagem não repete a URL, que pode conter credenciais.
         catch (FormatException ex) { Status.Text = ex.Message; }
         catch (Exception ex) { Status.Text = ImportError.Describe(ex); }
-        finally { Import.IsEnabled = Catalogs.IsEnabled = NewCatalog.IsEnabled = Source.IsEnabled = List.IsEnabled = true; }
+        finally { Browse.IsEnabled = Import.IsEnabled = Catalogs.IsEnabled = NewCatalog.IsEnabled = Source.IsEnabled = List.IsEnabled = true; }
     }
 
     void Play()
