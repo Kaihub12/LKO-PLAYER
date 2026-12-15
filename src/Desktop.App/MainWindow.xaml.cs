@@ -123,10 +123,11 @@ public partial class MainWindow : Window
         var store = _store;
         var (text, limit) = (Query.Text, _limit);
         var group = Groups.SelectedItem as string is { } g && g != AllGroups ? g : "";
+        var alphabetical = Alphabetical.IsChecked == true;
         var (fav, recent) = (OnlyFavorites.IsChecked == true, OnlyRecent.IsChecked == true);
         try
         {
-            var rows = await Task.Run(() => store.Search(text, group, fav, limit, recent));
+            var rows = await Task.Run(() => store.Search(text, group, fav, limit, recent, alphabetical));
             if (seq == _seq) List.ItemsSource = rows;
         }
         catch (Exception ex) { if (seq == _seq) Status.Text = $"Falha na pesquisa ({ex.GetType().Name})."; }

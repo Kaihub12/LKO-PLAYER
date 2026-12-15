@@ -86,6 +86,20 @@ public class CoreTests
         finally { dir.Delete(true); }
     }
 
+    [Fact]
+    public void Ordena_em_portugues_antes_de_limitar_resultados()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            var store = new CatalogLibrary(dir.FullName, new Plain()).Open(1);
+            store.Replace([new("z", "Z", "", "https://example.test/z"), new("a", "Água", "", "https://example.test/a")]);
+            Assert.Equal("Z", Assert.Single(store.Search("", "", false, 1)).Name);
+            Assert.Equal("Água", Assert.Single(store.Search("", "", false, 1, alphabetical: true)).Name);
+        }
+        finally { dir.Delete(true); }
+    }
+
     static List<Channel> Parse(string s) => M3uParser.Parse(new StringReader(s));
 
     [Fact]

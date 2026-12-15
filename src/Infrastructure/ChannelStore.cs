@@ -52,7 +52,7 @@ public class ChannelStore
         tx.Commit();
     }
 
-    public List<ChannelRow> Search(string text, string group, bool favorites, int limit, bool recents = false)
+    public List<ChannelRow> Search(string text, string group, bool favorites, int limit, bool recents = false, bool alphabetical = false)
     {
         var match = string.Join(" ", text.Split(' ', StringSplitOptions.RemoveEmptyEntries)
             .Select(w => $"\"{w.Replace("\"", "\"\"")}\"*"));
@@ -61,7 +61,10 @@ public class ChannelStore
         if (group.Length > 0) sql += " AND c.grp=$p1";
         if (favorites) sql += " AND f.key IS NOT NULL";
         using var db = Open();
-        using var r = Cmd(db, sql + (recents ? " ORDER BY h.played_at DESC" : " ORDER BY c.id") + " LIMIT $p2", match, group, limit).ExecuteReader();
+        db.CreateCollation("PTBR", (a, b) => string.Compare(a, b, true, System.Globalization.CultureInfo.GetCultureInfo("pt-BR")));
+        var order = alphabetical ? " ORDER BY c.name COLLATE PTBR, c.id" :
+            recents ? " ORDER BY h.played_at DESC" : " ORDER BY c.id";
+        using var r = Cmd(db, sql + order + " LIMIT $p2", match, group, limit).ExecuteReader();
         var rows = new List<ChannelRow>();
         while (r.Read()) rows.Add(new(r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetBoolean(4)));
         return rows;
