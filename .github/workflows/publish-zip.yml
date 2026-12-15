@@ -67,13 +67,23 @@ jobs:
             gh release edit "$tag" --repo "$REPO" --draft=false --latest=false
             rm -f "$file" "$file.sha256"
           }
+          # Reconciliar lacunas verificadas: a fila de concorrência pode descartar
+          # uma execução pendente quando chega outro evento. Não substituir releases existentes.
+          for prior in 49670425822 49670606554; do
+            publish_run "$prior"
+          done
           if [[ -n "$RUN_ID" ]]; then
             publish_run "$RUN_ID"
-          else
-            # Publicação inicial do hotfix já aprovado. Builds futuros disparam workflow_run.
-            publish_run 49667500345
-            # Se a CI da 0.11.0 já terminou, publicar também; caso contrário o evento futuro fará isso.
-            if gh api "repos/$REPO/actions/runs/49667935510" --jq .conclusion | grep -Fx success >/dev/null; then
-              publish_run 49667935510
-            fi
           fi
+          # Reconciliar builds recentes bem-sucedidos da main; não publicar versões antigas
+          # fora do ciclo. A validação de origem e artefato é repetida em publish_run.
+          gh api "repos/$REPO/actions/workflows/build.yml/runs?branch=main&event=push&status=success&per_page=15" --jq '.workflow_runs[].id' > recent-runs.txt
+          while read -r candidate; do
+            [[ "$candidate" =~ ^[0-9]+$ ]]
+            candidate_sha="$(gh api "repos/$REPO/actions/runs/$candidate" --jq .head_sha)"
+            [[ "$candidate_sha" =~ ^[0-9a-f]{40}$ ]]
+            candidate_version="$(gh api "repos/$REPO/contents/Directory.Build.props?ref=$candidate_sha" --jq .content | base64 -d | python3 -c 'import sys,xml.etree.ElementTree as E; print(E.parse(sys.stdin).findtext("./PropertyGroup/Version"))')"
+            if [[ "$candidate_version" =~ ^0\.(17|18|19|20)\.[0-9]+$ ]]; then
+              publish_run "$candidate"
+            fi
+          done < recent-runs.txt

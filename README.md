@@ -11,7 +11,7 @@ TV ao vivo, filmes, séries e organização local da sua biblioteca.
 [![.NET](https://img.shields.io/badge/.NET-10-512BD4?style=flat-square)](#desenvolvimento)
 [![Build](https://github.com/Kaihub12/LKO-PLAYER/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/Kaihub12/LKO-PLAYER/actions/workflows/build.yml)
 
-[![Baixar ZIP Windows x64](https://img.shields.io/badge/BAIXAR_ZIP-Windows_x64-8B5CF6?style=for-the-badge)](https://github.com/Kaihub12/LKO-PLAYER/releases/download/v0.15.0/LKO-PLAYER-0.15.0-win-x64.zip)
+[![Baixar ZIP Windows x64](https://img.shields.io/badge/BAIXAR_ZIP-Windows_x64-8B5CF6?style=for-the-badge)](https://github.com/Kaihub12/LKO-PLAYER/releases/download/v0.19.0/LKO-PLAYER-0.19.0-win-x64.zip)
 
 [**Releases**](https://github.com/Kaihub12/LKO-PLAYER/releases) · [Instalação](#baixar-para-windows) · [Recursos](#recursos) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)
 
@@ -32,9 +32,9 @@ Um player independente para organizar e reproduzir suas fontes autorizadas, sem 
 
 ## Baixar para Windows
 
-**LKO PLAYER 0.15.0 — pré-estável, Windows x64**
+**LKO PLAYER 0.19.0 — pré-estável, Windows x64**
 
-[**Baixar ZIP compilado**](https://github.com/Kaihub12/LKO-PLAYER/releases/download/v0.15.0/LKO-PLAYER-0.15.0-win-x64.zip) · [Releases oficiais](https://github.com/Kaihub12/LKO-PLAYER/releases) · [CI aprovada](https://github.com/Kaihub12/LKO-PLAYER/actions/runs/49669661714)
+[**Baixar ZIP compilado**](https://github.com/Kaihub12/LKO-PLAYER/releases/download/v0.19.0/LKO-PLAYER-0.19.0-win-x64.zip) · [Releases oficiais](https://github.com/Kaihub12/LKO-PLAYER/releases) · [CI aprovada](https://github.com/Kaihub12/LKO-PLAYER/actions/runs/49671154999)
 
 O ZIP contém o aplicativo compilado, runtime .NET, LibVLC, instalador e manifesto SHA-256. Não é o ZIP do código-fonte.
 
@@ -42,7 +42,7 @@ O ZIP contém o aplicativo compilado, runtime .NET, LibVLC, instalador e manifes
 2. Extraia o ZIP inteiro em uma pasta.
 3. Abra **Desktop.App.exe** ou instale conforme a seção abaixo.
 
-A CI 0.15.0 aprovou testes unitários, reprodução sintética, benchmark, publicação x64, abertura WPF, teste da galeria populada e instalação inicial. Consulte Releases para pacotes posteriores aprovados. Não é uma versão 1.0 estável. Os artefatos de Actions têm retenção limitada; as releases servem como canal de distribuição.
+A CI 0.19.0 aprovou testes unitários, reprodução sintética, benchmark, publicação x64, abertura WPF, teste da galeria populada e instalação inicial. Consulte Releases para pacotes posteriores aprovados. Não é uma versão 1.0 estável. Os artefatos de Actions têm retenção limitada; as releases servem como canal de distribuição.
 
 ### Instalação por usuário
 
@@ -58,7 +58,7 @@ Para retornar à instalação anterior, se houver:
 pwsh -File .\Instalar.ps1 -Rollback
 ```
 
-O instalador verifica o manifesto SHA-256, mantém pastas versionadas e cria um atalho. Os dados ficam em `%LOCALAPPDATA%\IptvDesktop`. O manifesto verifica integridade, mas não substitui assinatura digital do editor. Baixe somente do repositório confiável. A instalação inicial passou na CI; o rollback e o aceite em hardware real ainda precisam ser validados.
+O instalador verifica o manifesto SHA-256, mantém pastas versionadas e cria um atalho. Os dados ficam em `%LOCALAPPDATA%\IptvDesktop`. O manifesto verifica integridade, mas não substitui assinatura digital do editor. Baixe somente do repositório confiável. A instalação inicial passou na CI; o rollback com fixtures passou na CI; o rollback de binários reais e o aceite em hardware real ainda precisam ser validados.
 
 ## Recursos
 
@@ -187,4 +187,8 @@ No menu **Mais e configurações**, use **Backup completo** para guardar todas a
 
 ### Verificar o ZIP oficial
 
-Baixe o ZIP e o arquivo `.sha256` da mesma release. Antes de extrair, compare o hash apresentado com `Get-FileHash -Algorithm SHA256 .\LKO-PLAYER-0.15.0-win-x64.zip` (ajuste o nome à versão baixada). Não execute um pacote com hash divergente. O checksum não substitui assinatura digital. O instalador 0.19.0 adiciona verificações de caminhos, links e identidade do pacote instalado; CI de rollback com fixtures pendente de aprovação. Nenhum dado do catálogo deve ser apagado pelo instalador.
+Baixe o ZIP e o arquivo `.sha256` da mesma release. Antes de extrair, compare o hash apresentado com `Get-FileHash -Algorithm SHA256 .\LKO-PLAYER-0.19.0-win-x64.zip` (ajuste o nome à versão baixada). Não execute um pacote com hash divergente. O checksum não substitui assinatura digital. O instalador 0.19.0 adiciona verificações de caminhos, links e identidade do pacote instalado; CI de rollback com fixtures aprovada. Nenhum dado do catálogo deve ser apagado pelo instalador.
+
+## Preparação para 1.0
+
+Consulte [a matriz de aceite P0](docs/ACCEPTANCE.md). A 0.20.0 encerra a implementação do ciclo de dez entregas, não o aceite integral do produto. O teste de longa duração em Windows real, DPI, fonte autorizada, desempenho em hardware modesto e assinatura permanecem pendentes.

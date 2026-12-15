@@ -196,6 +196,27 @@ static void Play(ChannelStore store, ChannelRow row, Uri uri, string nextAddress
         engine.Stop();
         Array.Sort(elapsed);
         Console.WriteLine($"20 trocas com vídeo sem reconexão. Até Playing e quadro novo: p50 {elapsed[9]:F0} ms, p95 {elapsed[18]:F0} ms.");
+
+        // Forçar fim de uma TV sintética; trocar durante a espera de reconexão.
+        engine.Open(uri, options, MediaKind.Live);
+        WaitFor("TV antes da troca durante retry", () => state == PlaybackState.Playing && player.Length > 0 && player.IsSeekable);
+        player.Time = player.Length - 1800;
+        WaitFor("retry pendente", () => state == PlaybackState.Reconnecting);
+        var retryCount = retries;
+        engine.Open(new Uri(nextAddress), options, MediaKind.Movie);
+        int generation = engine.MediaGeneration;
+        int frameCount = Volatile.Read(ref frames);
+        WaitFor("nova mídia após cancelar retry", () => state == PlaybackState.Playing && Volatile.Read(ref frames)>frameCount);
+        var settle = Stopwatch.StartNew();
+        while (settle.Elapsed < TimeSpan.FromSeconds(2))
+        {
+            ui.Step();
+            engine.CheckHealth();
+            if (engine.MediaGeneration != generation || retries != retryCount || state == PlaybackState.Error)
+                throw new InvalidDataException("Retry antigo afetou a nova mídia.");
+        }
+        engine.Stop();
+        Console.WriteLine("Reconexão pendente cancelada ao trocar de mídia; geração e quadros novos verificados.");
     }
     finally
     {

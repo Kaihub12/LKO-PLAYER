@@ -87,11 +87,12 @@ public sealed class LibVlcEngine : IPlaybackEngine
             _softwareFallback = true;
         _retrying = true;
         var delay = TimeSpan.FromSeconds(1 << _attempts++);
-        StateChanged?.Invoke(PlaybackState.Reconnecting);
         using var cancellation = new CancellationTokenSource();
         _retryCancellation = cancellation;
         try
         {
+            // Registrar a espera antes de notificar consumidores, que podem parar/trocar a mídia.
+            StateChanged?.Invoke(PlaybackState.Reconnecting);
             await Task.Delay(delay,cancellation.Token);
             if (!cancellation.IsCancellationRequested && generation == _generation && _source is { } source) Start(source);
         }

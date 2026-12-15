@@ -44,7 +44,7 @@ jobs:
         run: dotnet run --project tests/GallerySmoke -c Release
       - name: Gerar manifesto e testar instalação por usuário
         shell: pwsh
-        timeout-minutes: 3
+        timeout-minutes: 4
         run: |
           Copy-Item Instalar.ps1 out/
           $root = (Resolve-Path out).Path
@@ -59,6 +59,18 @@ jobs:
           $installed = Join-Path (Join-Path $testRoot 'versions') $state.current
           if (!(Test-Path (Join-Path $installed 'Desktop.App.exe'))) { throw 'Instalacao incompleta.' }
           & out/Instalar.ps1 -InstallRoot $testRoot -NoShortcut
+          $app = Start-Process -FilePath (Join-Path $installed 'Desktop.App.exe') -WorkingDirectory $installed -PassThru
+          try {
+            $deadline = (Get-Date).AddSeconds(45)
+            do {
+              Start-Sleep -Milliseconds 500
+              $app.Refresh()
+              if ($app.HasExited) { throw 'Executavel instalado encerrou durante inicio.' }
+              if ($app.MainWindowTitle -eq 'LKO PLAYER' -and $app.Responding) { break }
+              if ((Get-Date) -ge $deadline) { throw 'Janela instalada nao respondeu.' }
+            } while ($true)
+            if (!$app.CloseMainWindow() -or !$app.WaitForExit(15000) -or $app.ExitCode -ne 0) { throw 'Falha ao fechar executavel instalado.' }
+          } finally { if (!$app.HasExited) { $app.Kill() } }
       - name: Testar upgrade, rollback e rejeição de pacote adulterado
         shell: pwsh
         timeout-minutes: 3

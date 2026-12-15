@@ -100,3 +100,5 @@ Sequência proposta, ajustável à CI e a regressões. Antes de lançar próxima
 - 0.18.0: backup de biblioteca em .lkolib com nomes, snapshots e preferências; restauração como novas listas após validar todos os arquivos. Sem overwrite, consentimentos de rede preservados; limites e hashes não substituem assinatura. Reversão de arquivos em melhor esforço, snapshots individuais não simultâneos. CI pendente.
 
 - 0.19.0: distribuição — validação de caminhos/links/identidade, smoke de upgrade e rollback com fixtures não executáveis e teste real de instalação existente mantido; publicação em rascunho até ambos assets. Assinatura digital e aceite real pendentes. Rascunho incompleto exige intervenção/revisão, nunca substituir pacote existente.
+
+- 0.20.0: Release Readiness — teste nativo de cancelamento de reconexão ao trocar mídia, abertura do binário instalado, reconciliação de releases faltantes e matriz P0 em docs/ACCEPTANCE.md. Fim da implementação das dez entregas, não aceite estável. CI e hardware real pendentes; automação continua em pendências P0.

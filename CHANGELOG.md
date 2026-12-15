@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.20.0 — Release Readiness (15/12/2026)
+
+- Teste nativo de troca durante reconexão e abertura do executável instalado na CI; registro da espera cancelável antes de notificar consumidores.
+- Reconciliação dos ZIPs aprovados ausentes e README com download 0.19.0 confirmado.
+- Matriz de aceite P0 e protocolo de validação real. CI pendente; não é 1.0 estável.
+
 ## 0.19.0 — Distribution (15/12/2026)
 
 - Instalador recusa destino dentro da origem, links/junções, caminhos inválidos e versão instalada inconsistente.
