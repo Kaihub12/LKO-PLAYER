@@ -139,20 +139,27 @@ public partial class MainWindow
         LoadArtwork.Content = "Carregando…";
         try
         {
-            // Três solicitações no máximo; cada cartão só retém uma imagem reduzida.
-            for (int i = 0; i < cards.Count; i += 3)
+            var mode = _performance;
+            int loaded = 0;
+            // O modo econômico usa uma solicitação por vez e miniaturas menores.
+            for (int i = 0; i < cards.Count; i += mode.ArtworkConcurrency)
             {
-                var batch = cards.Skip(i).Take(3).ToArray();
+                var batch = cards.Skip(i).Take(mode.ArtworkConcurrency).ToArray();
                 var images = await Task.WhenAll(batch.Select(card => Task.Run(async () =>
                 {
                     var address = card.Movie is { } movie ? store.ArtworkFor(movie) :
                         card.Series is { } series ? store.ArtworkFor(series) : null;
-                    return await PosterLoader.LoadAsync(address, cancellation.Token).ConfigureAwait(false);
+                    return await PosterLoader.LoadAsync(address, cancellation.Token, mode.ArtworkMaxDimension).ConfigureAwait(false);
                 }, cancellation.Token)));
                 if (seq != _seq || cancellation.IsCancellationRequested) return;
-                for (int j = 0; j < batch.Length; j++) batch[j].Artwork = images[j];
+                for (int j = 0; j < batch.Length; j++)
+                {
+                    batch[j].Artwork = images[j];
+                    if (images[j] is not null) loaded++;
+                }
+                LoadArtwork.Content = $"{Math.Min(i + batch.Length, cards.Count)}/{cards.Count} consultadas";
             }
-            LoadArtwork.Content = "Capas carregadas";
+            LoadArtwork.Content = loaded == 0 ? "Nenhuma capa disponível" : $"{loaded}/{cards.Count} capas";
         }
         catch (OperationCanceledException) { }
         catch (Exception)

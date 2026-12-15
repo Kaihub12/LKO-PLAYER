@@ -3,22 +3,36 @@ using System.Net.Http;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Core.Domain;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace Desktop.App;
 
 static class PosterLoader
 {
     const int MaxBytes = 2 * 1024 * 1024;
+    static readonly BoundedLruCache<ImageSource> Cache = new(new PerformanceMode(false).ArtworkCacheBytes);
+    static readonly SemaphoreSlim Slots = new(3, 3);
+    public static long CacheBytes => Cache.Used;
+    public static void SetBudget(long bytes) => Cache.Resize(bytes);
+    public static void ClearCache() => Cache.Clear();
     static readonly HttpClient Http = new(new HttpClientHandler
     {
         AllowAutoRedirect = false, UseCookies = false, UseDefaultCredentials = false
     }) { Timeout = Timeout.InfiniteTimeSpan };
 
-    public static async Task<ImageSource?> LoadAsync(string? address, CancellationToken token)
+    public static async Task<ImageSource?> LoadAsync(string? address, CancellationToken token, int dimension = 340)
     {
         if (ArtworkAddress.Accept(address) is not { } url) return null;
+        if (dimension is < 1 or > 340) throw new ArgumentOutOfRangeException(nameof(dimension));
+        // A chave do cache não contém o endereço nem parâmetros de acesso em texto.
+        string key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(url))) + ":" + dimension;
+        token.ThrowIfCancellationRequested();
+        if (Cache.TryGet(key, out var cached)) return cached;
+        await Slots.WaitAsync(token).ConfigureAwait(false);
         try
         {
+            if (Cache.TryGet(key, out cached)) return cached;
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
             timeout.CancelAfter(TimeSpan.FromSeconds(8));
             using var response = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
@@ -46,12 +60,18 @@ static class PosterLoader
             bitmap.BeginInit();
             bitmap.CacheOption = BitmapCacheOption.OnLoad;
             bitmap.StreamSource = data;
-            bitmap.DecodePixelHeight = 340;
+            if (frame.PixelWidth >= frame.PixelHeight) bitmap.DecodePixelWidth = dimension;
+            else bitmap.DecodePixelHeight = dimension;
             bitmap.EndInit();
             bitmap.Freeze();
+            token.ThrowIfCancellationRequested();
+            var weight = Math.Max(4096L, (long)bitmap.PixelWidth * bitmap.PixelHeight *
+                Math.Max(4, (bitmap.Format.BitsPerPixel + 7) / 8));
+            Cache.Put(key, bitmap, weight);
             return bitmap;
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
         catch (Exception) { return null; } // Não exibir URL nem mensagens de transporte.
+        finally { Slots.Release(); }
     }
 }

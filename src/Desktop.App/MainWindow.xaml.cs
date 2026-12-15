@@ -36,11 +36,14 @@ public partial class MainWindow : Window
     {
         var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "IptvDesktop");
         Directory.CreateDirectory(folder);
+        _settingsFolder = folder;
+        _performance = PerformanceSettings.Load(folder);
         _library = new CatalogLibrary(folder, new Dpapi());
         var numbers = _library.Numbers();
         _active = numbers[0];
         _store = _library.Open(_active);
         InitializeComponent();
+        ApplyPerformanceMode();
         _sleep.Tick += (_, _) =>
         {
             _sleep.Stop();
@@ -126,6 +129,7 @@ public partial class MainWindow : Window
             SetPlayerLayout(false);
         }
         CancelArtwork();
+        SeriesCards.ItemsSource = null;
         ResetFilters();
         Highlight(HomeNav, "Início");
         Browser.Visibility = Visibility.Collapsed;
@@ -210,6 +214,7 @@ public partial class MainWindow : Window
         SeriesBrowser.Content = _flatSeries ? "Ver séries agrupadas" : "Ver episódios avulsos";
         bool movieGallery = kind == MediaKind.Movie && !IsWatching;
         SeriesGallery.Visibility = grouped || movieGallery ? Visibility.Visible : Visibility.Collapsed;
+        if (!grouped && !movieGallery) SeriesCards.ItemsSource = null;
         List.Visibility = grouped || movieGallery ? Visibility.Collapsed : Visibility.Visible;
         if (grouped || movieGallery)
         {

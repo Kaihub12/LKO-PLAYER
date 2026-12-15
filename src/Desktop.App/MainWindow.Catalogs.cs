@@ -277,8 +277,10 @@ public partial class MainWindow
                     ImportBar.IsIndeterminate = false;
                     double target = Math.Min(percent, 99);
                     ImportPercent.Text = $"{target:0}% da leitura";
-                    ImportBar.BeginAnimation(System.Windows.Controls.Primitives.RangeBase.ValueProperty,
-                        new System.Windows.Media.Animation.DoubleAnimation(target, TimeSpan.FromMilliseconds(180)));
+                    if (_performance.Animate)
+                        ImportBar.BeginAnimation(System.Windows.Controls.Primitives.RangeBase.ValueProperty,
+                            new System.Windows.Media.Animation.DoubleAnimation(target, TimeSpan.FromMilliseconds(180)));
+                    else ImportBar.Value = target;
                 }
                 else
                 {

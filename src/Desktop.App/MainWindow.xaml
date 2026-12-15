@@ -46,6 +46,8 @@
               <Button x:Name="SeriesNav" Style="{StaticResource Nav}" Tag="series" Click="OnShortcut" Content="Séries"/>
               <Button x:Name="UnknownNav" Style="{StaticResource Nav}" Tag="unknown" Click="OnShortcut" Content="Sem classificação"/>
               <Button Style="{StaticResource Nav}" Click="OnEpgGrid" Content="Guia de TV" AutomationProperties.Name="Guia de programação multicanal"/>
+              <Button x:Name="PerformanceNav" Style="{StaticResource Nav}" Click="OnPerformanceSettings"
+                      Content="Desempenho" AutomationProperties.Name="Configurações de desempenho"/>
               <Button x:Name="FavoritesNav" Style="{StaticResource Nav}" Tag="favorites" Click="OnShortcut" AutomationProperties.Name="Favoritos">
                 <StackPanel Orientation="Horizontal">
                   <Path Style="{StaticResource Icon}" Data="{StaticResource StarIcon}"/>
@@ -199,7 +201,7 @@
                   </DockPanel>
                   <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
                     <Button x:Name="LoadArtwork" DockPanel.Dock="Right" Click="OnLoadArtwork" Content="Carregar capas"
-                            Margin="8,0,0,0" ToolTip="Baixar somente imagens HTTPS informadas na lista, sem cache em disco"/>
+                            Margin="8,0,0,0" ToolTip="Baixar somente imagens HTTPS informadas na lista, com cache limitado em memória"/>
                     <TextBlock x:Name="SeriesHint" Foreground="#A6B1C5" TextWrapping="Wrap"/>
                   </DockPanel>
                   <ScrollViewer x:Name="SeriesScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">

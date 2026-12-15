@@ -119,3 +119,7 @@ Na seção Séries, a visualização padrão agora é uma grade de títulos agru
 ### Galeria de filmes e capas
 
 Filmes agora têm cartões paginados, filtros e reprodução direta. Em filmes e séries, **Carregar capas** solicita confirmação e usa apenas imagens JPEG/PNG HTTPS informadas em tvg-logo na lista (reimportação necessária para preencher o novo campo). Sem busca externa, redirecionamentos, cookies ou cache em disco; até três downloads simultâneos e 2 MiB por imagem. Fontes sem imagem compatível mantêm cartão neutro.
+
+### Desempenho e cache de capas
+
+Abra **Desempenho** na barra lateral para escolher Normal ou Econômico. O modo Econômico elimina as animações da importação, reduz miniaturas de 340 para 160 px, usa uma solicitação de imagem por vez em vez de três e reduz a cota estimada do cache em memória de 24 para 6 MiB. A preferência é persistida em arquivo local sem credenciais; não muda resolução ou codec do vídeo. O cache usa descarte LRU, chaves hash e limpeza manual, sem persistência de imagens no disco. A cota cobre o cache, não todo o processo nem imagens atualmente exibidas. Não há prévias em vídeo. O cache em disco de 300 MB previsto na especificação ainda não foi implementado.
