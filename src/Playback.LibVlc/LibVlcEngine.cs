@@ -8,6 +8,7 @@ public sealed class LibVlcEngine : IPlaybackEngine
     readonly LibVLC _vlc;
     readonly SynchronizationContext _ui = SynchronizationContext.Current!;
     Uri? _source;
+    bool _isVideo;
     volatile int _generation;
     int _attempts;
     bool _retrying, _disposed;
@@ -41,7 +42,7 @@ public sealed class LibVlcEngine : IPlaybackEngine
         _ui.Post(_ =>
         {
             if (generation != _generation || _source is null || _retrying) return;
-            if (state == PlaybackState.Error || (state == PlaybackState.Ended && !VodPolicy.IsVideo(_source)))
+            if (state == PlaybackState.Error || (state == PlaybackState.Ended && !_isVideo))
             {
                 Retry(generation);
                 return;
@@ -74,10 +75,13 @@ public sealed class LibVlcEngine : IPlaybackEngine
 
     public void Open(Uri source) => Open(source, new PlaybackOptions());
 
-    public void Open(Uri source, PlaybackOptions options)
+    public void Open(Uri source, PlaybackOptions options) => Open(source, options, MediaKind.Unknown);
+
+    public void Open(Uri source, PlaybackOptions options, MediaKind kind)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         _options = options.Normalized();
+        _isVideo = VodPolicy.IsVideo(source, kind);
         _attempts = 0;
         _everPlayed = _softwareFallback = false;
         Start(source);

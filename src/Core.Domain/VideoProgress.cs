@@ -16,11 +16,16 @@ public sealed record PlaybackProgress(long PositionMs, long DurationMs)
 
 public static class VodPolicy
 {
-    // Duração positiva também existe em transmissões com janela de replay.
-    // Exigir um indício de vídeo no caminho e ignorar parâmetros de acesso.
-    public static bool IsVideo(Uri source)
+    public static bool IsVideo(Uri source) => IsVideo(source, MediaKind.Unknown);
+
+    // A biblioteca identifica inclusive vídeos sem extensão e canais com janela de replay.
+    // Só inferir pelo caminho quando o tipo for desconhecido, ignorando parâmetros de acesso.
+    public static bool IsVideo(Uri source, MediaKind kind)
     {
         if (!source.IsAbsoluteUri || source.Scheme is not ("http" or "https")) return false;
+        if (kind is MediaKind.Movie or MediaKind.Series) return true;
+        if (kind == MediaKind.Live) return false;
+
         var path = source.AbsolutePath.ToLowerInvariant();
         if (path.Contains("/live/")) return false;
         return path.Contains("/movie/") || path.Contains("/series/") || path.Contains("/vod/") ||

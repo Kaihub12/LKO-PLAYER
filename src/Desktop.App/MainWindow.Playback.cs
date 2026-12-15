@@ -70,12 +70,12 @@ public partial class MainWindow
             bool refreshProgress = _session is not null;
             FinishVideo();
             ResetNextEpisode();
-            BeginVideo(source, row.Key);
+            BeginVideo(source, row);
             SetPlayerLayout(true);
             PlayingTitle.Text = row.Name;
             TrackMenu.IsEnabled = false;
             if (TrackMenu.ContextMenu is { } menu) menu.IsOpen = false;
-            _engine.Open(source, _performance.Playback);
+            _engine.Open(source, _performance.Playback, row.Kind);
             PlayingTitle.ToolTip = _engine.RequestedMode + " (configuração solicitada)";
             _playingId = row.Id;
             _playingRow = row;

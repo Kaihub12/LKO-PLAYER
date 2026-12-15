@@ -9,7 +9,7 @@ public sealed class PlaybackTracksTests
         var options = PlaybackTracks.Options([(-1, "Disable"), (7, "Português"), (42, "English"), (7, "Duplicado")],
             42, PlaybackTrackKind.Audio);
         Assert.Equal(new[] { 7, 42 }, options.Select(t => t.Id));
-        Assert.Equal(42, Assert.Single(options.Where(t => t.Selected)).Id);
+        Assert.Equal(42, Assert.Single(options, t => t.Selected).Id);
         Assert.Equal("Português", options[0].Label);
     }
 

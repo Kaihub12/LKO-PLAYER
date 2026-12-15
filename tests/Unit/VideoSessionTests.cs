@@ -15,6 +15,25 @@ public class VideoSessionTests
     public void Classificacao_considera_somente_o_caminho(string path, bool expected) =>
         Assert.Equal(expected, VodPolicy.IsVideo(new Uri("https://example.test" + path)));
 
+    [Theory]
+    [InlineData(MediaKind.Movie, "/catalogo/123", true)]
+    [InlineData(MediaKind.Series, "/catalogo/456", true)]
+    [InlineData(MediaKind.Movie, "/live/123", true)]
+    [InlineData(MediaKind.Series, "/stream/456.m3u8", true)]
+    [InlineData(MediaKind.Live, "/movie/123.mp4", false)]
+    [InlineData(MediaKind.Unknown, "/catalogo/123.mp4", true)]
+    [InlineData(MediaKind.Unknown, "/live/123.mp4", false)]
+    [InlineData(MediaKind.Unknown, "/catalogo/456?next=/series/123", false)]
+    public void Tipo_da_biblioteca_tem_prioridade_sobre_o_caminho(MediaKind kind, string path, bool expected) =>
+        Assert.Equal(expected, VodPolicy.IsVideo(new Uri("https://example.test" + path), kind));
+
+    [Fact]
+    public void Tipo_da_biblioteca_nao_habilita_fontes_fora_de_http_e_https()
+    {
+        Assert.False(VodPolicy.IsVideo(new Uri("arquivo.mp4", UriKind.Relative), MediaKind.Movie));
+        Assert.False(VodPolicy.IsVideo(new Uri("file:///serie.mp4"), MediaKind.Series));
+    }
+
     [Fact]
     public void Aguarda_metadados_e_aplica_retomada_uma_vez_ate_reconectar()
     {

@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Threading;
 using Core.Domain;
+using Infrastructure;
 
 namespace Desktop.App;
 
@@ -12,13 +13,13 @@ public partial class MainWindow
     PlaybackProgress? _storedProgress;
     long _lastSave;
 
-    void BeginVideo(Uri source, string key)
+    void BeginVideo(Uri source, ChannelRow row)
     {
-        if (!VodPolicy.IsVideo(source)) return;
-        _progressKey = key;
+        if (!VodPolicy.IsVideo(source, row.Kind)) return;
+        _progressKey = row.Key;
         _lastSave = Environment.TickCount64;
         // Uma linha exibida pode ser anterior ao último salvamento.
-        try { _storedProgress = _store.LoadProgress(key); }
+        try { _storedProgress = _store.LoadProgress(row.Key); }
         catch (Exception) { Status.Text = "Não foi possível consultar a posição salva."; }
         _session = new VideoSession(_storedProgress);
     }

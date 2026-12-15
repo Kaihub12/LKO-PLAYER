@@ -30,7 +30,7 @@ Os totais da biblioteca consideram a lista inteira, inclusive canais além da pr
 Quando o último vídeo tem uma posição salva, clique em **Continuar** no início. Em **Recentes**, abra qualquer vídeo com a barra de progresso para retomar de onde parou. Durante a reprodução, **Do início** volta ao começo.
 
 - Cada lista guarda as posições localmente. O player começa a acompanhar após 5 segundos e salva a cada 10 segundos, na pausa, ao trocar de mídia, ao parar ou fechar. Ao terminar, remove a posição.
-- A retomada exige duração conhecida, suporte a saltos e um caminho identificável como vídeo. São reconhecidos os caminhos `/movie/`, `/series/` e `/vod/` ou arquivos MP4, MKV, AVI, MOV, WebM, M4V, MPG e MPEG. Caminhos `/live/` ficam de fora. Uma transmissão HLS sem identificação de vídeo pode não ter retomada.
+- Filmes e episódios com duração conhecida e suporte a saltos podem ser retomados mesmo sem extensão no endereço. O tipo do catálogo tem prioridade. Canais de TV mantêm a reconexão ao chegar ao fim do fluxo. Para itens de tipo desconhecido, o player reconhece os caminhos `/movie/`, `/series/` e `/vod/` e os formatos MP4, MKV, AVI, MOV, WebM, M4V, MPG e MPEG. Caminhos `/live/` ficam de fora dessa detecção.
 - A posição acompanha o identificador, nome e categoria na reimportação da lista. Itens removidos ou duplicados perdem a posição. Se a duração mudar em mais de dois segundos, o vídeo começa do início.
 - **Limpar histórico** também apaga as posições da lista. Se houver um vídeo em reprodução, o salvamento volta a funcionar quando você abrir outra mídia ou reabrir o vídeo.
 
@@ -38,7 +38,9 @@ Quando o último vídeo tem uma posição salva, clique em **Continuar** no iní
 
 **Player pessoal/local**, sem ativação, conta obrigatória, painel de revenda ou servidor de licenciamento. O próprio usuário adiciona fontes autorizadas. A autenticação de um provedor, quando necessária, não é ativação do aplicativo. Preferências, favoritos e histórico ficam no computador.
 
-O núcleo já inclui importação M3U, múltiplas listas, pesquisa, EPG, biblioteca de filmes e séries, player e retomada, áudio e legendas, modo econômico e cache em memória. Ainda há pendências de refinamento visual, cache em disco, configurações de reprodução, instalação e validação real no Windows. Nenhum percentual de conclusão foi atribuído sem evidência.
+O núcleo inclui importação M3U, múltiplas listas, pesquisa, EPG, biblioteca de filmes e séries, retomada, áudio e legendas, modo econômico, cache de capas em memória e disco e opções de buffer e decodificação. Ainda faltam validação em hardware Windows, backup e restauração, instalador e atualização segura.
+
+Para reproduzir as medições locais, consulte o [teste de reprodução com LibVLC](tests/PlaybackSmoke/README.md) e o [benchmark de catálogo](tools/CatalogBenchmark/README.md).
 
 Consulte o [roadmap revisado](ROADMAP.md) e o [estado do projeto](PROJECT_STATE.md). O roadmap local substitui os requisitos gerenciados da especificação original v1.0.
 
@@ -107,7 +109,7 @@ A importação M3U aceita até 1 GiB e 2 milhões de itens válidos, com limite 
 
 A janela de importação mostra uma barra animada enquanto aguarda a fonte ou quando o tamanho é desconhecido. Para arquivos e respostas HTTP com tamanho conhecido, mostra a porcentagem real de leitura, bytes e itens processados. A fase de confirmação do banco é indicada separadamente; a importação só é declarada concluída após o commit SQLite.
 
-Na seção Séries, a visualização padrão agora é uma grade de títulos agrupados, com contagem de temporadas e episódios. Clique no título para abrir diretamente suas temporadas. O botão Ver episódios avulsos permite retornar à lista plana; filtros Favoritos e Recentes também exibem episódios individuais. O botão EPG não aparece em filmes e séries. As capas ainda não são obtidas da fonte.
+Na seção Séries, a visualização padrão agora é uma grade de títulos agrupados, com contagem de temporadas e episódios. Clique no título para abrir diretamente suas temporadas. O botão Ver episódios avulsos permite retornar à lista plana; filtros Favoritos e Recentes também exibem episódios individuais. O botão EPG não aparece em filmes e séries.
 
 ### Galeria de filmes e capas
 

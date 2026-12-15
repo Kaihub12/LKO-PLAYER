@@ -1,7 +1,5 @@
 using System.IO;
 using System.Runtime.InteropServices;
-using System.Security.Cryptography;
-using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -11,12 +9,6 @@ using Core.Domain;
 using Infrastructure;
 using Playback.LibVlc;
 namespace Desktop.App;
-
-sealed class Dpapi : ISecretProtector
-{
-    public byte[] Protect(string t) => ProtectedData.Protect(Encoding.UTF8.GetBytes(t), null, DataProtectionScope.CurrentUser);
-    public string Unprotect(byte[] d) => Encoding.UTF8.GetString(ProtectedData.Unprotect(d, null, DataProtectionScope.CurrentUser));
-}
 
 public partial class MainWindow : Window
 {
