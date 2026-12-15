@@ -1,0 +1,91 @@
+using System.Security.Cryptography;
+using System.Text;
+using Core.Domain;
+
+namespace Infrastructure;
+
+public sealed class ProviderMovieInfo(string artwork,ContentMetadata metadata)
+{
+    public string Artwork { get; } = artwork;
+    public ContentMetadata Metadata { get; } = metadata;
+}
+
+public static partial class XtreamApiSource
+{
+    sealed record CachedInfo(ProviderMovieInfo Info,DateTimeOffset Expires);
+    static readonly BoundedLruCache<CachedInfo> VodCache = new(2 * 1024 * 1024);
+    static readonly SemaphoreSlim[] VodKeys = Enumerable.Range(0,32).Select(_=>new SemaphoreSlim(1,1)).ToArray();
+    static readonly SemaphoreSlim VodSlots = new(2,2);
+
+    // Apenas fontes lembradas reconhecíveis e URLs de filme exatamente vinculadas à mesma conta.
+    // Não adivinhar a API de um endereço M3U genérico nem encaminhar credenciais entre servidores.
+    public static string? MovieInfoEndpoint(string source,string media,bool allowHttp)
+    {
+        try
+        {
+            if (!Uri.TryCreate(source,UriKind.Absolute,out var endpoint) ||
+                endpoint.Scheme is not ("http" or "https") || endpoint.UserInfo.Length != 0 ||
+                endpoint.Fragment.Length != 0 || (endpoint.Scheme == "http" && !allowHttp)) return null;
+            if (!IsLocation(source))
+            {
+                if (!endpoint.AbsolutePath.EndsWith("/get.php",StringComparison.OrdinalIgnoreCase)) return null;
+                var fields = new Dictionary<string,string>(StringComparer.Ordinal);
+                foreach (var part in endpoint.Query.TrimStart('?').Split('&'))
+                {
+                    var pair = part.Split('=',2);
+                    if (pair.Length != 2 || !fields.TryAdd(pair[0],Uri.UnescapeDataString(pair[1]))) return null;
+                }
+                if (!fields.TryGetValue("username",out var user) || !fields.TryGetValue("password",out var pass)) return null;
+                var server = endpoint.GetLeftPart(UriPartial.Authority)+endpoint.AbsolutePath[..^"get.php".Length];
+                source = CreateLocation(server,user,pass,allowHttp);
+            }
+            var access = new Access(source);
+            if (!Uri.TryCreate(media,UriKind.Absolute,out var movie) || movie.Query.Length != 0 ||
+                movie.Fragment.Length != 0 || movie.UserInfo.Length != 0) return null;
+            var file = movie.Segments.LastOrDefault() ?? "";
+            var dot = file.LastIndexOf('.');
+            if (dot < 1) return null;
+            var id = file[..dot];
+            var ext = file[(dot+1)..];
+            if (id.Length > 19 || !id.All(char.IsAsciiDigit) || ext.Length is < 1 or > 8 ||
+                !ext.All(char.IsAsciiLetterOrDigit)) return null;
+            if (!string.Equals(new Uri(access.Media("movie",id,ext)).AbsoluteUri,movie.AbsoluteUri,StringComparison.Ordinal))
+                return null;
+            return access.Endpoint.AbsoluteUri+"&action=get_vod_info&vod_id="+id;
+        }
+        catch (Exception error) when (error is FormatException or ArgumentException or InvalidOperationException) { return null; }
+    }
+
+    public static async Task<ProviderMovieInfo?> FetchMovieInfoAsync(string source,string media,bool allowHttp,
+        CancellationToken ct=default,HttpClient? client=null)
+    {
+        var location = MovieInfoEndpoint(source,media,allowHttp);
+        if (location is null) return null;
+        var key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(location)));
+        var gate = VodKeys[Convert.ToInt32(key[..2],16)%VodKeys.Length];
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(15));
+        await gate.WaitAsync(timeout.Token).ConfigureAwait(false);
+        bool acquired = false;
+        try
+        {
+            if (client is null && VodCache.TryGet(key,out var cached) && cached is not null &&
+                cached.Expires > DateTimeOffset.UtcNow) return cached.Info;
+            await VodSlots.WaitAsync(timeout.Token).ConfigureAwait(false);
+            acquired = true;
+            var uri = new Uri(location);
+            using var doc = await Document(client ?? Http,uri,DetailLimit,timeout.Token).ConfigureAwait(false);
+            if (!doc.RootElement.TryGetProperty("info",out var info) || info.ValueKind != System.Text.Json.JsonValueKind.Object)
+                return null;
+            var artwork = Artwork(info,uri,"movie_image","cover_big","cover","stream_icon","poster","image");
+            var metadata = ContentMetadata.FromSource(
+                Field(info,"plot") is { Length: > 0 } plot ? plot : Field(info,"description"),
+                Field(info,"year") is { Length: > 0 } year ? year : Field(info,"releasedate").Split('-')[0]);
+            var result = new ProviderMovieInfo(artwork,metadata);
+            if (client is null && (artwork.Length>0 || metadata.Synopsis.Length>0 || metadata.Year is not null))
+                VodCache.Put(key,new(result,DateTimeOffset.UtcNow.AddMinutes(15)),256L+2L*(artwork.Length+metadata.Synopsis.Length));
+            return result;
+        }
+        finally { if (acquired) VodSlots.Release(); gate.Release(); }
+    }
+}

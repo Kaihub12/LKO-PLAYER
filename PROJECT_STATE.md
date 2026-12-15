@@ -309,3 +309,7 @@ categorias, pesquisa assíncrona com atraso de 250 ms, favoritos, histórico (fi
 ## Distribuição contínua (15/12/2026)
 
 - CI 0.10.1 49667500345 aprovada, incluindo galeria populada, paginação, redimensionamento e instalação inicial. Artefato validado disponível. Workflow publish-zip dispara em builds bem-sucedidos da main, confere origem, SHA, versão, digest e manifesto sem executar conteúdo do ZIP, publica pré-release sem substituir a existente. Bootstrap do hotfix aprovado e da 0.11.0 se aprovada. Publicação ainda não confirmada no momento do commit; sem assinatura digital. Não é aceite em hardware real.
+
+## 0.12.0 — Xtream VOD Info (15/12/2026)
+
+- Base 2ec55bb; CI 0.10.1 aprovada e pré-release ZIP confirmada, CI 0.11.0 com testes unitários aprovados e etapas restantes em execução durante preparação. Implementação independente: lookup get_vod_info só para filmes visíveis, detalhes ou consulta manual, após falha/ausência de capa e consentimento de rede. Somente fonte lembrada nativa ou get.php com URL de mídia exatamente correspondente ao servidor/conta/ID; HTTP exige consentimento separado. Cache de metadados em RAM 2 MiB, positivo por 15 min, duas consultas concorrentes, timeout 15 s e limite da resposta já existente; dados de autenticação não registrados. Não grava enriquecimento no catálogo, não usa TMDB nem consulta todos os filmes na importação. Página de detalhes invalida refresh anterior. Sete casos sintéticos novos. SDK local indisponível; CI pendente, sem provedor real. Não publicar ZIP até CI aprovada.

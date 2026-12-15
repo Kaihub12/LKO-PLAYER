@@ -84,3 +84,5 @@ Validar todos os itens P0 aplicáveis, inclusive execução e reprodução real 
 | 0.20.0 | Release Readiness | matriz P0, testes de carga, estabilidade, acessibilidade e aceite real quando possível |
 
 Sequência proposta, ajustável à CI e a regressões. Antes de lançar próxima entrega, validar hotfix 0.10.1 e corrigir qualquer falha crítica. Versões sem CI aprovada não recebem release; não declarar 1.0.0 até cumprir todos os P0. Não criar dez versões vazias; cada versão representa uma mudança funcional verificável.
+
+- 0.12.0: implementado fallback Xtream VOD sob demanda para fontes lembradas nativas e exportação get.php, sem busca de terceiros nem consultas por filme durante a importação. Validação CI e provedores reais pendente. Para fontes não lembradas, reimportar marcando lembrar fonte; URLs não vinculadas são ignoradas.

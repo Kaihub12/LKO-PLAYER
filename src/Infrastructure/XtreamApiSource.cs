@@ -7,7 +7,7 @@ using Core.Domain;
 namespace Infrastructure;
 
 // Cliente para fontes autorizadas. Nunca segue redirects da API com credenciais.
-public static class XtreamApiSource
+public static partial class XtreamApiSource
 {
     const long ListLimit = 256L * 1024 * 1024;
     const long DetailLimit = 8L * 1024 * 1024;

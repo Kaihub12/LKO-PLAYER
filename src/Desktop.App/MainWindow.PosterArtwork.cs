@@ -108,10 +108,7 @@ public partial class MainWindow
             var artwork = await Task.Run(async () =>
             {
                 cancellation.Token.ThrowIfCancellationRequested();
-                var address = card.Movie is { } row ? store.ArtworkFor(row) :
-                    card.Series is { } title ? store.ArtworkFor(title) : null;
-                return await PosterLoader.LoadAsync(address, cancellation.Token, mode.ArtworkMaxDimension,
-                    mode.AutomaticArtwork).ConfigureAwait(false);
+                return await LoadCardArtwork(store,card,mode,mode.AutomaticArtwork,cancellation.Token).ConfigureAwait(false);
             }, cancellation.Token);
             if (!cancellation.IsCancellationRequested && ReferenceEquals(image.Tag, cancellation) &&
                 seq == _seq && ReferenceEquals(store, _store) && ReferenceEquals(image.DataContext, card) &&

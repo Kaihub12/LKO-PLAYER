@@ -10,7 +10,7 @@ public partial class MainWindow
     VodCard? _detailCard;
     ChannelStore? _detailStore;
     ChannelRow? _detailRow;
-    CancellationTokenSource? _detailArtwork;
+    CancellationTokenSource? _detailArtwork, _detailInfoCancellation;
     int _detailSeq, _episodeSeq, _detailOffset;
     bool _detailFromHome, _detailMore, _detailBusy;
 
@@ -22,6 +22,7 @@ public partial class MainWindow
         if (DetailsPage is null || DetailsPage.Visibility != Visibility.Visible) return;
         ++_detailSeq; ++_episodeSeq;
         _detailArtwork?.Cancel(); _detailArtwork = null;
+        _detailInfoCancellation?.Cancel(); _detailInfoCancellation = null;
         _detailCard = null; _detailStore = null; _detailRow = null;
         DetailsPage.Visibility = Visibility.Collapsed;
         DetailCover.Source = null;
@@ -35,6 +36,7 @@ public partial class MainWindow
         bool fromHome = Home.Visibility == Visibility.Visible;
         CloseDetailsPage();
         CancelArtwork();
+        ++_seq; _timer.Stop();
         _detailFromHome = fromHome;
         _detailCard = card; _detailStore = _store; _detailRow = null;
         int seq = ++_detailSeq;
@@ -79,6 +81,8 @@ public partial class MainWindow
                 if (details is null) { DetailFeedback.Text = "Conteúdo não está mais disponível."; return; }
                 _detailRow = details.Channel;
                 RenderDetailMetadata(details);
+                if (_performance.AutomaticArtwork && row.Kind == MediaKind.Movie && (details.Metadata.Synopsis.Length==0 || details.Metadata.Year is null))
+                    _ = EnrichDetail(store,details,seq);
             }
         }
         catch (Exception)
@@ -97,14 +101,29 @@ public partial class MainWindow
         {
             var cover = await Task.Run(async () =>
             {
-                var address = card.Movie is { } row ? store.ArtworkFor(row) :
-                    card.Series is { } title ? store.ArtworkFor(title) : null;
-                return await PosterLoader.LoadAsync(address,cancel.Token,mode.ArtworkMaxDimension,mode.AutomaticArtwork).ConfigureAwait(false);
+                return await LoadCardArtwork(store,card,mode,mode.AutomaticArtwork,cancel.Token).ConfigureAwait(false);
             },cancel.Token);
             if (DetailCurrent(seq) && !cancel.IsCancellationRequested) { DetailCover.Source = cover; card.Artwork = cover; }
         }
         catch (Exception) { }
         finally { if (ReferenceEquals(_detailArtwork,cancel)) _detailArtwork = null; }
+    }
+
+    async Task EnrichDetail(ChannelStore store,ContentDetails local,int seq)
+    {
+        using var cancel = new CancellationTokenSource();
+        _detailInfoCancellation = cancel;
+        bool http = _performance.AllowHttpArtwork;
+        try
+        {
+            var info = await Task.Run(()=>store.ProviderMovieInfoAsync(local.Channel,http,cancel.Token),cancel.Token);
+            if (info is null || !DetailCurrent(seq) || cancel.IsCancellationRequested) return;
+            var merged = new ContentMetadata(local.Metadata.Synopsis.Length>0 ? local.Metadata.Synopsis : info.Metadata.Synopsis,
+                local.Metadata.Year ?? info.Metadata.Year);
+            RenderDetailMetadata(new ContentDetails(local.Channel,merged));
+        }
+        catch (Exception) { }
+        finally { if (ReferenceEquals(_detailInfoCancellation,cancel)) _detailInfoCancellation = null; }
     }
 
     void RenderDetailMetadata(ContentDetails details)

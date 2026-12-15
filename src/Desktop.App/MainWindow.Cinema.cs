@@ -70,9 +70,7 @@ public partial class MainWindow
         {
             var image = await Task.Run(async () =>
             {
-                var address = hero.Movie is { } movie ? store.ArtworkFor(movie) : null;
-                return await PosterLoader.LoadAsync(address,cancellation.Token,mode.ArtworkMaxDimension,
-                    mode.AutomaticArtwork).ConfigureAwait(false);
+                return await LoadCardArtwork(store,hero,mode,mode.AutomaticArtwork,cancellation.Token).ConfigureAwait(false);
             },cancellation.Token);
             if (!cancellation.IsCancellationRequested && HomeCurrent(store,seq) && ReferenceEquals(_heroCard,hero))
             {

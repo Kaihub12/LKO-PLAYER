@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.0 — Xtream VOD Info sob demanda (15/12/2026)
+
+- Se a capa original falhar ou faltar, consulta get_vod_info apenas para filmes solicitados, com fonte Xtream lembrada compatível e identidade exata da URL.
+- Complementa sinopse/ano na página de detalhes; cache temporário limitado, cancelamento, 15 s por consulta e até duas consultas simultâneas.
+- Sete casos sintéticos de vinculação, HTTP e resposta. CI pendente; sem provedor real.
+
 ## 0.11.0 — Smart Artwork: compatibilidade de fontes (15/12/2026)
 
 - Mais campos de capas M3U e Xtream JSON, caminhos relativos à raiz e URLs sem esquema na API, sem copiar query de autenticação.

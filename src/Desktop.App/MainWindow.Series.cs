@@ -212,9 +212,7 @@ public partial class MainWindow
                 var batch = cards.Skip(i).Take(mode.ArtworkConcurrency).ToArray();
                 var images = await Task.WhenAll(batch.Select(card => Task.Run(async () =>
                 {
-                    var address = card.Movie is { } movie ? store.ArtworkFor(movie) :
-                        card.Series is { } series ? store.ArtworkFor(series) : null;
-                    return await PosterLoader.LoadAsync(address, cancellation.Token, mode.ArtworkMaxDimension, allowNetwork).ConfigureAwait(false);
+                    return await LoadCardArtwork(store,card,mode,allowNetwork,cancellation.Token).ConfigureAwait(false);
                 }, cancellation.Token)));
                 if (seq != _seq || cancellation.IsCancellationRequested) return;
                 for (int j = 0; j < batch.Length; j++)
