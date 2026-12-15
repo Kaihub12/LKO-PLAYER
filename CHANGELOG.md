@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.15.0 — Purple Cinema UI (15/12/2026)
+
+- Pôsteres responsivos 2:3, preservando proporções da imagem e limite de colunas/virtualização. Títulos longos no destaque, margens compactas e formulário de importação rolável.
+- Janela mínima menor e navegação Ctrl+1…5. Cinco casos novos de geometria e smoke WPF ampliado com três larguras lógicas. CI pendente, inspeção visual e DPI real pendentes.
+
 ## 0.14.0 — Fast Catalog (15/12/2026)
 
 - Indexação FTS em lotes dentro da transação, com cancelamento entre lotes.

@@ -136,7 +136,7 @@ public partial class MainWindow
         PlayerPane.Visibility = Back.Visibility = watching ? Visibility.Visible : Visibility.Collapsed;
         LibraryColumn.Width = watching ? new GridLength(306) : new GridLength(1, GridUnitType.Star);
         VideoColumn.Width = watching ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
-        Library.Margin = watching ? new Thickness(12, 16, 12, 10) : new Thickness(32, 24, 32, 24);
+        Library.Margin = watching ? new Thickness(12, 16, 12, 10) : new Thickness(24, 18, 24, 18);
         SearchBox.Width = watching ? 236 : 300;
         Groups.Width = watching ? 260 : 222;
     }
@@ -261,6 +261,11 @@ public partial class MainWindow
             if (DetailsPage.Visibility == Visibility.Visible) OnCinemaSearch(s, e);
             Query.Focus();
             Query.SelectAll();
+        }
+        else if (!IsWatching && Keyboard.Modifiers == ModifierKeys.Control && key is Key.D1 or Key.D2 or Key.D3 or Key.D4 or Key.D5)
+        {
+            if (key == Key.D1) ShowHome();
+            else OnShortcut(key switch { Key.D2 => LiveNav, Key.D3 => MoviesNav, Key.D4 => SeriesNav, _ => FavoritesNav },e);
         }
         else if (!IsWatching) return;
         else if (key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Alt) FullScreen(!_full);

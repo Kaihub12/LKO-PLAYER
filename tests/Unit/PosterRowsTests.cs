@@ -14,6 +14,21 @@ public sealed class PosterRowsTests
     public void Colunas_respeitam_largura_e_limite(double width,int expected)
         => Assert.Equal(expected,PosterRows.Columns(width));
 
+    [Theory]
+    [InlineData(199)]
+    [InlineData(640)]
+    [InlineData(910)]
+    [InlineData(1366)]
+    [InlineData(1920)]
+    public void Cartoes_adaptam_largura_sem_estourar_viewport(double viewport)
+    {
+        var layout=PosterLayout.Fit(viewport);
+        Assert.Equal(PosterRows.Columns(viewport),layout.Columns);
+        Assert.InRange(layout.CardWidth,1,200);
+        Assert.True(layout.Columns*(layout.CardWidth+12)<=viewport);
+        Assert.Equal(Math.Round(layout.CardWidth*1.5),layout.CardHeight);
+    }
+
     [Fact]
     public void Reagrupamento_preserva_ordem_e_todos_os_cartoes()
     {

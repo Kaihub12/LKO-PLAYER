@@ -1,7 +1,7 @@
 <Window x:Class="Desktop.App.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vlc="clr-namespace:LibVLCSharp.WPF;assembly=LibVLCSharp.WPF"
-        Title="LKO PLAYER" Icon="{StaticResource Logo}" Width="1200" Height="740" MinWidth="900" MinHeight="560"
+        Title="LKO PLAYER" Icon="{StaticResource Logo}" Width="1200" Height="740" MinWidth="680" MinHeight="440"
         Background="{StaticResource ThemeBackground}" Foreground="{StaticResource ThemeInk}" FontFamily="Segoe UI" FontSize="14" Language="pt-BR"
         WindowStartupLocation="CenterScreen" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
   <Grid>
@@ -48,10 +48,10 @@
           <ColumnDefinition x:Name="LibraryColumn"/>
           <ColumnDefinition x:Name="VideoColumn" Width="0"/>
         </Grid.ColumnDefinitions>
-        <DockPanel x:Name="Library" Margin="32,24,32,24">
+        <DockPanel x:Name="Library" Margin="24,18,24,18">
           <DockPanel DockPanel.Dock="Top" Margin="0,0,0,20">
-            <TextBlock x:Name="PageTitle" Text="Início" FontSize="27" FontWeight="SemiBold" VerticalAlignment="Center"/>
-            <Button x:Name="Back" Visibility="Collapsed" Style="{StaticResource Ghost}" Click="OnHome"
+            <TextBlock x:Name="PageTitle" DockPanel.Dock="Left" Text="Início" FontSize="24" FontWeight="SemiBold" VerticalAlignment="Center" MaxWidth="260" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
+            <Button x:Name="Back" DockPanel.Dock="Left" Visibility="Collapsed" Style="{StaticResource Ghost}" Click="OnHome"
                     ToolTip="Parar e voltar ao início" AutomationProperties.Name="Voltar ao início" Margin="0,0,6,0" Padding="8">
               <Path Style="{StaticResource Icon}" Data="M21,12 H3 M11,4 L3,12 11,20" Margin="0"/>
             </Button>
@@ -78,17 +78,17 @@
           <Grid>
             <ScrollViewer x:Name="Home" ScrollChanged="OnArtworkScrollChanged" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
               <StackPanel MaxWidth="1420">
-                <Border CornerRadius="18" Background="{StaticResource Horizon}" Padding="32,30" MinHeight="292">
+                <Border CornerRadius="18" Background="{StaticResource Horizon}" Padding="22,22" MinHeight="250">
                   <Grid>
                     <Grid.ColumnDefinitions>
-                      <ColumnDefinition Width="58*"/><ColumnDefinition Width="42*"/>
+                      <ColumnDefinition Width="66*"/><ColumnDefinition Width="34*"/>
                     </Grid.ColumnDefinitions>
                     <Image x:Name="HeroArtwork" Grid.Column="1" Stretch="Uniform" MaxHeight="270" HorizontalAlignment="Right" Margin="18,0,0,0"/>
                     <StackPanel VerticalAlignment="Center">
                       <TextBlock x:Name="HeroLabel" Foreground="{StaticResource ThemeHighlight}" FontSize="12" FontWeight="Bold" Margin="0,0,0,10" Text="PRIMEIROS PASSOS"/>
-                      <TextBlock x:Name="HeroTitle" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" FontSize="34" FontWeight="SemiBold" Text="Adicione sua lista" TextTrimming="CharacterEllipsis"/>
+                      <TextBlock x:Name="HeroTitle" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" FontSize="28" FontWeight="SemiBold" Text="Adicione sua lista" TextWrapping="Wrap" MaxHeight="105" TextTrimming="CharacterEllipsis"/>
                       <TextBlock x:Name="HeroBody" Text="Escolha um arquivo M3U ou use o link do seu provedor para começar a assistir."
-                                 Foreground="#DDD6FE" Margin="0,10,0,23" MaxWidth="362" HorizontalAlignment="Left" TextWrapping="Wrap" FontSize="16" LineHeight="23"/>
+                                 Foreground="#DDD6FE" Margin="0,8,0,16" MaxWidth="480" HorizontalAlignment="Left" TextWrapping="Wrap" FontSize="16" LineHeight="23"/>
                       <ProgressBar x:Name="HomeProgress" Visibility="Collapsed" Style="{StaticResource WatchProgress}"
                                    AutomationProperties.Name="Progresso do último vídeo" Width="250" HorizontalAlignment="Left" Margin="0,-10,0,16"/>
                       <WrapPanel x:Name="FirstSteps">
@@ -137,7 +137,7 @@
                 <StackPanel x:Name="CategoryShelf" Margin="0,24,0,0" Visibility="Collapsed">
                   <DockPanel Margin="0,0,0,8">
                     <Button DockPanel.Dock="Right" Content="Todas as categorias" Tag="all" Click="OnShortcut" Style="{StaticResource Ghost}"/>
-                    <TextBlock Text="Explore por categoria" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <TextBlock Text="Explore por categoria" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"/>
                   </DockPanel>
                   <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
                     <ItemsControl x:Name="HomeCategories">
@@ -260,7 +260,7 @@
                         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
                         <Setter Property="Focusable" Value="False"/>
                         <Setter Property="Padding" Value="0"/>
-                        <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><ContentPresenter/></ControlTemplate></Setter.Value></Setter>
+                        <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><ContentPresenter HorizontalAlignment="Stretch"/></ControlTemplate></Setter.Value></Setter>
                       </Style>
                     </ListBox.ItemContainerStyle>
                     <ListBox.ItemTemplate>
@@ -269,16 +269,16 @@
                           <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                           <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                              <Grid Width="168" Margin="0,0,12,0">
-                                <Grid.RowDefinitions><RowDefinition Height="252"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                                <Button Click="OnOpenSeries" Style="{StaticResource CinemaPoster}" AutomationProperties.Name="{Binding Title}" ToolTip="{Binding Title}">
+                              <Grid Width="{Binding Tag.CardWidth, RelativeSource={RelativeSource AncestorType=ListBox}, FallbackValue=168}" Margin="0,0,12,0">
+                                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                                <Button Click="OnOpenSeries" Style="{StaticResource CinemaPoster}" AutomationProperties.Name="{Binding Title}" ToolTip="{Binding Title}" Height="{Binding Tag.CardHeight, RelativeSource={RelativeSource AncestorType=ListBox}, FallbackValue=252}">
                                   <Border Background="{StaticResource ThemeRaised}" CornerRadius="8" ClipToBounds="True">
                                     <Grid>
                                       <StackPanel VerticalAlignment="Center" Margin="12">
                                         <TextBlock Text="▷" FontSize="36" Foreground="{StaticResource ThemeHighlight}" HorizontalAlignment="Center"/>
                                         <TextBlock Text="{Binding KindLabel}" FontSize="11" Foreground="{StaticResource ThemeMuted}" HorizontalAlignment="Center"/>
                                       </StackPanel>
-                                      <Image Source="{Binding Artwork}" Stretch="UniformToFill" SnapsToDevicePixels="True" RenderOptions.BitmapScalingMode="LowQuality"
+                                      <Image Source="{Binding Artwork}" Stretch="Uniform" SnapsToDevicePixels="True" RenderOptions.BitmapScalingMode="LowQuality"
                                              Loaded="OnPosterArtworkLoaded" Unloaded="OnPosterArtworkUnloaded" DataContextChanged="OnPosterArtworkChanged" IsVisibleChanged="OnPosterArtworkVisible"/>
                                       <Border Height="100" VerticalAlignment="Bottom" IsHitTestVisible="False">
                                         <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#0009070F" Offset="0"/><GradientStop Color="#F209070F" Offset="1"/></LinearGradientBrush></Border.Background>
@@ -299,7 +299,7 @@
                                         HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6" Width="32" Height="32" Padding="0" Background="#D9120D1C"/>
                                 <Button Click="OnGalleryFavorite" Content="{Binding FavoriteGlyph}" AutomationProperties.Name="{Binding FavoriteAction}" ToolTip="{Binding FavoriteAction}"
                                         HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6" Width="32" Height="32" Padding="0" FontSize="19" Foreground="{StaticResource ThemeHighlight}" Background="#D9120D1C"/>
-                                <TextBlock Grid.Row="1" Text="{Binding Detail}" Foreground="{StaticResource ThemeMuted}" FontSize="12" Margin="2,6,2,0" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Grid.Row="1" Text="{Binding Detail}" Foreground="{StaticResource ThemeMuted}" FontSize="12" Margin="2,6,2,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Detail}"/>
                               </Grid>
                             </DataTemplate>
                           </ItemsControl.ItemTemplate>
@@ -493,7 +493,8 @@
 
     <!-- O editor fica disponível na biblioteca, fora da superfície nativa do VLC. -->
     <Grid x:Name="Editor" Visibility="Collapsed" Background="#B509070F" KeyboardNavigation.TabNavigation="Cycle">
-      <Border Background="{StaticResource ThemeField}" CornerRadius="18" BorderThickness="1" BorderBrush="{StaticResource ThemeLine}" Width="506" Padding="28" VerticalAlignment="Center">
+      <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="12">
+      <Border Background="{StaticResource ThemeField}" CornerRadius="18" BorderThickness="1" BorderBrush="{StaticResource ThemeLine}" MaxWidth="506" Padding="22" VerticalAlignment="Center">
         <StackPanel>
           <TextBlock x:Name="EditorTitle" FontWeight="SemiBold" FontSize="23"/>
           <TextBlock x:Name="EditorHelp" Foreground="{StaticResource ThemeMuted}" TextWrapping="Wrap" Margin="0,10,0,20" LineHeight="21"/>
@@ -540,6 +541,7 @@
           </DockPanel>
         </StackPanel>
       </Border>
+      </ScrollViewer>
     </Grid>
   </Grid>
 </Window>

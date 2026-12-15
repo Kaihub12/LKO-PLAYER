@@ -90,3 +90,5 @@ Sequência proposta, ajustável à CI e a regressões. Antes de lançar próxima
 - 0.13.0: cache negativo, retry HTTP limitado e diagnóstico agregado implementados. Fallback externo opcional (por exemplo, TMDB com chave do usuário) continua proposta, sem chave embutida e sem consulta externa implícita. Validar CI e fonte real.
 
 - 0.14.0: Fast Catalog — FTS em lotes de 10 mil na transação, paginação de IDs antes de junções, índices categoria/tipo, consulta de séries sem predicados opcionais OR e sem contagem desnecessária em favoritos. Novas medições de galeria e busca de séries, dois testes de regressão. Validar benchmark antes de quantificar ganho; sem alteração de esquema incompatível com backups anteriores.
+
+- 0.15.0: Purple Cinema UI — cartões proporcionais ao viewport, títulos longos em destaque, margens compactas, editor com rolagem, janela mínima 680×440 DIP e atalhos Ctrl+1 a Ctrl+5. Smoke em larguras lógicas 720/910/1366; não equivale a teste de DPI real. Validar CI e inspeção visual.

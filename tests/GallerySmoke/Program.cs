@@ -43,8 +43,11 @@ static class Program
                 {
                     Click(window,"MoviesNav");
                     await Wait(() => gallery.IsVisible && gallery.Items.Count>0 && Find<ProgressBar>(gallery) is not null);
-                    window.Width = round%2==0 ? 1050 : 1200;
-                    await Task.Delay(250);
+                    window.Width = round switch { 0 => 720, 1 => 910, _ => 1366 };
+                    window.Height = round == 0 ? 480 : 700;
+                    await Wait(() => gallery.Tag is PosterLayout layout && layout == PosterLayout.Fit(gallery.ActualWidth));
+                    var fit = (PosterLayout)gallery.Tag;
+                    if (fit.Columns*(fit.CardWidth+12)>gallery.ActualWidth+1) throw new InvalidOperationException("Cartões excedem a largura da galeria.");
                     Click(window,"SeriesNext");
                     await Wait(() => gallery.Items.Count>0 && ((TextBlock)window.FindName("SeriesPageLabel")).Text.Contains("2"));
                     Click(window,"SeriesNav");
@@ -52,7 +55,7 @@ static class Program
                     Click(window,"HomeNav");
                     await Wait(() => ((ItemsControl)window.FindName("HomeShelves")).Items.Count>0);
                 }
-                Console.WriteLine("Galeria WPF preenchida: filmes, séries, paginação, redimensionamento e retorno ao início aprovados.");
+                Console.WriteLine("Galeria WPF preenchida: filmes, séries, paginação, tamanhos lógicos 720/910/1366 e retorno ao início aprovados.");
                 window.Close();
                 app.Shutdown(0);
             }

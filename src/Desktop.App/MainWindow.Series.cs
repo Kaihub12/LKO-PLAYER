@@ -46,7 +46,9 @@ public partial class MainWindow
     void RebuildPosterRows()
     {
         if (_galleryCards is not { } cards || SeriesCards is null) return;
-        int columns = Core.Domain.PosterRows.Columns(SeriesCards.ActualWidth);
+        var layout = PosterLayout.Fit(SeriesCards.ActualWidth);
+        if (!Equals(SeriesCards.Tag,layout)) SeriesCards.Tag = layout;
+        int columns = layout.Columns;
         if (columns == _posterColumns) return;
         _posterColumns = columns;
         SeriesCards.ItemsSource = cards.Chunk(columns).ToArray();
