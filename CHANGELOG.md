@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.21.1 — Testes e medições híbridas (15/12/2026)
+
+- Testes de prioridade de busca, persistência, deduplicação, favoritos, histórico e progresso; benchmark sintético de 60 séries com latência artificial, ao lado do benchmark de 50 mil itens.
+- Filtros de séries aplicados antes da agregação; resumo reconhece títulos sem episódios. CI e resultados numéricos ainda pendentes.
+
 ## 0.21.0 — Catálogo híbrido Xtream (15/12/2026)
 
 - API nativa com fonte lembrada importa títulos de séries sem consultar episódios. SQLite mantém fila pendente, títulos, capas protegidas e estado de sincronização. Seleção tem faixa reservada e busca altera a ordem do próximo trabalho de fundo; pausa de fundo na reprodução.

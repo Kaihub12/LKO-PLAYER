@@ -58,6 +58,68 @@ public sealed class XtreamConcurrencyTests
         Assert.All(rows,r=>Assert.StartsWith("xtream|series-index|",r.Key));
     }
 
+    sealed class Protector : ISecretProtector
+    {
+        public byte[] Protect(string text) => System.Text.Encoding.UTF8.GetBytes(text);
+        public string Unprotect(byte[] data) => System.Text.Encoding.UTF8.GetString(data);
+    }
+
+    [Fact]
+    public async Task Fila_prioriza_busca_persiste_e_preserva_historico()
+    {
+        var dir=Directory.CreateTempSubdirectory();
+        try
+        {
+            using var handler=new Fake();
+            using var client=new HttpClient(handler);
+            var source=XtreamApiSource.CreateLocation("https://example.test","u","p");
+            var path=Path.Combine(dir.FullName,"catalog.db");
+            var store=new ChannelStore(path,new Protector());
+            store.Replace([new("xtream|series|7","Series 7 S01E01","Series","https://example.test/series/7",Kind:MediaKind.Series)]);
+            store.ToggleFavorite("xtream|series|7");
+            store.RecordPlayed("xtream|series|7");
+            store.SaveProgress("xtream|series|7",new(1000,5000));
+            Assert.Equal(7L,await store.ReplaceAsync(XtreamApiSource.StreamAsync(source,client:client,deferredSeries:true),rememberedSource:source));
+            Assert.Empty(handler.Requested);
+            Assert.Equal(7,store.ReadSeries("","").Titles.Count);
+            var title=Assert.Single(store.ReadSeries("Series 7","").Titles);
+            Assert.Equal(0,title.Episodes);
+            Assert.True(store.SetSeriesFavorite(title,true));
+            Assert.True(await store.SyncNextSeriesAsync("Series 7",CancellationToken.None,client));
+            Assert.Equal("7",Assert.Single(handler.Requested));
+            store=new ChannelStore(path,new Protector());
+            title=Assert.Single(store.ReadSeries("Series 7","",favorites:true).Titles);
+            Assert.Equal(1,title.Episodes);
+            await store.EnsureSeriesAsync(title,CancellationToken.None,client);
+            Assert.Single(handler.Requested);
+            var episode=Assert.Single(store.ReadEpisodes(title,1).Episodes);
+            Assert.True(episode.Channel.Favorite);
+            Assert.Equal(new PlaybackProgress(1000,5000),episode.Channel.Progress);
+            Assert.Single(store.Search("","",false,10,recents:true));
+        }
+        finally { dir.Delete(true); }
+    }
+
+    [Fact]
+    public async Task Selecao_concorrente_compartilha_consulta()
+    {
+        var dir=Directory.CreateTempSubdirectory();
+        try
+        {
+            using var handler=new Fake();
+            using var client=new HttpClient(handler);
+            var source=XtreamApiSource.CreateLocation("https://example.test","u","p");
+            var store=new ChannelStore(Path.Combine(dir.FullName,"catalog.db"),new Protector());
+            await store.ReplaceAsync(XtreamApiSource.StreamAsync(source,client:client,deferredSeries:true),rememberedSource:source);
+            var title=Assert.Single(store.ReadSeries("Series 1","").Titles);
+            await Task.WhenAll(store.EnsureSeriesAsync(title,CancellationToken.None,client),
+                store.EnsureSeriesAsync(title,CancellationToken.None,client));
+            Assert.Equal("1",Assert.Single(handler.Requested));
+            Assert.Single(store.ReadEpisodes(title,1).Episodes);
+        }
+        finally { dir.Delete(true); }
+    }
+
     [Fact]
     public async Task Episodios_em_lotes_limitados_preservam_ordem()
     {

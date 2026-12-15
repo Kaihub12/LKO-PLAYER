@@ -300,7 +300,7 @@ public partial class ChannelStore
         // consulta channels_key, preservando duplicatas e ignorando itens removidos.
         using var cmd = Cmd(db, $"""
             WITH totals AS (
-                SELECT COUNT(*) + (SELECT COUNT(*) FROM deferred_series WHERE done=0),
+                SELECT COUNT(*) + (SELECT COUNT(*) FROM deferred_series d WHERE NOT EXISTS(SELECT 1 FROM series_episodes s JOIN channels c ON c.id=s.channel_id WHERE s.series_title=d.title AND c.grp=d.grp)),
                     (SELECT COUNT(DISTINCT grp) FROM (SELECT grp FROM channels WHERE grp<>'' UNION SELECT grp FROM deferred_series WHERE grp<>'')),
                     (SELECT COUNT(*) FROM favorites f CROSS JOIN channels c WHERE c.key = f.key),
                     (SELECT COUNT(*) FROM history h CROSS JOIN channels c WHERE c.key = h.key)

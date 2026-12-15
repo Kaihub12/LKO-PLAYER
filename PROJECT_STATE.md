@@ -359,3 +359,7 @@ categorias, pesquisa assíncrona com atraso de 250 ms, favoritos, histórico (fi
 
 - Catálogo básico com títulos consultáveis antes de episódios, quando a fonte nativa é lembrada. Títulos e pendências em SQLite; DPAPI preservado; faixas de fundo e seleção, coalescência por ID/geração na instância, retomada automática e retry de um minuto. Capas visíveis usam o cache existente. Sem novos trabalhos de fundo durante reprodução; cancelamento cooperativo.
 - Sem SDK local e acesso Git direto nesta sessão. Testes e benchmark Windows ainda dependem da CI. Pesquisa global plana não inclui títulos sem episódios; pesquisa na galeria Séries sim. Não há preempção entre instâncias ou cache de episódios reaproveitado em reimportação; não declarar aceite integral.
+
+## 0.21.1 — Cobertura e benchmark
+
+- Acrescentados dois testes de integração com servidor sintético: prioridade da busca e retomada após reabrir SQLite, preservação de favoritos/histórico/progresso, e consulta compartilhada. Benchmark de 60 séries com atraso artificial de 15 ms por detalhe compara tempo para catálogo disponível e seleção; não é benchmark de provedor real. Filtros antecipados na agregação; CI pendente. A versão só deve ser distribuída após CI aprovada.

@@ -21,6 +21,7 @@ try
     try
     {
         await RunAsync(dir, count);
+        await RunHybridAsync(dir);
     }
     finally
     {
@@ -83,6 +84,35 @@ static async Task RunAsync(DirectoryInfo dir, int count)
     Console.WriteLine($"SQLite em disco          {dir.EnumerateFiles().Sum(file => file.Length) / mib:F1} MiB");
 }
 
+static async Task RunHybridAsync(DirectoryInfo dir)
+{
+    const int titles=60;
+    ISecretProtector protector=OperatingSystem.IsWindows() ? new Dpapi() : new ReversibleFixture();
+    var source=XtreamApiSource.CreateLocation("https://example.invalid","fixture","fixture");
+    using var eagerHandler=new HybridFixture(titles);
+    using var eagerClient=new HttpClient(eagerHandler);
+    var eager=new ChannelStore(Path.Combine(dir.FullName,"eager.db"),protector);
+    var timer=Stopwatch.StartNew();
+    await eager.ReplaceAsync(XtreamApiSource.StreamAsync(source,client:eagerClient),rememberedSource:source);
+    var eagerMs=timer.Elapsed.TotalMilliseconds;
+    using var hybridHandler=new HybridFixture(titles);
+    using var hybridClient=new HttpClient(hybridHandler);
+    var hybrid=new ChannelStore(Path.Combine(dir.FullName,"hybrid.db"),protector);
+    timer.Restart();
+    await hybrid.ReplaceAsync(XtreamApiSource.StreamAsync(source,client:hybridClient,deferredSeries:true),rememberedSource:source);
+    var hybridMs=timer.Elapsed.TotalMilliseconds;
+    if(eagerHandler.Details!=titles || hybridHandler.Details!=0) throw new InvalidDataException("Contagem de consultas incorreta.");
+    timer.Restart();
+    var title=hybrid.ReadSeries("Série 060","").Titles.Single();
+    await hybrid.EnsureSeriesAsync(title,CancellationToken.None,hybridClient);
+    var selectedMs=timer.Elapsed.TotalMilliseconds;
+    if(hybridHandler.Details!=1 || hybrid.ReadEpisodes(title,1).Episodes.Count!=1) throw new InvalidDataException("Detalhe híbrido incorreto.");
+    Console.WriteLine($"Xtream sintético: {titles} séries, uma latência artificial de 15 ms por detalhe; sem rede real.");
+    Console.WriteLine($"Completo: {eagerMs:F1} ms | {eagerHandler.Details} consultas antes da navegação");
+    Console.WriteLine($"Híbrido: {hybridMs:F1} ms | 0 consultas de episódios antes da navegação");
+    Console.WriteLine($"Busca + série selecionada: {selectedMs:F1} ms | {hybridHandler.Details} consulta");
+}
+
 static void Measure(string name, Func<int, bool> query)
 {
     var samples = new double[20];
@@ -124,4 +154,37 @@ sealed class DigestOnly : ISecretProtector
 {
     public byte[] Protect(string text) => SHA256.HashData(Encoding.UTF8.GetBytes(text));
     public string Unprotect(byte[] data) => throw new NotSupportedException();
+}
+
+sealed class ReversibleFixture : ISecretProtector
+{
+    public byte[] Protect(string text)=>Encoding.UTF8.GetBytes(text);
+    public string Unprotect(byte[] data)=>Encoding.UTF8.GetString(data);
+}
+
+sealed class HybridFixture(int titles) : HttpMessageHandler
+{
+    int _details;
+    public int Details=>Volatile.Read(ref _details);
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken ct)
+    {
+        var fields=request.RequestUri!.Query.TrimStart('?').Split('&').Select(p=>p.Split('=',2)).ToDictionary(p=>p[0],p=>p[1]);
+        var action=fields.GetValueOrDefault("action","");
+        string json=action switch
+        {
+            ""=>"""{"user_info":{"auth":1}}""",
+            "get_series_categories"=>"""[{"category_id":1,"category_name":"Séries"}]""",
+            "get_series"=>System.Text.Json.JsonSerializer.Serialize(Enumerable.Range(1,titles).Select(i=>new {series_id=i,name=$"Série {i:D3}",category_id=1})),
+            "get_live_categories" or "get_live_streams" or "get_vod_categories" or "get_vod_streams"=>"[]",
+            "get_series_info"=>"",
+            _=>throw new InvalidOperationException()
+        };
+        if(action=="get_series_info")
+        {
+            Interlocked.Increment(ref _details);
+            await Task.Delay(15,ct);
+            json="""{"episodes":{"1":[{"id":"""+fields["series_id"]+""","episode_num":1,"container_extension":"mp4"}]}}""";
+        }
+        return new(System.Net.HttpStatusCode.OK){Content=new StringContent(json)};
+    }
 }
