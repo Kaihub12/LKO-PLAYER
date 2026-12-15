@@ -48,6 +48,7 @@ public partial class ChannelStore
         MigrateEpg(db);
         MigrateMediaKind(db);
         MigrateSeries(db);
+        MigrateArtwork(db);
     }
 
     SqliteConnection Open() { var c = new SqliteConnection(_cs); c.Open(); return c; }
@@ -111,8 +112,8 @@ public partial class ChannelStore
 
     static SqliteCommand PrepareChannelInsert(SqliteConnection db)
     {
-        var cmd = Cmd(db, "INSERT INTO channels(id,key,name,grp,url,tvg_id,media_kind) VALUES($p0,$p1,$p2,$p3,$p4,$p5,$p6); INSERT INTO search(rowid,name,grp) VALUES($p0,$p2,$p3)",
-            0L, "", "", "", Array.Empty<byte>(), "", 0);
+        var cmd = Cmd(db, "INSERT INTO channels(id,key,name,grp,url,tvg_id,media_kind,artwork) VALUES($p0,$p1,$p2,$p3,$p4,$p5,$p6,$p7); INSERT INTO search(rowid,name,grp) VALUES($p0,$p2,$p3)",
+            0L, "", "", "", Array.Empty<byte>(), "", 0, DBNull.Value);
         cmd.Prepare();
         return cmd;
     }
@@ -134,6 +135,8 @@ public partial class ChannelStore
         insert.Parameters[4].Value = _secret.Protect(ch.Url);
         insert.Parameters[5].Value = ch.TvgId;
         insert.Parameters[6].Value = (int)kind;
+        var artwork = ArtworkAddress.Accept(ch.Artwork);
+        insert.Parameters[7].Value = artwork is null ? DBNull.Value : (object)_secret.Protect(artwork);
         insert.ExecuteNonQuery();
         if (kind == MediaKind.Series && SeriesEpisode.Parse(ch.Name) is { } item)
         {
@@ -162,8 +165,9 @@ public partial class ChannelStore
         new(r.GetInt64(first), r.GetString(first + 1), r.GetString(first + 2), r.GetString(first + 3),
             r.GetBoolean(first + 4), ReadProgress(r, first + 5), r.GetString(first + 7), (MediaKind)r.GetInt32(first + 8));
 
-    public List<ChannelRow> Search(string text, string group, bool favorites, int limit, bool recents = false, bool alphabetical = false, MediaKind? kind = null)
+    public List<ChannelRow> Search(string text, string group, bool favorites, int limit, bool recents = false, bool alphabetical = false, MediaKind? kind = null, int offset = 0)
     {
+        if (offset < 0) throw new ArgumentOutOfRangeException(nameof(offset));
         var match = string.Join(" ", text.Split(' ', StringSplitOptions.RemoveEmptyEntries)
             .Select(w => $"\"{w.Replace("\"", "\"\"")}\"*"));
         var sql = ChannelSelect + (recents ? " JOIN history h ON h.key=c.key" : "") + " WHERE 1=1";
@@ -175,7 +179,7 @@ public partial class ChannelStore
         db.CreateCollation("PTBR", (a, b) => string.Compare(a, b, true, System.Globalization.CultureInfo.GetCultureInfo("pt-BR")));
         var order = alphabetical ? " ORDER BY c.name COLLATE PTBR, c.id" :
             recents ? RecentOrder : " ORDER BY c.id";
-        using var r = Cmd(db, sql + order + " LIMIT $p2", match, group, limit, (int)(kind ?? MediaKind.Unknown)).ExecuteReader();
+        using var r = Cmd(db, sql + order + " LIMIT $p2 OFFSET $p4", match, group, limit, (int)(kind ?? MediaKind.Unknown), offset).ExecuteReader();
         var rows = new List<ChannelRow>();
         while (r.Read()) rows.Add(ReadRow(r));
         return rows;

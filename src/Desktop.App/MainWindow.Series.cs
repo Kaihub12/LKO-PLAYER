@@ -1,6 +1,9 @@
 using System.Windows;
 using System.Windows.Controls;
 using Infrastructure;
+using Core.Domain;
+using System.ComponentModel;
+using System.Windows.Media;
 
 namespace Desktop.App;
 
@@ -31,32 +34,53 @@ public partial class MainWindow
         Refresh();
     }
 
-    async Task LoadGallery(ChannelStore store, string text, string group, int seq)
+    async Task LoadGallery(ChannelStore store, string text, string group, int seq, bool movies, bool fav, bool recent, bool alphabetical)
     {
         int offset = _galleryOffset;
         _galleryMore = false;
         SeriesPrev.IsEnabled = SeriesNext.IsEnabled = false;
         SeriesCards.ItemsSource = null;
-        SeriesHint.Text = "Carregando séries…";
-        Results.Text = "Biblioteca de séries";
+        LoadArtwork.IsEnabled = false;
+        LoadArtwork.Content = "Carregar capas";
+        SeriesHint.Text = movies ? "Carregando filmes…" : "Carregando séries…";
+        Results.Text = movies ? "Biblioteca de filmes" : "Biblioteca de séries";
         SeriesPageLabel.Text = "";
         try
         {
-            var result = await Task.Run(() => store.ReadSeries(text, group, offset));
+            List<VodCard> cards;
+            long ungrouped = 0;
+            bool more;
+            if (movies)
+            {
+                var rows = await Task.Run(() => store.Search(text, group, fav, ChannelStore.SeriesPageSize + 1,
+                    recent, alphabetical, MediaKind.Movie, offset));
+                more = rows.Count > ChannelStore.SeriesPageSize;
+                if (more) rows.RemoveAt(ChannelStore.SeriesPageSize);
+                cards = rows.Select(row => new VodCard(row)).ToList();
+            }
+            else
+            {
+                var result = await Task.Run(() => store.ReadSeries(text, group, offset));
+                cards = result.Titles.Select(title => new VodCard(title)).ToList();
+                more = result.HasMore;
+                ungrouped = result.Ungrouped;
+            }
             if (seq != _seq || !ReferenceEquals(store, _store)) return;
-            SeriesCards.ItemsSource = result.Titles;
+            SeriesCards.ItemsSource = cards;
             SeriesScroll.ScrollToTop();
-            _galleryMore = result.HasMore;
+            _galleryMore = more;
+            LoadArtwork.IsEnabled = cards.Count > 0;
             SeriesPageLabel.Text = $"Página {offset / ChannelStore.SeriesPageSize + 1:N0}";
-            Results.Text = result.Titles.Count == 0 ? "Nenhuma série encontrada" :
-                $"Séries {offset + 1:N0}–{offset + result.Titles.Count:N0}";
-            SeriesHint.Text = (result.Titles.Count == 0 ? "Tente outra busca ou consulte episódios avulsos." :
-                "Escolha uma série para acessar suas temporadas.") +
-                (result.Ungrouped > 0 ? $" {result.Ungrouped:N0} itens sem numeração reconhecida estão disponíveis em Ver episódios avulsos." : "");
+            string kind = movies ? "Filmes" : "Séries";
+            Results.Text = cards.Count == 0 ? "Nenhum conteúdo encontrado" :
+                $"{kind} {offset + 1:N0}–{offset + cards.Count:N0}";
+            SeriesHint.Text = (cards.Count == 0 ? "Tente outra busca ou consulte episódios avulsos." :
+                movies ? "Escolha um filme para assistir." : "Escolha uma série para acessar suas temporadas.") +
+                (ungrouped > 0 ? $" {ungrouped:N0} itens sem numeração reconhecida estão disponíveis em Ver episódios avulsos." : "");
         }
         catch (Exception)
         {
-            if (seq == _seq) SeriesHint.Text = "Não foi possível carregar as séries.";
+            if (seq == _seq) SeriesHint.Text = "Não foi possível carregar os conteúdos.";
         }
         finally
         {
@@ -70,7 +94,14 @@ public partial class MainWindow
 
     void OnOpenSeries(object sender, RoutedEventArgs e)
     {
-        if (IsWatching || _saving || sender is not Button { DataContext: SeriesTitle title }) return;
+        if (IsWatching || _saving || sender is not Button { DataContext: VodCard card }) return;
+        if (card.Movie is { } movie)
+        {
+            Play(movie);
+            Refresh();
+            return;
+        }
+        if (card.Series is not { } title) return;
         var store = _store;
         _epgDialog = true;
         try
@@ -85,4 +116,76 @@ public partial class MainWindow
         catch (Exception) { Status.Text = "Não foi possível abrir as temporadas."; }
         finally { _epgDialog = false; }
     }
+
+    CancellationTokenSource? _artworkCancellation;
+
+    void CancelArtwork()
+    {
+        _artworkCancellation?.Cancel();
+        _artworkCancellation = null;
+    }
+
+    async void OnLoadArtwork(object sender, RoutedEventArgs e)
+    {
+        if (_artworkCancellation is not null || SeriesCards.ItemsSource is not List<VodCard> cards) return;
+        if (MessageBox.Show(this, "As imagens HTTPS fornecidas pela lista serão solicitadas aos respectivos servidores. Nenhum serviço externo de busca será usado. Continuar?",
+            "Carregar capas", MessageBoxButton.YesNo, MessageBoxImage.Information, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        CancelArtwork();
+        using var cancellation = new CancellationTokenSource();
+        _artworkCancellation = cancellation;
+        var store = _store;
+        int seq = _seq;
+        LoadArtwork.IsEnabled = false;
+        LoadArtwork.Content = "Carregando…";
+        try
+        {
+            // Três solicitações no máximo; cada cartão só retém uma imagem reduzida.
+            for (int i = 0; i < cards.Count; i += 3)
+            {
+                var batch = cards.Skip(i).Take(3).ToArray();
+                var images = await Task.WhenAll(batch.Select(card => Task.Run(async () =>
+                {
+                    var address = card.Movie is { } movie ? store.ArtworkFor(movie) :
+                        card.Series is { } series ? store.ArtworkFor(series) : null;
+                    return await PosterLoader.LoadAsync(address, cancellation.Token).ConfigureAwait(false);
+                }, cancellation.Token)));
+                if (seq != _seq || cancellation.IsCancellationRequested) return;
+                for (int j = 0; j < batch.Length; j++) batch[j].Artwork = images[j];
+            }
+            LoadArtwork.Content = "Capas carregadas";
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception)
+        {
+            if (seq == _seq) LoadArtwork.Content = "Tentar capas novamente";
+        }
+        finally
+        {
+            if (ReferenceEquals(_artworkCancellation, cancellation))
+            {
+                _artworkCancellation = null;
+                LoadArtwork.IsEnabled = true;
+            }
+        }
+    }
+}
+
+public sealed class VodCard : INotifyPropertyChanged
+{
+    public ChannelRow? Movie { get; }
+    public SeriesTitle? Series { get; }
+    public VodCard(ChannelRow movie) => Movie = movie;
+    public VodCard(SeriesTitle series) => Series = series;
+    public string Title => Movie?.Name ?? Series?.Title ?? "";
+    public string Group => Movie?.Group ?? Series?.Group ?? "";
+    public string KindLabel => Movie is null ? "SÉRIE" : "FILME";
+    public string Detail => Series is { } s ? $"{s.Seasons} temp. · {s.Episodes} ep." :
+        Movie?.Progress is { } progress ? $"Continuar · {progress.TimeLabel}" : Movie?.Favorite == true ? "Favorito · Assistir" : "Assistir";
+    ImageSource? _artwork;
+    public ImageSource? Artwork
+    {
+        get => _artwork;
+        set { _artwork = value; PropertyChanged?.Invoke(this, new(nameof(Artwork))); }
+    }
+    public event PropertyChangedEventHandler? PropertyChanged;
 }

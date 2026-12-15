@@ -115,3 +115,7 @@ A importação M3U aceita até 1 GiB e 2 milhões de itens válidos, com limite 
 A janela de importação mostra uma barra animada enquanto aguarda a fonte ou quando o tamanho é desconhecido. Para arquivos e respostas HTTP com tamanho conhecido, mostra a porcentagem real de leitura, bytes e itens processados. A fase de confirmação do banco é indicada separadamente; a importação só é declarada concluída após o commit SQLite.
 
 Na seção Séries, a visualização padrão agora é uma grade de títulos agrupados, com contagem de temporadas e episódios. Clique no título para abrir diretamente suas temporadas. O botão Ver episódios avulsos permite retornar à lista plana; filtros Favoritos e Recentes também exibem episódios individuais. O botão EPG não aparece em filmes e séries. As capas ainda não são obtidas da fonte.
+
+### Galeria de filmes e capas
+
+Filmes agora têm cartões paginados, filtros e reprodução direta. Em filmes e séries, **Carregar capas** solicita confirmação e usa apenas imagens JPEG/PNG HTTPS informadas em tvg-logo na lista (reimportação necessária para preencher o novo campo). Sem busca externa, redirecionamentos, cookies ou cache em disco; até três downloads simultâneos e 2 MiB por imagem. Fontes sem imagem compatível mantêm cartão neutro.

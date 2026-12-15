@@ -54,6 +54,7 @@ public partial class MainWindow : Window
         Loaded += (_, _) => { Video.MediaPlayer = _engine.Player; StartEpgTimer(); };
         Closed += (_, _) =>
         {
+            CancelArtwork();
             _epgTimer.Stop();
             _epgCancellation?.Cancel();
             _importCancellation?.Cancel();
@@ -124,6 +125,7 @@ public partial class MainWindow : Window
             _engine.Stop();
             SetPlayerLayout(false);
         }
+        CancelArtwork();
         ResetFilters();
         Highlight(HomeNav, "Início");
         Browser.Visibility = Visibility.Collapsed;
@@ -182,6 +184,7 @@ public partial class MainWindow : Window
     async void Refresh()
     {
         if (!_ready) return;
+        CancelArtwork();
         var seq = ++_seq;
         var store = _store;
         var (text, limit) = (Query.Text, _limit);
@@ -205,12 +208,13 @@ public partial class MainWindow : Window
         bool grouped = seriesSection && !_flatSeries && !fav && !recent;
         SeriesBrowser.Visibility = seriesSection && !fav && !recent ? Visibility.Visible : Visibility.Collapsed;
         SeriesBrowser.Content = _flatSeries ? "Ver séries agrupadas" : "Ver episódios avulsos";
-        SeriesGallery.Visibility = grouped ? Visibility.Visible : Visibility.Collapsed;
-        List.Visibility = grouped ? Visibility.Collapsed : Visibility.Visible;
-        if (grouped)
+        bool movieGallery = kind == MediaKind.Movie && !IsWatching;
+        SeriesGallery.Visibility = grouped || movieGallery ? Visibility.Visible : Visibility.Collapsed;
+        List.Visibility = grouped || movieGallery ? Visibility.Collapsed : Visibility.Visible;
+        if (grouped || movieGallery)
         {
             More.Visibility = Empty.Visibility = ClearHistory.Visibility = Visibility.Collapsed;
-            await LoadGallery(store, text, group, seq);
+            await LoadGallery(store, text, group, seq, movieGallery, fav, recent, alphabetical);
             return;
         }
         ClearHistory.Visibility = recent ? Visibility.Visible : Visibility.Collapsed;

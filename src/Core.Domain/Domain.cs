@@ -1,6 +1,6 @@
 namespace Core.Domain;
 
-public record Channel(string Key, string Name, string Group, string Url, string TvgId = "", MediaKind Kind = MediaKind.Unknown);
+public record Channel(string Key, string Name, string Group, string Url, string TvgId = "", MediaKind Kind = MediaKind.Unknown, string Artwork = "");
 public enum PlaybackState { Idle, Opening, Buffering, Playing, Paused, Reconnecting, Ended, Error }
 public interface ISecretProtector { byte[] Protect(string text); string Unprotect(byte[] data); }
 

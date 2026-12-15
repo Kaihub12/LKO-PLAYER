@@ -40,7 +40,7 @@ public static partial class M3uParser
     sealed class Parser
     {
         int count;
-        string? name; string group = "", id = "", type = "";
+        string? name; string group = "", id = "", type = "", artwork = "";
 
         public Channel? Add(string raw)
         {
@@ -58,6 +58,7 @@ public static partial class M3uParser
                 group = attrs.GetValueOrDefault("group-title", "");
                 id = attrs.GetValueOrDefault("tvg-id", "");
                 type = attrs.GetValueOrDefault("tvg-type", attrs.GetValueOrDefault("type", ""));
+                artwork = ArtworkAddress.Accept(attrs.GetValueOrDefault("tvg-logo", "")) ?? "";
             }
             else if (line.StartsWith("#EXTGRP:")) group = line[8..].Trim();
             else if (line.Length > 0 && line[0] != '#' && name != null)
@@ -67,9 +68,9 @@ public static partial class M3uParser
                 {
                     if (count >= MaxItems) throw new FormatException("A lista excede 2 milhões de itens.");
                     count++;
-                    item = new($"{id}|{name}|{group}", name, group, line, id.Trim(), MediaClassifier.Classify(group, line, type));
+                    item = new($"{id}|{name}|{group}", name, group, line, id.Trim(), MediaClassifier.Classify(group, line, type), artwork);
                 }
-                name = null; group = id = type = "";
+                name = null; group = id = type = artwork = "";
                 return item;
             }
             return null;

@@ -197,7 +197,11 @@
                     <Button x:Name="SeriesPrev" Content="Anterior" DockPanel.Dock="Right" Click="OnPrevGallery"/>
                     <TextBlock x:Name="SeriesPageLabel" VerticalAlignment="Center" Foreground="#A6B1C5"/>
                   </DockPanel>
-                  <TextBlock x:Name="SeriesHint" DockPanel.Dock="Top" Margin="0,0,0,12" Foreground="#A6B1C5" TextWrapping="Wrap"/>
+                  <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                    <Button x:Name="LoadArtwork" DockPanel.Dock="Right" Click="OnLoadArtwork" Content="Carregar capas"
+                            Margin="8,0,0,0" ToolTip="Baixar somente imagens HTTPS informadas na lista, sem cache em disco"/>
+                    <TextBlock x:Name="SeriesHint" Foreground="#A6B1C5" TextWrapping="Wrap"/>
+                  </DockPanel>
                   <ScrollViewer x:Name="SeriesScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <ItemsControl x:Name="SeriesCards">
                       <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -205,16 +209,20 @@
                         <DataTemplate>
                           <Button Click="OnOpenSeries" Style="{StaticResource Ghost}" Padding="0" Margin="0,0,10,12"
                                   HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding Title}">
-                            <Border Background="#1B202B" BorderBrush="#303747" BorderThickness="1" CornerRadius="12" Padding="14" MinHeight="128">
+                            <Border Background="#1B202B" BorderBrush="#303747" BorderThickness="1" CornerRadius="12" Padding="10">
                               <StackPanel>
-                                <Border Background="#382B29" CornerRadius="7" Width="40" Height="34" HorizontalAlignment="Left" Margin="0,0,0,12">
-                                  <TextBlock Text="SÉRIE" Foreground="#FFB28A" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <Border Background="#28262F" CornerRadius="8" Height="170" Margin="0,0,0,10" ClipToBounds="True">
+                                  <Grid>
+                                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                      <TextBlock Text="▷" Foreground="#FF956D" FontSize="36" HorizontalAlignment="Center"/>
+                                      <TextBlock Text="{Binding KindLabel}" Foreground="#B2BBCC" FontSize="11" HorizontalAlignment="Center"/>
+                                    </StackPanel>
+                                    <Image Source="{Binding Artwork}" Stretch="Uniform" SnapsToDevicePixels="True"/>
+                                  </Grid>
                                 </Border>
                                 <TextBlock Text="{Binding Title}" Foreground="#F6F7FA" FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap"
                                            MaxHeight="44" ToolTip="{Binding Title}"/>
-                                <TextBlock Foreground="#B2BBCC" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap">
-                                  <Run Text="{Binding Seasons}"/><Run Text=" temp.  ·  "/><Run Text="{Binding Episodes}"/><Run Text=" ep."/>
-                                </TextBlock>
+                                <TextBlock Text="{Binding Detail}" Foreground="#B2BBCC" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap"/>
                                 <TextBlock Text="{Binding Group}" Foreground="#818DA2" FontSize="11" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"/>
                               </StackPanel>
                             </Border>
