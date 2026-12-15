@@ -1,0 +1,259 @@
+using System.Globalization;
+using System.Net;
+using System.Runtime.CompilerServices;
+using System.Text.Json;
+using Core.Domain;
+
+namespace Infrastructure;
+
+// Cliente para fontes autorizadas. Nunca segue redirects da API com credenciais.
+public static class XtreamApiSource
+{
+    const long ListLimit = 256L * 1024 * 1024;
+    const long DetailLimit = 8L * 1024 * 1024;
+    static readonly HttpClient Http = new(new HttpClientHandler
+    {
+        AllowAutoRedirect = false, UseCookies = false, UseDefaultCredentials = false,
+        AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate | DecompressionMethods.Brotli
+    }) { Timeout = Timeout.InfiniteTimeSpan };
+
+    public static string CreateLocation(string server, string username, string password, bool allowHttp = false)
+    {
+        var playlist = new Uri(XtreamPlaylist.Create(server, username, password, allowHttp));
+        var builder = new UriBuilder(playlist)
+        {
+            Path = playlist.AbsolutePath[..^"get.php".Length] + "player_api.php",
+            Query = "username=" + Uri.EscapeDataString(username) + "&password=" + Uri.EscapeDataString(password)
+        };
+        // Validação também garante que a fonte possa ser lembrada no SQLite.
+        var location = builder.Uri.AbsoluteUri;
+        if (location.Length > 8192) throw new FormatException("Endereço da fonte longo demais.");
+        return location;
+    }
+
+    public static bool IsLocation(string location) =>
+        Uri.TryCreate(location, UriKind.Absolute, out var uri) &&
+        uri.Scheme is "http" or "https" && uri.AbsolutePath.EndsWith("/player_api.php", StringComparison.OrdinalIgnoreCase);
+
+    sealed class Access
+    {
+        public Uri Endpoint { get; }
+        readonly string _username, _password;
+        public Access(string location)
+        {
+            if (!IsLocation(location)) throw new FormatException("Fonte Xtream inválida.");
+            Endpoint = new Uri(location);
+            if (Endpoint.UserInfo.Length != 0 || Endpoint.Fragment.Length != 0)
+                throw new FormatException("Fonte Xtream inválida.");
+            var fields = new Dictionary<string,string>(StringComparer.Ordinal);
+            foreach (var field in Endpoint.Query.TrimStart('?').Split('&'))
+            {
+                var pair = field.Split('=',2);
+                if (pair.Length != 2 || !fields.TryAdd(pair[0],Uri.UnescapeDataString(pair[1])))
+                    throw new FormatException("Fonte Xtream inválida.");
+            }
+            if (fields.Count != 2 || !fields.TryGetValue("username",out var user) ||
+                !fields.TryGetValue("password",out var pass))
+                throw new FormatException("Informe a fonte pelo formulário Xtream.");
+            _username = user; _password = pass;
+            if (new[]{user,pass}.Any(s => string.IsNullOrWhiteSpace(s) || s.Length > 1024 ||
+                s.Any(char.IsControl) || s is "." or ".."))
+                throw new FormatException("Credenciais Xtream inválidas.");
+        }
+        public Uri Api(string? action = null, string? id = null)
+        {
+            if (action is null) return Endpoint;
+            return new Uri(Endpoint.AbsoluteUri + "&action=" + action +
+                (id is null ? "" : "&series_id=" + id));
+        }
+        public string Media(string kind, string id, string ext)
+        {
+            var root = Endpoint.GetLeftPart(UriPartial.Authority) +
+                Endpoint.AbsolutePath[..^"player_api.php".Length];
+            return root + kind + "/" + Uri.EscapeDataString(_username) + "/" +
+                Uri.EscapeDataString(_password) + "/" + id + "." + ext;
+        }
+    }
+
+    static string Field(JsonElement item, string name)
+    {
+        if (item.ValueKind != JsonValueKind.Object || !item.TryGetProperty(name,out var value)) return "";
+        return value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" :
+            value.ValueKind == JsonValueKind.Number ? value.GetRawText() : "";
+    }
+    static string Text(JsonElement item,string name) =>
+        new string(Field(item,name).Take(4096).Select(c => char.IsControl(c) ? ' ' : c).ToArray()).Trim();
+    static string Id(JsonElement item,string name)
+    {
+        var id = Field(item,name);
+        if (id.Length is < 1 or > 19 || !id.All(char.IsAsciiDigit))
+            throw new FormatException("Identificador inválido na resposta Xtream.");
+        return id;
+    }
+    static string Extension(JsonElement item)
+    {
+        var ext = Field(item,"container_extension").ToLowerInvariant();
+        if (ext.Length is < 1 or > 8 || !ext.All(char.IsAsciiLetterOrDigit))
+            throw new FormatException("Formato de mídia ausente ou inválido na resposta Xtream.");
+        return ext;
+    }
+    static string Name(JsonElement item)
+    {
+        var name = Text(item,"name");
+        if (name.Length == 0) throw new FormatException("Título ausente na resposta Xtream.");
+        return name;
+    }
+    static ContentMetadata Metadata(JsonElement item) =>
+        ContentMetadata.FromSource(Field(item,"plot"),Field(item,"year"));
+    static string Artwork(JsonElement item,string field) =>
+        ArtworkAddress.Accept(Field(item,field),allowHttp:true) ?? "";
+
+    public static async IAsyncEnumerable<Channel> StreamAsync(string location,
+        [EnumeratorCancellation] CancellationToken ct = default,
+        HttpClient? client = null, IProgress<string>? phase = null)
+    {
+        var access = new Access(location);
+        var http = client ?? Http;
+        phase?.Report("Validando acesso Xtream…");
+        using (var auth = await Document(http,access.Api(),DetailLimit,ct).ConfigureAwait(false))
+        {
+            if (!auth.RootElement.TryGetProperty("user_info",out var user) || Field(user,"auth") != "1")
+                throw new HttpRequestException("Autenticação recusada.",null,HttpStatusCode.Unauthorized);
+        }
+
+        long count = 0;
+        foreach (var kind in new[]{MediaKind.Live,MediaKind.Movie,MediaKind.Series})
+        {
+            string prefix = kind == MediaKind.Live ? "live" : kind == MediaKind.Movie ? "vod" : "series";
+            string label = kind == MediaKind.Live ? "TV ao vivo" : kind == MediaKind.Movie ? "Filmes" : "Séries";
+            phase?.Report("Importando " + label + "…");
+            var categories = new Dictionary<string,string>(StringComparer.Ordinal);
+            await foreach (var category in Array(http,access.Api("get_" + prefix + "_categories"),ct).ConfigureAwait(false))
+            {
+                var id = Id(category,"category_id");
+                categories[id] = NameCategory(category,label);
+                if (categories.Count > 100000) throw new FormatException("Categorias Xtream demais.");
+            }
+            var action = kind == MediaKind.Series ? "get_series" : "get_" + prefix + "_streams";
+            await foreach (var item in Array(http,access.Api(action),ct).ConfigureAwait(false))
+            {
+                ct.ThrowIfCancellationRequested();
+                var title = Name(item);
+                var group = categories.GetValueOrDefault(Field(item,"category_id"),label);
+                if (kind != MediaKind.Series)
+                {
+                    var id = Id(item,"stream_id");
+                    string tvg = kind == MediaKind.Live ? Text(item,"epg_channel_id") : "";
+                    string ext = kind == MediaKind.Live ? "ts" : Extension(item);
+                    if (++count > M3uParser.MaxItems) throw TooMany();
+                    yield return new Channel($"xtream|{prefix}|{id}",title,group,
+                        access.Media(kind == MediaKind.Live ? "live" : "movie",id,ext),tvg,kind,
+                        Artwork(item,"stream_icon"),Metadata(item));
+                    continue;
+                }
+                var seriesId = Id(item,"series_id");
+                // Um título por vez: não materializa toda a biblioteca de episódios.
+                using var details = await Document(http,access.Api("get_series_info",seriesId),DetailLimit,ct).ConfigureAwait(false);
+                var root = details.RootElement;
+                if (!root.TryGetProperty("episodes",out var seasons) ||
+                    seasons.ValueKind is not (JsonValueKind.Object or JsonValueKind.Array))
+                    throw new FormatException("Episódios ausentes na resposta Xtream.");
+                var artwork = Artwork(item,"cover");
+                var metadata = Metadata(item);
+                if (root.TryGetProperty("info",out var info))
+                {
+                    if (Artwork(info,"cover") is { Length: > 0 } cover) artwork = cover;
+                    var more = Metadata(info);
+                    metadata = new(more.Synopsis.Length > 0 ? more.Synopsis : metadata.Synopsis,more.Year ?? metadata.Year);
+                }
+                foreach (var (seasonKey,episodes) in Seasons(seasons))
+                {
+                    if (episodes.ValueKind != JsonValueKind.Array)
+                        throw new FormatException("Temporada inválida na resposta Xtream.");
+                    foreach (var episode in episodes.EnumerateArray())
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        var id = Id(episode,"id");
+                        var seasonValue = Field(episode,"season");
+                        if (seasonValue.Length == 0) seasonValue = seasonKey;
+                        if (!int.TryParse(seasonValue,NumberStyles.None,CultureInfo.InvariantCulture,out int season) ||
+                            season is < 0 or > 999 ||
+                            !int.TryParse(Field(episode,"episode_num"),NumberStyles.None,CultureInfo.InvariantCulture,out int number) ||
+                            number is < 1 or > 9999)
+                            throw new FormatException("Numeração de episódio inválida na resposta Xtream.");
+                        var episodeTitle = Text(episode,"title");
+                        var name = $"{title} S{season:D2}E{number:D2}" + (episodeTitle.Length == 0 ? "" : " · " + episodeTitle);
+                        if (++count > M3uParser.MaxItems) throw TooMany();
+                        yield return new Channel($"xtream|series|{id}",name,group,access.Media("series",id,Extension(episode)),
+                            "",MediaKind.Series,artwork,metadata);
+                    }
+                }
+            }
+        }
+    }
+
+    static string NameCategory(JsonElement item,string fallback) =>
+        Text(item,"category_name") is { Length: > 0 } name ? name : fallback;
+    static FormatException TooMany() => new("A lista excede 2 milhões de itens.");
+
+    static IEnumerable<(string Key, JsonElement Episodes)> Seasons(JsonElement seasons)
+    {
+        if (seasons.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var property in seasons.EnumerateObject()) yield return (property.Name,property.Value);
+        }
+        else
+        {
+            foreach (var value in seasons.EnumerateArray()) yield return ("",value);
+        }
+    }
+
+    static async Task<JsonDocument> Document(HttpClient http,Uri url,long limit,CancellationToken ct)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromMinutes(2));
+        using var response = await http.GetAsync(url,HttpCompletionOption.ResponseHeadersRead,timeout.Token).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        if (response.Content.Headers.ContentLength > limit) throw new FormatException("Resposta Xtream muito grande.");
+        await using var raw = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
+        using var input = new LimitedStream(raw,limit);
+        return await JsonDocument.ParseAsync(input,cancellationToken:timeout.Token).ConfigureAwait(false);
+    }
+
+    static async IAsyncEnumerable<JsonElement> Array(HttpClient http,Uri url,[EnumeratorCancellation] CancellationToken ct)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromMinutes(5));
+        using var response = await http.GetAsync(url,HttpCompletionOption.ResponseHeadersRead,timeout.Token).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        if (response.Content.Headers.ContentLength > ListLimit) throw new FormatException("Resposta Xtream muito grande.");
+        await using var raw = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
+        using var input = new LimitedStream(raw,ListLimit);
+        await foreach (var element in JsonSerializer.DeserializeAsyncEnumerable<JsonElement>(input,cancellationToken:timeout.Token).ConfigureAwait(false))
+            yield return element;
+    }
+
+    sealed class LimitedStream(Stream source,long limit) : Stream
+    {
+        long _read;
+        int Count(int n)
+        {
+            if ((_read += n) > limit) throw new FormatException("Resposta Xtream muito grande.");
+            return n;
+        }
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override int Read(byte[] buffer,int offset,int count) => Count(source.Read(buffer,offset,count));
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer,CancellationToken ct = default) =>
+            Count(await source.ReadAsync(buffer,ct).ConfigureAwait(false));
+        public override Task<int> ReadAsync(byte[] buffer,int offset,int count,CancellationToken ct) =>
+            ReadAsync(buffer.AsMemory(offset,count),ct).AsTask();
+        public override void Flush() => throw new NotSupportedException();
+        public override long Seek(long offset,SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer,int offset,int count) => throw new NotSupportedException();
+    }
+}

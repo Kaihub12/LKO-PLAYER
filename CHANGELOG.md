@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0 — Xtream Native experimental (15/12/2026)
+
+- Modo JSON opcional com autenticação, categorias, TV, filmes e episódios; mantém exportação M3U Plus.
+- Respostas limitadas, streaming de arrays, proteção da fonte existente, sem redirects da API, cancelamento e rollback existentes.
+- Identidade nativa por tipo e ID; recomenda-se lista separada ao mudar de M3U para JSON. Consulta de episódios sequencial por série; não promete ganho de velocidade. Três testes sintéticos novos; CI pendente.
+
 ## 0.5.0 — Xtream e capas sob demanda (15/12/2026)
 
 - Conexão Xtream via exportação M3U Plus, senha mascarada, HTTP explícito e fonte lembrada opcionalmente via DPAPI existente.

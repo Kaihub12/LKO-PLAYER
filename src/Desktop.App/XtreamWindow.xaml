@@ -6,7 +6,7 @@
     Background="{StaticResource ThemeField}" Foreground="{StaticResource ThemeInk}" FontFamily="Segoe UI" FontSize="14">
   <StackPanel Margin="24">
     <TextBlock Text="Xtream Codes" FontSize="23" FontWeight="SemiBold"/>
-    <TextBlock Text="Importe o catálogo M3U Plus da sua fonte autorizada. As categorias, capas e conteúdos disponíveis dependem do provedor."
+    <TextBlock Text="Conecte sua fonte autorizada. Escolha exportação M3U ou API nativa."
                TextWrapping="Wrap" Foreground="{StaticResource ThemeMuted}" Margin="0,8,0,16"/>
     <TextBlock Text="Servidor (HTTP ou HTTPS)"/>
     <TextBox x:Name="Server" MaxLength="2048" IsUndoEnabled="False" Margin="0,4,0,10" AutomationProperties.Name="Servidor Xtream"/>
@@ -17,6 +17,8 @@
     <CheckBox x:Name="AllowHttp" Content="Permitir HTTP sem criptografia" Foreground="{StaticResource ThemeInk}"/>
     <TextBlock Text="HTTP pode expor suas credenciais na rede. Use HTTPS sempre que disponível." TextWrapping="Wrap"
                Foreground="{StaticResource ThemeMuted}" FontSize="12" Margin="0,4,0,10"/>
+    <CheckBox x:Name="NativeApi" Content="API nativa (JSON) — experimental" Foreground="{StaticResource ThemeInk}" Margin="0,0,0,5"/>
+    <TextBlock Text="A API consulta TV, filmes e episódios separadamente. Pode demorar em muitas séries. Use uma lista nova ao mudar de modo para preservar favoritos e progresso do catálogo anterior." TextWrapping="Wrap" Foreground="{StaticResource ThemeMuted}" FontSize="12" Margin="0,0,0,10"/>
     <TextBlock x:Name="Feedback" Foreground="{StaticResource ThemeHighlight}" TextWrapping="Wrap"/>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
       <Button Content="Cancelar" IsCancel="True" Margin="0,0,8,0"/>

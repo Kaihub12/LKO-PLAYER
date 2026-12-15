@@ -34,6 +34,11 @@ public static class SourceLoader
         if (string.IsNullOrWhiteSpace(location)) throw new FormatException("Informe um arquivo ou endereço de lista.");
         if (location.Contains("://") && !M3uParser.IsAllowed(location))
             throw new FormatException("Use um endereço HTTP ou HTTPS ou selecione um arquivo local.");
+        if (XtreamApiSource.IsLocation(location))
+        {
+            await foreach (var channel in XtreamApiSource.StreamAsync(location,ct).ConfigureAwait(false)) yield return channel;
+            yield break;
+        }
         if (M3uParser.IsAllowed(location))
         {
             // Tempo limite da resposta inicial e de cada leitura, não da gravação no banco.

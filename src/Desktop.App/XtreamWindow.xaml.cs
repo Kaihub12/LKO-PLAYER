@@ -1,5 +1,6 @@
 using System.Windows;
 using Core.Domain;
+using Infrastructure;
 
 namespace Desktop.App;
 
@@ -24,7 +25,9 @@ public partial class XtreamWindow : Window
     {
         try
         {
-            _location = XtreamPlaylist.Create(Server.Text, Username.Text, Secret.Password, AllowHttp.IsChecked == true);
+            _location = NativeApi.IsChecked == true
+                ? XtreamApiSource.CreateLocation(Server.Text, Username.Text, Secret.Password, AllowHttp.IsChecked == true)
+                : XtreamPlaylist.Create(Server.Text, Username.Text, Secret.Password, AllowHttp.IsChecked == true);
             DialogResult = true;
         }
         catch (FormatException ex) { Feedback.Text = ex.Message; }
