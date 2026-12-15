@@ -239,6 +239,24 @@ public partial class MainWindow : Window
         }
     }
 
+    void OnRewind(object sender, RoutedEventArgs e) => Seek(-10000);
+    void OnForward(object sender, RoutedEventArgs e) => Seek(10000);
+
+    void Seek(int offset)
+    {
+        var player = _engine.Player;
+        var length = player.Length;
+        var current = player.Time;
+        if (!player.IsSeekable || length <= 0 || current < 0)
+        {
+            Status.Text = "Este conteúdo não permite saltos neste momento.";
+            return;
+        }
+        var target = Math.Clamp(current + offset, 0L, length - 1);
+        player.Time = target;
+        Status.Text = $"Posição solicitada: {TimeSpan.FromMilliseconds(target):g}";
+    }
+
     void OnPause(object sender, RoutedEventArgs e) => _engine.TogglePause();
     void OnStop(object sender, RoutedEventArgs e) => _engine.Stop();
     void OnMute(object sender, RoutedEventArgs e) => _engine.Mute = !_engine.Mute;

@@ -19,3 +19,11 @@ Ao reabrir o aplicativo, escolha a lista pelo número. Para atualizar seus canai
 - **Arquivo…** abre o seletor de arquivos M3U e M3U8. Confira a lista ativa antes de substituir o conteúdo.
 - **Limpar histórico** pede confirmação e mantém os favoritos.
 - **Diagnóstico** verifica o banco local com SQLite quick_check e mostra os totais de canais e categorias, além das versões do sistema e do .NET. A verificação não testa a disponibilidade das transmissões.
+
+## Organização e reprodução
+
+Use **Renomear** para atribuir um nome local à lista. O nome fica em texto simples no computador, portanto evite dados privados. **Ordenar de A a Z** aplica a ordem alfabética em português inclusive ao histórico. Desmarque para recuperar a ordem anterior.
+
+A barra abaixo do vídeo permite pausar, retomar, parar, silenciar, ajustar o volume e entrar em tela cheia. Use Esc para sair. Os botões **−10 s** e **+10 s** funcionam quando a mídia informa a duração e permite saltos.
+
+O temporizador interrompe a reprodução após 15, 30 ou 60 minutos, mesmo se você trocar de canal. Escolha **Sem temporizador** para cancelar.

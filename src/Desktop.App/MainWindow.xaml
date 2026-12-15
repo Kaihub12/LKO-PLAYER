@@ -43,6 +43,8 @@
           </Style>
         </WrapPanel.Resources>
         <Button Content="Pausar / retomar" Click="OnPause"/>
+        <Button Content="−10 s" Click="OnRewind"/>
+        <Button Content="+10 s" Click="OnForward"/>
         <Button Content="Parar" Click="OnStop"/>
         <Button Content="Mudo" Click="OnMute"/>
         <Button Content="Vol −" Click="OnQuieter"/>
