@@ -128,3 +128,7 @@ A estrela no cartão de filme salva ou remove o filme dos favoritos. Na galeria 
 ### Próximo episódio
 
 Durante a reprodução de uma série, **Próximo ▶** aparece se houver um próximo episódio inequívoco no catálogo da mesma série e categoria. A ordem é numérica, incluindo a próxima temporada disponível, mesmo se a lista tiver lacunas. Ao fim natural de um VOD reconhecido pelo motor, o player oferece uma confirmação para abrir o próximo episódio. Não há autoplay sem consentimento nem escolha arbitrária entre versões duplicadas. O histórico e a retomada continuam individuais.
+
+### Buffer e decodificação
+
+Em **Desempenho > Reprodução**, selecione buffer de rede de 500, 1.500 ou 3.000 ms e decodificação automática (permite aceleração) ou software. A escolha fica salva e vale na próxima mídia. O modo automático pode testar software uma vez após a primeira falha de abertura, dentro das três tentativas existentes; não identifica a causa do erro como GPU. A dica do título do player mostra a configuração solicitada, não o decoder efetivamente utilizado. A latência e compatibilidade dependem da mídia, rede e hardware. API oficial: https://docs.videolan.me/libvlcsharp/api/LibVLCSharp.Shared.MediaPlayer.html.

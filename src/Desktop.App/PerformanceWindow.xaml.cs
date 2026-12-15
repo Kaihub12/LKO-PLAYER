@@ -5,7 +5,9 @@ namespace Desktop.App;
 
 public partial class PerformanceWindow : Window
 {
-    public PerformanceMode SelectedMode => new(Economy.IsChecked == true);
+    public PerformanceMode SelectedMode => new(Economy.IsChecked == true,
+        BufferMode.SelectedIndex switch { 0 => 500, 2 => 3000, _ => 1500 },
+        DecoderMode.SelectedIndex == 1);
     public bool ClearCache => Clear.IsChecked == true;
 
     public PerformanceWindow(PerformanceMode current, long cacheBytes, long? diskBytes)
@@ -13,6 +15,8 @@ public partial class PerformanceWindow : Window
         InitializeComponent();
         Economy.IsChecked = current.Economy;
         Normal.IsChecked = !current.Economy;
+        BufferMode.SelectedIndex = current.Playback.NetworkBufferMs switch { 500 => 0, 3000 => 2, _ => 1 };
+        DecoderMode.SelectedIndex = current.SoftwareDecoding ? 1 : 0;
         CacheInfo.Text = $"RAM: {cacheBytes / 1048576d:N1} MiB (estimado) · Disco: " +
             (diskBytes is long bytes ? $"{bytes / 1000000d:N1} MB" : "indisponível");
     }

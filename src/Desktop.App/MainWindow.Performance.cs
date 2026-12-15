@@ -33,7 +33,8 @@ public partial class MainWindow
             return;
         }
 
-        bool changed = next != _performance;
+        bool changed = next.Economy != _performance.Economy;
+        bool playbackChanged = next.Playback != _performance.Playback;
         bool cleared = true;
         if (changed || dialog.ClearCache)
         {
@@ -46,6 +47,7 @@ public partial class MainWindow
         if ((changed || dialog.ClearCache) && Browser.Visibility == Visibility.Visible)
             Refresh();
         Status.Text = !cleared ? "Preferência salva, mas não foi possível limpar todo o cache." :
+            playbackChanged ? "Configurações salvas. Buffer e decoder valem na próxima reprodução." :
             _performance.Economy ? "Modo econômico ativado." : "Modo normal ativado.";
     }
 }

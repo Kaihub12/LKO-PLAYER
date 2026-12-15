@@ -12,7 +12,7 @@ public static class PerformanceSettings
         {
             var path = Path.Combine(folder, "performance.json");
             if (!File.Exists(path) || new FileInfo(path).Length > 4096) return new(false);
-            return JsonSerializer.Deserialize<PerformanceMode>(File.ReadAllText(path)) ?? new(false);
+            return (JsonSerializer.Deserialize<PerformanceMode>(File.ReadAllText(path)) ?? new(false)).Normalized();
         }
         catch (IOException) { return new(false); }
         catch (UnauthorizedAccessException) { return new(false); }
@@ -26,7 +26,7 @@ public static class PerformanceSettings
         try
         {
             // Apenas a escolha persistente; valores derivados são calculados novamente.
-            File.WriteAllText(temp, JsonSerializer.Serialize(new { mode.Economy }));
+            File.WriteAllText(temp, JsonSerializer.Serialize(new { mode.Economy, NetworkBufferMs = mode.Playback.NetworkBufferMs, mode.SoftwareDecoding }));
             File.Move(temp, path, overwrite: true);
         }
         finally

@@ -12,6 +12,11 @@ public sealed class LibVlcEngine : IPlaybackEngine
     int _attempts;
     bool _retrying, _disposed;
     DateTime _playingSince;
+    PlaybackOptions _options = new();
+    bool _everPlayed, _softwareFallback;
+    public bool UsingSoftwareFallback => _softwareFallback;
+    public string RequestedMode => $"Buffer: {_options.NetworkBufferMs} ms · " +
+        (_options.SoftwareDecoding || _softwareFallback ? "Software solicitado" : "Aceleração automática solicitada");
     public MediaPlayer Player { get; }
     public int MediaGeneration => _generation;
     public bool CanSelectTracks => !_disposed && !_retrying && _source is not null && Player.State is VLCState.Playing or VLCState.Paused;
@@ -41,7 +46,7 @@ public sealed class LibVlcEngine : IPlaybackEngine
                 Retry(generation);
                 return;
             }
-            if (state == PlaybackState.Playing) _playingSince = DateTime.UtcNow;
+            if (state == PlaybackState.Playing) { _playingSince = DateTime.UtcNow; _everPlayed = true; }
             if (state == PlaybackState.Ended) _source = null;
             StateChanged?.Invoke(state);
         }, null);
@@ -58,6 +63,8 @@ public sealed class LibVlcEngine : IPlaybackEngine
             StateChanged?.Invoke(PlaybackState.Error);
             return;
         }
+        if (_options.CanTrySoftware(_everPlayed, _softwareFallback, _attempts))
+            _softwareFallback = true;
         _retrying = true;
         var delay = TimeSpan.FromSeconds(1 << _attempts++);
         StateChanged?.Invoke(PlaybackState.Reconnecting);
@@ -65,10 +72,14 @@ public sealed class LibVlcEngine : IPlaybackEngine
         if (generation == _generation && _source is { } source) Start(source);
     }
 
-    public void Open(Uri source)
+    public void Open(Uri source) => Open(source, new PlaybackOptions());
+
+    public void Open(Uri source, PlaybackOptions options)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        _options = options.Normalized();
         _attempts = 0;
+        _everPlayed = _softwareFallback = false;
         Start(source);
     }
 
@@ -80,6 +91,9 @@ public sealed class LibVlcEngine : IPlaybackEngine
         _playingSince = default;
         _retrying = false;
         _source = source;
+        // Configuração por sessão, antes de entregar a mídia ao LibVLC.
+        Player.NetworkCaching = (uint)_options.NetworkBufferMs;
+        Player.EnableHardwareDecoding = !_options.SoftwareDecoding && !_softwareFallback;
         using var media = new Media(_vlc, source);
         if (!Player.Play(media)) Post(PlaybackState.Error);
     }

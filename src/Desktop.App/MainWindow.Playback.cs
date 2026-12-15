@@ -16,6 +16,7 @@ public partial class MainWindow
     void OnPlaybackState(PlaybackState state)
     {
         if (!IsWatching) return;
+        PlayingTitle.ToolTip = _engine.RequestedMode + " (configuração solicitada, não confirmação do decoder efetivo)";
         TrackMenu.IsEnabled = state is PlaybackState.Playing or PlaybackState.Paused;
         if (state is not (PlaybackState.Playing or PlaybackState.Paused) && TrackMenu.ContextMenu is { } menu) menu.IsOpen = false;
         if (state == PlaybackState.Ended)
@@ -32,7 +33,9 @@ public partial class MainWindow
         {
             PlaybackState.Opening => "Abrindo…",
             PlaybackState.Paused => "Pausado",
-            PlaybackState.Reconnecting => "Conexão interrompida. Reconectando…",
+            PlaybackState.Reconnecting => _engine.UsingSoftwareFallback
+                ? "Reconectando com decodificação por software…"
+                : "Conexão interrompida. Reconectando…",
             PlaybackState.Error => "Não foi possível reproduzir. Verifique o servidor, o acesso e o formato.",
             _ => ""
         };
@@ -72,7 +75,8 @@ public partial class MainWindow
             PlayingTitle.Text = row.Name;
             TrackMenu.IsEnabled = false;
             if (TrackMenu.ContextMenu is { } menu) menu.IsOpen = false;
-            _engine.Open(source);
+            _engine.Open(source, _performance.Playback);
+            PlayingTitle.ToolTip = _engine.RequestedMode + " (configuração solicitada)";
             _playingId = row.Id;
             _playingRow = row;
             FindNextEpisode(row, _store, _episodeLookup);

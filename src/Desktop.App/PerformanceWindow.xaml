@@ -4,6 +4,7 @@
         Title="Desempenho" Width="500" SizeToContent="Height" ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         Background="#1B1F29" Foreground="#F6F7FA" FontFamily="Segoe UI" FontSize="14">
+  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" MaxHeight="540">
   <StackPanel Margin="24">
     <TextBlock FontSize="23" FontWeight="SemiBold" Text="Desempenho"/>
     <TextBlock Foreground="#BCC6D7" TextWrapping="Wrap" Margin="0,8,0,18"
@@ -22,6 +23,20 @@
                    Text="Sem animações na importação, 1 capa por vez, miniaturas de até 160 px e cache de 6 MiB em RAM e 60 MB em disco. A qualidade do vídeo não é alterada."/>
       </StackPanel>
     </Border>
+    <TextBlock FontSize="16" FontWeight="SemiBold" Text="Reprodução" Margin="0,6,0,8"/>
+    <TextBlock Text="Buffer de rede" Foreground="#BCC6D7"/>
+    <ComboBox x:Name="BufferMode" Margin="0,5,0,8" AutomationProperties.Name="Buffer de rede">
+      <ComboBoxItem Content="Baixa latência · 500 ms"/>
+      <ComboBoxItem Content="Equilibrado · 1.500 ms"/>
+      <ComboBoxItem Content="Estável · 3.000 ms"/>
+    </ComboBox>
+    <TextBlock Text="Decodificação de vídeo" Foreground="#BCC6D7"/>
+    <ComboBox x:Name="DecoderMode" Margin="0,5,0,8" AutomationProperties.Name="Decodificação de vídeo">
+      <ComboBoxItem Content="Automática · permite aceleração por hardware"/>
+      <ComboBoxItem Content="Software · utiliza o processador"/>
+    </ComboBox>
+    <TextBlock Foreground="#BCC6D7" TextWrapping="Wrap" FontSize="12"
+               Text="Buffer maior pode reduzir interrupções e aumentar o atraso. O modo automático permite uma tentativa por software em caso de falha inicial. As alterações valem ao abrir a próxima mídia."/>
     <TextBlock x:Name="CacheInfo" Foreground="#BCC6D7" Margin="0,18,0,8"/>
     <CheckBox x:Name="Clear" Content="Limpar cache de capas ao salvar" Foreground="#F6F7FA"/>
     <TextBlock Text="As listas, os favoritos e o histórico não serão apagados." TextWrapping="Wrap" Foreground="#BCC6D7" Margin="0,8,0,16"/>
@@ -30,4 +45,5 @@
       <Button Content="Salvar" Style="{StaticResource Primary}" IsDefault="True" Click="OnSave"/>
     </StackPanel>
   </StackPanel>
+  </ScrollViewer>
 </Window>
