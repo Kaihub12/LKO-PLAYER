@@ -1,5 +1,24 @@
-# IPTV Desktop (versão inicial)
+# LKO PLAYER para Windows
 Reprodutor para Windows de fontes **autorizadas**. Não fornece canais nem listas.
+
+## Início
+
+A tela inicial mostra a lista ativa, o número de canais exibidos e as categorias disponíveis. Selecione **Canais** para limpar os filtros, **Favoritos** para ver os canais marcados ou **Recentes** para consultar o histórico. Dê dois cliques em um canal para assistir. **Parar** retorna ao início.
+
+## Progresso estimado
+
+**50% dos marcos implementados** · 6 de 12, com peso igual, segundo o [estado do projeto](PROJECT_STATE.md). A estimativa é provisória até a conferência da especificação original. Cada marco representa uma entrega e pode exigir um esforço diferente.
+
+| Implementados | Pendentes ou parciais |
+|---|---|
+| Importação M3U | Gestão completa de listas, incluindo exclusão |
+| Catálogo e pesquisa | Guia de programação (EPG) |
+| Favoritos e histórico | Filmes e séries |
+| Reprodução e controles | Progresso e retomada de VOD |
+| Início e atalhos | Painel e instalador |
+| Diagnóstico local | Validação no Windows com mídia real |
+
+## Compilação
 
 Requisitos para compilar: Windows x64 e SDK do .NET 10.
 

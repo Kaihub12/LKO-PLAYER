@@ -38,7 +38,7 @@ public partial class MainWindow : Window
         {
             _sleep.Stop();
             SleepMenu.SelectedIndex = 0;
-            _engine.Stop();
+            ShowHome();
             Status.Text = "Temporizador encerrado.";
         };
         _timer.Tick += (_, _) => { _timer.Stop(); _limit = 200; Refresh(); };
@@ -71,6 +71,7 @@ public partial class MainWindow : Window
         {
             _library.Rename(_active, name);
             ((ComboBoxItem)Catalogs.SelectedItem).Content = _library.Label(_active);
+            HomeTitle.Text = _library.Label(_active);
         }
         catch (ArgumentException) { Status.Text = "Informe um nome de até 40 caracteres, sem endereço."; }
         catch (Exception) { Status.Text = "Não foi possível salvar o nome."; }
@@ -100,7 +101,7 @@ public partial class MainWindow : Window
             Status.Text = "Não foi possível abrir a lista selecionada.";
             return;
         }
-        _engine.Stop();
+        ShowHome();
         _store = next;
         _active = number;
         Source.Clear();
@@ -118,6 +119,7 @@ public partial class MainWindow : Window
         _limit = 200;
         Groups.ItemsSource = (groups ?? _store.Groups()).Prepend(AllGroups).ToList();
         Groups.SelectedIndex = 0;
+        HomeTitle.Text = _library.Label(_active);
         _ready = true;
         Refresh();
     }
@@ -135,7 +137,15 @@ public partial class MainWindow : Window
         try
         {
             var rows = await Task.Run(() => store.Search(text, group, fav, limit, recent, alphabetical));
-            if (seq == _seq) List.ItemsSource = rows;
+            if (seq != _seq) return;
+            List.ItemsSource = rows;
+            var filter = recent && fav ? "Favoritos recentes" : recent ? "Recentes" : fav ? "Favoritos" : "Canais";
+            HomeInfo.Text = $"{filter}  ·  {rows.Count} exibidos  ·  {Groups.Items.Count - 1} categorias na lista";
+            HomeHint.Text = rows.Count > 0
+                ? "Dê dois cliques em um canal à esquerda para assistir. Use Ctrl+K para pesquisar."
+                : fav || recent || group.Length > 0 || text.Length > 0
+                    ? "Nenhum resultado. Selecione Canais para limpar os filtros."
+                    : "Escolha um arquivo ou cole a URL à esquerda e confirme a importação.";
         }
         catch (Exception ex) { if (seq == _seq) Status.Text = $"Falha na pesquisa ({ex.GetType().Name})."; }
     }
@@ -190,7 +200,7 @@ public partial class MainWindow : Window
 
     async void OnImport(object sender, RoutedEventArgs e)
     {
-        Browse.IsEnabled = Import.IsEnabled = Catalogs.IsEnabled = NewCatalog.IsEnabled = Source.IsEnabled = List.IsEnabled = false;
+        Home.IsEnabled = Browse.IsEnabled = Import.IsEnabled = Catalogs.IsEnabled = NewCatalog.IsEnabled = Source.IsEnabled = List.IsEnabled = false;
         Status.Text = "Importando…";
         try
         {
@@ -203,13 +213,42 @@ public partial class MainWindow : Window
         // A mensagem não repete a URL, que pode conter credenciais.
         catch (FormatException ex) { Status.Text = ex.Message; }
         catch (Exception ex) { Status.Text = ImportError.Describe(ex); }
-        finally { Browse.IsEnabled = Import.IsEnabled = Catalogs.IsEnabled = NewCatalog.IsEnabled = Source.IsEnabled = List.IsEnabled = true; }
+        finally { Home.IsEnabled = Browse.IsEnabled = Import.IsEnabled = Catalogs.IsEnabled = NewCatalog.IsEnabled = Source.IsEnabled = List.IsEnabled = true; }
+    }
+
+    void OnShortcut(object sender, RoutedEventArgs e)
+    {
+        var tag = ((Button)sender).Tag as string;
+        _ready = false;
+        Query.Clear();
+        _timer.Stop();
+        Groups.SelectedIndex = 0;
+        OnlyRecent.IsChecked = tag == "recent";
+        OnlyFavorites.IsChecked = tag == "favorites";
+        _limit = 200;
+        _ready = true;
+        Refresh();
+        List.Focus();
+    }
+
+    void ShowHome()
+    {
+        _engine.Stop();
+        if (_full) FullScreen(false);
+        Video.Visibility = Visibility.Hidden;
+        ControlsBar.Visibility = Visibility.Collapsed;
+        Home.Visibility = Visibility.Visible;
+        Refresh();
     }
 
     void Play()
     {
         if (List.SelectedItem is not ChannelRow row) return;
-        _engine.Open(new Uri(_store.Url(row.Id)));
+        var source = new Uri(_store.Url(row.Id));
+        Home.Visibility = Visibility.Collapsed;
+        Video.Visibility = Visibility.Visible;
+        if (!_full) ControlsBar.Visibility = Visibility.Visible;
+        _engine.Open(source);
         _store.RecordPlayed(row.Key);
     }
 
@@ -258,7 +297,7 @@ public partial class MainWindow : Window
     }
 
     void OnPause(object sender, RoutedEventArgs e) => _engine.TogglePause();
-    void OnStop(object sender, RoutedEventArgs e) => _engine.Stop();
+    void OnStop(object sender, RoutedEventArgs e) => ShowHome();
     void OnMute(object sender, RoutedEventArgs e) => _engine.Mute = !_engine.Mute;
     void OnQuieter(object sender, RoutedEventArgs e) => _engine.Volume -= 5;
     void OnLouder(object sender, RoutedEventArgs e) => _engine.Volume += 5;
@@ -266,6 +305,7 @@ public partial class MainWindow : Window
 
     void FullScreen(bool on)
     {
+        if (Home.Visibility == Visibility.Visible || on == _full) return;
         _full = on;
         ControlsBar.Visibility = Side.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
         SideColumn.Width = new GridLength(on ? 0 : 340);
