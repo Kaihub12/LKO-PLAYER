@@ -333,3 +333,7 @@ categorias, pesquisa assíncrona com atraso de 250 ms, favoritos, histórico (fi
 ## 0.17.0 — Live TV & Search (15/12/2026)
 
 - Base 19f577a. Guia filtra media_kind Movie/Series inclusive se tvg-id preenchido; Unknown mantido para listas não classificadas. Categorias elegíveis, seleção acessível por botão e validação ID/chave antes de Play. Atalhos Atualizar lista/guia reutilizam confirmação e transações existentes, sem iniciar download sem fonte lembrada. Um teste de regressão do filtro. Busca de canais existente preservada; busca por título de programa ainda pendente. CI Windows pendente, SDK local indisponível; sem validação visual ou provedor real.
+
+## 0.18.0 — Backup Library (15/12/2026)
+
+- Base 3d2672b; CI 0.15.0 49669661714 integralmente aprovada; 0.16.0/0.17.0 código na main e CI pendente. Backup completo .lkolib contém snapshots SQLite com marcador de usuário, nomes e preferências; ZIP com manifesto limitado e SHA-256 por entrada, até 64 listas/8 GiB (2 GiB cada). Restauração valida tamanhos, hashes e todos os bancos em diretório isolado antes de mover como novas listas; não extrai caminhos arbitrários, sem overwrite, reversão em melhor esforço dos próprios arquivos em caso de falha. Não é transação atômica entre arquivos nem snapshot simultâneo multi-lista; somente backups próprios do mesmo usuário. Preferências aplicadas somente após confirmação, preservando consentimento atual de rede. Dois testes sintéticos, SDK local ausente, CI pendente; sem teste visual/hardware/provedor. Próximos 0.19.0 e 0.20.0 após validar regressões.

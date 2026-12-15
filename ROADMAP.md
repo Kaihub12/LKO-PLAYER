@@ -96,3 +96,5 @@ Sequência proposta, ajustável à CI e a regressões. Antes de lançar próxima
 - 0.16.0: watchdog de abertura/buffering e cancelamento de reconexão, retry manual após erro; três testes de política. Ensaio prolongado, redes reais e investigação de RAM permanecem pendentes.
 
 - 0.17.0: grade EPG sem VOD, reprodução por seleção do canal e atalhos de atualização de fonte/guia lembrados com rollback existente. Busca por canal e categorias mantida; busca global por título de programa não implementada. Validar CI e uso real.
+
+- 0.18.0: backup de biblioteca em .lkolib com nomes, snapshots e preferências; restauração como novas listas após validar todos os arquivos. Sem overwrite, consentimentos de rede preservados; limites e hashes não substituem assinatura. Reversão de arquivos em melhor esforço, snapshots individuais não simultâneos. CI pendente.

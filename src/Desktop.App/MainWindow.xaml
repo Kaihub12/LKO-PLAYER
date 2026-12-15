@@ -34,6 +34,8 @@
               <Button x:Name="EpgImport" Style="{StaticResource CinemaNav}" Click="OnImportEpg" Content="Importar EPG"/>
               <Button x:Name="PerformanceNav" Style="{StaticResource CinemaNav}" Click="OnPerformanceSettings" Content="Desempenho"/>
               <Button Style="{StaticResource CinemaNav}" Click="OnDiagnose" Content="Diagnóstico"/>
+              <Button Style="{StaticResource CinemaNav}" Click="OnBackupLibrary" Content="Backup completo"/>
+              <Button Style="{StaticResource CinemaNav}" Click="OnRestoreLibrary" Content="Restaurar biblioteca"/>
               <Button Style="{StaticResource CinemaNav}" Click="OnBackupList" Content="Backup da lista"/>
               <Button Style="{StaticResource CinemaNav}" Click="OnRestoreList" Content="Restaurar lista"/>
               <ComboBox x:Name="Catalogs" Width="178" SelectionChanged="OnCatalog" AutomationProperties.Name="Lista ativa" Margin="6,2"/>

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.18.0 — Backup Library (15/12/2026)
+
+- Pacote .lkolib de todas as listas, nomes e preferências, com snapshots SQLite, manifesto e SHA-256 por lista.
+- Restauração validada em estágio isolado, como novas listas; opção separada de aplicar preferências sem alterar consentimento de rede.
+- Limites de 64 listas/8 GiB totais/2 GiB por lista. Dois testes de restauração e adulteração. CI pendente.
+
 ## 0.17.0 — Live TV & Search (15/12/2026)
 
 - Guia multicanal exclui filmes e séries; categorias correspondentes ao conteúdo elegível para EPG.

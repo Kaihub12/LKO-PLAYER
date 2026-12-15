@@ -180,3 +180,7 @@ Ainda faltam aceite visual e teste prolongado de oito horas em Windows real, com
 Desenvolvido para uso pessoal, com foco em privacidade, organização e desempenho.
 
 </div>
+
+### Backup completo da biblioteca (a partir da 0.18.0, após CI aprovada)
+
+No menu **Mais e configurações**, use **Backup completo** para guardar todas as listas, nomes e preferências em `.lkolib`. **Restaurar biblioteca** cria listas novas, valida os arquivos e permite aplicar preferências separadamente, sem mudar o consentimento de rede. Use apenas arquivos próprios do mesmo usuário Windows; o pacote não é integralmente criptografado nem assinado. Limites: 64 listas, 8 GiB no total e 2 GiB por lista.

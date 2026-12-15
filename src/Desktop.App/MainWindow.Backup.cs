@@ -8,6 +8,56 @@ public partial class MainWindow
     bool CanBackup() => !_saving && !IsWatching && _epgCancellation is null &&
         Editor.Visibility != Visibility.Visible;
 
+    async void OnBackupLibrary(object sender,RoutedEventArgs e)
+    {
+        if(!CanBackup()) return;
+        var dialog=new SaveFileDialog { Title="Backup completo",Filter="Biblioteca LKO (*.lkolib)|*.lkolib",
+            DefaultExt=".lkolib",AddExtension=true,FileName=$"LKO-biblioteca-{DateTime.Now:yyyyMMdd-HHmmss}.lkolib" };
+        if(dialog.ShowDialog(this)!=true || !CanBackup()) return;
+        _saving=true; Shell.IsEnabled=false; CancelArtwork();
+        Status.Text="Criando backup de todas as listas…";
+        try
+        {
+            await Task.Run(()=>_library.BackupAll(dialog.FileName));
+            if(IsLoaded) Status.Text="Backup completo criado. Guarde em local privado.";
+        }
+        catch(Exception) { if(IsLoaded) Status.Text="Falha no backup completo. Verifique espaço e destino novo."; }
+        finally { _saving=false; if(IsLoaded) { Shell.IsEnabled=true; SchedulePosterScan(); } }
+    }
+
+    async void OnRestoreLibrary(object sender,RoutedEventArgs e)
+    {
+        if(!CanBackup()) return;
+        var dialog=new OpenFileDialog {Title="Restaurar biblioteca própria",Filter="Biblioteca LKO (*.lkolib)|*.lkolib",CheckFileExists=true};
+        if(dialog.ShowDialog(this)!=true || !CanBackup()) return;
+        if(MessageBox.Show(this,"Restaurar todas as listas como novas, sem substituir as atuais? Use apenas arquivo próprio do mesmo usuário Windows.",
+            "Restaurar biblioteca",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes) return;
+        _saving=true; Shell.IsEnabled=false; CancelArtwork();
+        Status.Text="Validando todas as listas…";
+        try
+        {
+            var result=await Task.Run(()=>_library.RestoreAllAsNew(dialog.FileName));
+            if(!IsLoaded) return;
+            foreach(int number in result.Numbers) AddCatalog(number);
+            Catalogs.SelectedIndex=Catalogs.Items.Count-1;
+            Status.Text=$"{result.Numbers.Count} listas restauradas. Originais preservadas.";
+            if(MessageBox.Show(this,"Aplicar também as preferências de desempenho do backup? As permissões atuais de rede serão mantidas.",
+                "Restaurar preferências",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes)
+            {
+                try
+                {
+                    var mode=result.Preferences with {AutomaticArtwork=_performance.AutomaticArtwork,AllowHttpArtwork=_performance.AllowHttpArtwork};
+                    Infrastructure.PerformanceSettings.Save(_settingsFolder,mode);
+                    CancelArtwork(); PosterLoader.ClearCache(false); ClearPosterGallery();
+                    _performance=mode; ApplyPerformanceMode(); ShowHome();
+                }
+                catch(Exception) { Status.Text="Listas restauradas; não foi possível aplicar as preferências."; }
+            }
+        }
+        catch(Exception) { if(IsLoaded) Status.Text="Falha na restauração. Confira o arquivo, espaço e usuário Windows."; }
+        finally { _saving=false; if(IsLoaded) { Shell.IsEnabled=true; SchedulePosterScan(); } }
+    }
+
     async void OnBackupList(object sender,RoutedEventArgs e)
     {
         if (!CanBackup()) return;
