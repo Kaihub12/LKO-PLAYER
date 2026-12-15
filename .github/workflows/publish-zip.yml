@@ -4,11 +4,12 @@ on:
     workflows: [build]
     types: [completed]
     branches: [main]
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/publish-zip.yml'
   workflow_dispatch:
+    inputs:
+      run_id:
+        description: "ID do build Windows aprovado; para commit histórico, criar tag correta antes"
+        required: true
+        type: string
 permissions:
   contents: write
   actions: read
@@ -17,13 +18,13 @@ concurrency:
   cancel-in-progress: false
 jobs:
   publish:
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository)
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
-      RUN_ID: ${{ github.event.workflow_run.id }}
+      RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
     steps:
       - name: Verificar e publicar ZIP da CI
         shell: bash
@@ -31,7 +32,7 @@ jobs:
           set -euo pipefail
           # Somente metadados da API e leitura de ZIP; nunca executar conteúdo de artefato.
           publish_run() {
-            local run="$1" sha artifact digest file version tag target
+            local run="$1" sha artifact digest file version tag target tag_sha main_sha
             [[ "$run" =~ ^[0-9]+$ ]]
             gh api "repos/$REPO/actions/runs/$run" > run.json
             jq -e --arg repo "$REPO" '.status=="completed" and .conclusion=="success" and .event=="push" and .head_branch=="main" and .head_repository.full_name==$repo and .name=="build"' run.json >/dev/null
@@ -48,6 +49,16 @@ jobs:
               echo "$tag já publicada; não substituir."
               return 0
             fi
+            # O token padrão não pode criar tags históricas quando workflows divergem.
+            # Uma tag preexistente só é aceita se apontar exatamente para o build.
+            main_sha="$(gh api "repos/$REPO/branches/main" --jq .commit.sha)"
+            tag_sha="$(gh api "repos/$REPO/git/ref/tags/$tag" --jq '.object.sha' 2>/dev/null || true)"
+            if [[ -n "$tag_sha" ]]; then
+              [[ "$tag_sha" == "$sha" ]] || { echo "::error::Tag existente não aponta para o commit do build."; return 1; }
+            elif [[ "$sha" != "$main_sha" ]]; then
+              echo "::error::Build histórico sem tag. Crie a tag $tag no commit $sha com credencial autorizada a workflows e execute manualmente com run_id=$run."
+              return 1
+            fi
             gh api "repos/$REPO/actions/runs/$run/artifacts?per_page=100" > artifacts.json
             artifact="$(jq -er --arg name "iptv-$sha" '[.artifacts[] | select(.name==$name and .expired==false)] | if length==1 then .[0].id else error("Artefato ausente ou ambíguo") end' artifacts.json)"
             digest="$(jq -er --argjson id "$artifact" '.artifacts[] | select(.id==$id) | .digest' artifacts.json)"
@@ -61,29 +72,18 @@ jobs:
             unzip -Z1 "$file" | grep -Fx 'Instalar.ps1' >/dev/null
             sha256sum "$file" > "$file.sha256"
             printf '%s\n' "Pré-release oficial Windows x64. Extraia todo o ZIP e abra Desktop.App.exe." "CI: https://github.com/$REPO/actions/runs/$run" "Inclui instalador e manifesto; sem assinatura digital e sem aceite integral 1.0." > notes.md
-            gh release create "$tag" "$file" "$file.sha256" --repo "$REPO" --target "$sha" --title "LKO PLAYER $version — Windows x64" --notes-file notes.md --prerelease --latest=false --draft
+            if [[ -z "$tag_sha" ]]; then
+              # Conferir novamente a main antes de criar a tag, sem apontar a release para outro commit.
+              [[ "$(gh api "repos/$REPO/branches/main" --jq .commit.sha)" == "$sha" ]] || { echo "::error::Main avançou; criar tag histórica autorizada antes de repetir."; return 1; }
+              gh api --method POST "repos/$REPO/git/refs" -f ref="refs/tags/$tag" -f sha="$sha" >/dev/null
+            fi
+            [[ "$(gh api "repos/$REPO/git/ref/tags/$tag" --jq '.object.sha')" == "$sha" ]]
+            gh release create "$tag" "$file" "$file.sha256" --repo "$REPO" --verify-tag --title "LKO PLAYER $version — Windows x64" --notes-file notes.md --prerelease --latest=false --draft
             # Só tornar visível após envio dos dois arquivos. Não sobrescrever releases.
             gh release view "$tag" --repo "$REPO" --json assets | jq -e --arg zip "$file" '([.assets[]|select(.name==$zip or .name==($zip+".sha256"))]|length)==2' >/dev/null
             gh release edit "$tag" --repo "$REPO" --draft=false --latest=false
             rm -f "$file" "$file.sha256"
           }
-          # Reconciliar lacunas verificadas: a fila de concorrência pode descartar
-          # uma execução pendente quando chega outro evento. Não substituir releases existentes.
-          for prior in 49670425822 49670606554; do
-            publish_run "$prior"
-          done
-          if [[ -n "$RUN_ID" ]]; then
-            publish_run "$RUN_ID"
-          fi
-          # Reconciliar builds recentes bem-sucedidos da main; não publicar versões antigas
-          # fora do ciclo. A validação de origem e artefato é repetida em publish_run.
-          gh api "repos/$REPO/actions/workflows/build.yml/runs?branch=main&event=push&status=success&per_page=15" --jq '.workflow_runs[].id' > recent-runs.txt
-          while read -r candidate; do
-            [[ "$candidate" =~ ^[0-9]+$ ]]
-            candidate_sha="$(gh api "repos/$REPO/actions/runs/$candidate" --jq .head_sha)"
-            [[ "$candidate_sha" =~ ^[0-9a-f]{40}$ ]]
-            candidate_version="$(gh api "repos/$REPO/contents/Directory.Build.props?ref=$candidate_sha" --jq .content | base64 -d | python3 -c 'import sys,xml.etree.ElementTree as E; print(E.parse(sys.stdin).findtext("./PropertyGroup/Version"))')"
-            if [[ "$candidate_version" =~ ^0\.(17|18|19|20)\.[0-9]+$ ]]; then
-              publish_run "$candidate"
-            fi
-          done < recent-runs.txt
+          # Cada execução trata somente seu build. Releases antigas não bloqueiam novas.
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          publish_run "$RUN_ID"
