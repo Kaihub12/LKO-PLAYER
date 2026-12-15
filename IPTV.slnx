@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="src/Core.Domain/Core.Domain.csproj" />
+  <Project Path="src/Desktop.App/Desktop.App.csproj" />
+  <Project Path="src/Infrastructure/Infrastructure.csproj" />
+  <Project Path="src/Playback.LibVlc/Playback.LibVlc.csproj" />
+  <Project Path="tests/Unit/Unit.csproj" />
+</Solution>

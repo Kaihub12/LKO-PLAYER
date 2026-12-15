@@ -1,0 +1,27 @@
+<Window x:Class="Desktop.App.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vlc="clr-namespace:LibVLCSharp.WPF;assembly=LibVLCSharp.WPF"
+        Title="IPTV Desktop" Width="1200" Height="720" MinWidth="900" MinHeight="560" Background="#12141A">
+  <Grid>
+    <Grid.ColumnDefinitions><ColumnDefinition x:Name="SideColumn" Width="340" MinWidth="0"/><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+    <DockPanel x:Name="Side" Margin="10">
+      <StackPanel DockPanel.Dock="Top">
+        <TextBlock Text="Fonte autorizada (URL ou arquivo M3U)" Foreground="White"/>
+        <TextBox x:Name="Source" Margin="0,4"/>
+        <Button x:Name="Import" Content="Importar / atualizar" Click="OnImport"/>
+        <TextBlock Text="Pesquisar (Ctrl+K)" Foreground="White" Margin="0,10,0,0"/>
+        <TextBox x:Name="Query" TextChanged="OnFilter" Margin="0,4"/>
+        <ComboBox x:Name="Groups" SelectionChanged="OnFilter"/>
+        <CheckBox x:Name="OnlyFavorites" Content="Somente favoritos" Foreground="White" Margin="0,6,0,0" Click="OnFilter"/>
+        <CheckBox x:Name="OnlyRecent" Content="Assistidos recentemente" Foreground="White" Margin="0,4,0,6" Click="OnFilter"/>
+      </StackPanel>
+      <Button DockPanel.Dock="Bottom" Content="Favoritar / desfavoritar" Click="OnFavorite"/>
+      <Button DockPanel.Dock="Bottom" Content="Mostrar mais" Click="OnMore" Margin="0,4"/>
+      <ListBox x:Name="List" DisplayMemberPath="Label" VirtualizingPanel.VirtualizationMode="Recycling" MouseDoubleClick="OnPlay" KeyDown="OnListKey"/>
+    </DockPanel>
+    <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch"/>
+    <DockPanel Grid.Column="2">
+      <TextBlock x:Name="Status" DockPanel.Dock="Bottom" Foreground="White" Margin="10" TextWrapping="Wrap"/>
+      <vlc:VideoView x:Name="Video" Background="Black"/>
+    </DockPanel>
+  </Grid>
+</Window>
