@@ -219,10 +219,17 @@ public partial class MainWindow : Window
         if (List.SelectedItem is ChannelRow row) { _store.ToggleFavorite(row.Key); Refresh(); }
     }
 
+    void OnPause(object sender, RoutedEventArgs e) => _engine.TogglePause();
+    void OnStop(object sender, RoutedEventArgs e) => _engine.Stop();
+    void OnMute(object sender, RoutedEventArgs e) => _engine.Mute = !_engine.Mute;
+    void OnQuieter(object sender, RoutedEventArgs e) => _engine.Volume -= 5;
+    void OnLouder(object sender, RoutedEventArgs e) => _engine.Volume += 5;
+    void OnFull(object sender, RoutedEventArgs e) => FullScreen(true);
+
     void FullScreen(bool on)
     {
         _full = on;
-        Side.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
+        ControlsBar.Visibility = Side.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
         SideColumn.Width = new GridLength(on ? 0 : 340);
         WindowState = WindowState.Normal;
         WindowStyle = on ? WindowStyle.None : WindowStyle.SingleBorderWindow;
@@ -234,10 +241,10 @@ public partial class MainWindow : Window
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
         if (key == Key.K && Keyboard.Modifiers == ModifierKeys.Control) { FullScreen(false); Query.Focus(); }
         else if (key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Alt) FullScreen(!_full);
+        else if (key == Key.Escape && _full) FullScreen(false);
         else if (Keyboard.FocusedElement is TextBox or ComboBox or ComboBoxItem or Button or CheckBox) return;
         else if (key == Key.Space) _engine.TogglePause();
         else if (key == Key.F) FullScreen(!_full);
-        else if (key == Key.Escape && _full) FullScreen(false);
         else if (key == Key.M) _engine.Mute = !_engine.Mute;
         else if (key is Key.Up or Key.Down && Keyboard.FocusedElement is not ListBoxItem) _engine.Volume += key == Key.Up ? 5 : -5;
         else return;

@@ -34,6 +34,21 @@
     <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch"/>
     <DockPanel Grid.Column="2">
       <TextBlock x:Name="Status" DockPanel.Dock="Bottom" Foreground="White" Margin="10" TextWrapping="Wrap"/>
+      <WrapPanel DockPanel.Dock="Bottom" x:Name="ControlsBar" Margin="8,4">
+        <WrapPanel.Resources>
+          <Style TargetType="Button">
+            <Setter Property="Padding" Value="7,4"/>
+            <Setter Property="Margin" Value="2"/>
+            <Setter Property="Focusable" Value="False"/>
+          </Style>
+        </WrapPanel.Resources>
+        <Button Content="Pausar / retomar" Click="OnPause"/>
+        <Button Content="Parar" Click="OnStop"/>
+        <Button Content="Mudo" Click="OnMute"/>
+        <Button Content="Vol −" Click="OnQuieter"/>
+        <Button Content="Vol +" Click="OnLouder"/>
+        <Button Content="Tela cheia" Click="OnFull"/>
+      </WrapPanel>
       <vlc:VideoView x:Name="Video" Background="Black"/>
     </DockPanel>
   </Grid>
