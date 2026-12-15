@@ -141,7 +141,7 @@ public partial class ChannelStore
         insert.Parameters[4].Value = _secret.Protect(ch.Url);
         insert.Parameters[5].Value = ch.TvgId;
         insert.Parameters[6].Value = (int)kind;
-        var artwork = ArtworkAddress.Accept(ch.Artwork);
+        var artwork = ArtworkAddress.Accept(ch.Artwork, allowHttp: true);
         insert.Parameters[7].Value = artwork is null ? DBNull.Value : (object)_secret.Protect(artwork);
         var metadata = kind is MediaKind.Movie or MediaKind.Series
             ? ContentMetadata.FromSource(ch.Metadata?.Synopsis, ch.Metadata?.Year?.ToString(System.Globalization.CultureInfo.InvariantCulture))

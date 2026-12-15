@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0 — Compatibilidade de capas e logos (15/12/2026)
+
+- Campos alternativos M3U e HTTP preservados em banco protegido; opção HTTP separada desativada por padrão.
+- JPEG, PNG e WebP por assinatura, inclusive MIME genérico; miniaturas limitadas, primeiro quadro e sem metadados originais.
+- Até quatro redirecionamentos validados, sem downgrade HTTPS; 4 MiB e 12 s por imagem.
+- Logos na lista com cancelamento ao reciclar linhas. Todas as prateleiras consultadas, concorrência econômica preservada.
+- Diagnóstico agregado sem URLs; sete novos casos de teste. CI pendente.
+
 ## 0.3.0 — Purple Cinema, integração visual do ZIP (15/12/2026)
 
 - Menu superior responsivo, ações técnicas recolhíveis, estilos de seleção e foco.

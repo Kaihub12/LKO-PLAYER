@@ -33,7 +33,7 @@ public partial class MainWindow
             return;
         }
 
-        bool changed = next.Economy != _performance.Economy || next.AutomaticArtwork != _performance.AutomaticArtwork;
+        bool changed = next.Economy != _performance.Economy || next.AutomaticArtwork != _performance.AutomaticArtwork || next.AllowHttpArtwork != _performance.AllowHttpArtwork;
         bool playbackChanged = next.Playback != _performance.Playback;
         bool cleared = true;
         if (changed || dialog.ClearCache)

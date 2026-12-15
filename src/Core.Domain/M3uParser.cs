@@ -59,7 +59,7 @@ public static partial class M3uParser
                 group = attrs.GetValueOrDefault("group-title", "");
                 id = attrs.GetValueOrDefault("tvg-id", "");
                 type = attrs.GetValueOrDefault("tvg-type", attrs.GetValueOrDefault("type", ""));
-                artwork = ArtworkAddress.Accept(attrs.GetValueOrDefault("tvg-logo", "")) ?? "";
+                artwork = ArtworkAddress.FromAttributes(attrs) ?? "";
                 metadata = ContentMetadata.FromSource(attrs.GetValueOrDefault("tvg-description",
                     attrs.GetValueOrDefault("description", "")), attrs.GetValueOrDefault("tvg-year", attrs.GetValueOrDefault("year", "")));
                 if (metadata.Synopsis.Length == 0 && metadata.Year is null) metadata = null;

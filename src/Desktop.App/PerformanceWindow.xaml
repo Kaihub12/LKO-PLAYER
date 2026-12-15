@@ -39,6 +39,9 @@
                Text="Buffer maior pode reduzir interrupções e aumentar o atraso. O modo automático permite uma tentativa por software em caso de falha inicial. As alterações valem ao abrir a próxima mídia."/>
     <CheckBox x:Name="AutoArtwork" Content="Carregar capas da lista automaticamente" Foreground="{StaticResource ThemeInk}" Margin="0,12,0,0"/>
     <TextBlock Text="Autoriza conexões aos servidores de imagens informados nas suas listas. Desative quando quiser. Nenhuma busca externa." TextWrapping="Wrap" Foreground="{StaticResource ThemeMuted}" FontSize="12" Margin="0,4,0,0"/>
+    <CheckBox x:Name="HttpArtwork" Content="Permitir capas HTTP (sem criptografia)" Foreground="{StaticResource ThemeInk}" Margin="0,8,0,0"/>
+    <TextBlock Text="Use somente com fontes de confiança. HTTP pode expor endereços e dados de acesso à rede. HTTPS é preferencial." TextWrapping="Wrap" Foreground="{StaticResource ThemeMuted}" FontSize="12" Margin="0,4,0,0"/>
+    <TextBlock x:Name="ArtworkDiagnostics" TextWrapping="Wrap" Foreground="{StaticResource ThemeMuted}" FontSize="12" Margin="0,8,0,0"/>
     <TextBlock x:Name="CacheInfo" Foreground="{StaticResource ThemeMuted}" Margin="0,18,0,8"/>
     <CheckBox x:Name="Clear" Content="Limpar cache de capas ao salvar" Foreground="{StaticResource ThemeInk}"/>
     <TextBlock Text="As listas, os favoritos e o histórico não serão apagados." TextWrapping="Wrap" Foreground="{StaticResource ThemeMuted}" Margin="0,8,0,16"/>

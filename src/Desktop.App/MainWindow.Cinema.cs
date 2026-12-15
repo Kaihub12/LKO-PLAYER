@@ -67,8 +67,8 @@ public partial class MainWindow
         {
             var cards = data.Shelves.SelectMany(s => s.Cards).ToList();
             if (_heroCard is { } hero) cards.Insert(0, hero);
-            // Limitar a carga inicial; o restante fica disponível nas galerias paginadas.
-            foreach (var batch in cards.Take(mode.Economy ? 18 : 36).Chunk(mode.ArtworkConcurrency))
+            // Prateleiras limitadas: até 72 cartões e destaque, incluindo TV.
+            foreach (var batch in cards.Chunk(mode.ArtworkConcurrency))
             {
                 var images = await Task.WhenAll(batch.Select(card => Task.Run(async () =>
                 {

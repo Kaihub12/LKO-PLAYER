@@ -37,5 +37,5 @@ public partial class ChannelStore
     }
 
     string? DecodeArtwork(object? value) => value is byte[] bytes
-        ? ArtworkAddress.Accept(_secret.Unprotect(bytes)) : null;
+        ? ArtworkAddress.Accept(_secret.Unprotect(bytes), allowHttp: true) : null;
 }

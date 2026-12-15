@@ -11,7 +11,11 @@ namespace Desktop.App;
 
 static class PosterLoader
 {
-    const int MaxBytes = 2 * 1024 * 1024;
+    const int MaxBytes = ArtworkThumbnail.MaxBytes;
+    static readonly SemaphoreSlim EcoSlot = new(1,1);
+    static volatile bool Economy, AllowHttp;
+    static long _missing, _blocked, _network, _invalid, _loaded;
+    public static string Diagnostics => $"Nesta sessão: {Interlocked.Read(ref _loaded)} downloads; {Interlocked.Read(ref _missing)} sem endereço; {Interlocked.Read(ref _blocked)} bloqueadas; {Interlocked.Read(ref _network)} falhas de rede; {Interlocked.Read(ref _invalid)} imagens inválidas. Contagem de tentativas, não de títulos únicos.";
     static readonly BoundedLruCache<ImageSource> Cache = new(new PerformanceMode(false).ArtworkCacheBytes);
     static readonly SemaphoreSlim Slots = new(3, 3);
     static readonly object CacheGate = new();
@@ -25,6 +29,8 @@ static class PosterLoader
     {
         lock (CacheGate)
         {
+            Economy = mode.Economy;
+            AllowHttp = mode.AllowHttpArtwork;
             Cache.Resize(mode.ArtworkCacheBytes);
             Disk ??= new ArtworkDiskCache(Path.Combine(folder, "artwork-cache"), mode.ArtworkDiskBytes);
             try { Disk.Resize(mode.ArtworkDiskBytes); } catch (Exception) { /* cache não é essencial */ }
@@ -46,15 +52,21 @@ static class PosterLoader
 
     public static async Task<ImageSource?> LoadAsync(string? address, CancellationToken token, int dimension = 340, bool allowNetwork = true)
     {
-        if (ArtworkAddress.Accept(address) is not { } url) return null;
+        bool allowHttp = AllowHttp;
+        if (string.IsNullOrWhiteSpace(address)) { Interlocked.Increment(ref _missing); return null; }
+        if (ArtworkAddress.Accept(address,allowHttp) is not { } url) { Interlocked.Increment(ref _blocked); return null; }
         if (dimension is < 1 or > 340) throw new ArgumentOutOfRangeException(nameof(dimension));
         // A chave do cache não contém o endereço nem parâmetros de acesso em texto.
         string key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(url + "\n" + dimension)));
         token.ThrowIfCancellationRequested();
         if (Cache.TryGet(key, out var cached)) return cached;
-        await Slots.WaitAsync(token).ConfigureAwait(false);
+        bool eco = Economy;
+        if (eco) await EcoSlot.WaitAsync(token).ConfigureAwait(false);
+        bool slot = false;
         try
         {
+            await Slots.WaitAsync(token).ConfigureAwait(false);
+            slot = true;
             if (Cache.TryGet(key, out cached)) return cached;
             var diskImage = ReadDisk(key, dimension);
             if (diskImage is not null)
@@ -65,43 +77,55 @@ static class PosterLoader
             }
             if (!allowNetwork) return null;
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-            timeout.CancelAfter(TimeSpan.FromSeconds(8));
-            using var response = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
-            if (!response.IsSuccessStatusCode || response.Content.Headers.ContentLength > MaxBytes) return null;
-            var type = response.Content.Headers.ContentType?.MediaType;
-            if (type is not ("image/jpeg" or "image/png")) return null;
+            timeout.CancelAfter(TimeSpan.FromSeconds(12));
+            using var response = await GetImage(new Uri(url),allowHttp,timeout.Token).ConfigureAwait(false);
+            if (response is null || !response.IsSuccessStatusCode) { Interlocked.Increment(ref _network); return null; }
+            if (response.Content.Headers.ContentLength > MaxBytes) { Interlocked.Increment(ref _invalid); return null; }
             await using var stream = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
             using var data = new MemoryStream();
             var buffer = new byte[16384];
             int n;
             while ((n = await stream.ReadAsync(buffer.AsMemory(), timeout.Token).ConfigureAwait(false)) > 0)
             {
-                if (data.Length + n > MaxBytes) return null;
+                if (data.Length + n > MaxBytes) { Interlocked.Increment(ref _invalid); return null; }
                 data.Write(buffer, 0, n);
             }
-            data.Position = 0;
-            BitmapDecoder decoder = type == "image/jpeg"
-                ? new JpegBitmapDecoder(data, BitmapCreateOptions.DelayCreation, BitmapCacheOption.OnDemand)
-                : new PngBitmapDecoder(data, BitmapCreateOptions.DelayCreation, BitmapCacheOption.OnDemand);
-            var frame = decoder.Frames[0];
-            if (frame.PixelWidth <= 0 || frame.PixelHeight <= 0 || frame.PixelWidth > 4096 || frame.PixelHeight > 4096)
-                return null;
-            data.Position = 0;
+            byte[]? png;
+            try { png = ArtworkThumbnail.Decode(data.ToArray(),dimension); }
+            catch (Exception) { Interlocked.Increment(ref _invalid); return null; }
+            if (png is null) { Interlocked.Increment(ref _invalid); return null; }
+            using var reduced = new MemoryStream(png,writable:false);
             var bitmap = new BitmapImage();
             bitmap.BeginInit();
             bitmap.CacheOption = BitmapCacheOption.OnLoad;
-            bitmap.StreamSource = data;
-            if (frame.PixelWidth >= frame.PixelHeight) bitmap.DecodePixelWidth = dimension;
-            else bitmap.DecodePixelHeight = dimension;
+            bitmap.StreamSource = reduced;
             bitmap.EndInit();
             bitmap.Freeze();
+            Interlocked.Increment(ref _loaded);
             token.ThrowIfCancellationRequested();
             Remember(key, bitmap, token, persist: true);
             return bitmap;
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
-        catch (Exception) { return null; } // Não exibir URL nem mensagens de transporte.
-        finally { Slots.Release(); }
+        catch (Exception) { Interlocked.Increment(ref _network); return null; } // Não exibir URL nem mensagens de transporte.
+        finally { if (slot) Slots.Release(); if (eco) EcoSlot.Release(); }
+    }
+
+    static async Task<HttpResponseMessage?> GetImage(Uri address,bool allowHttp,CancellationToken token)
+    {
+        for (int hops=0; hops<=4; hops++)
+        {
+            if (ArtworkAddress.Accept(address.AbsoluteUri,allowHttp && AllowHttp) is null) return null;
+            using var request = new HttpRequestMessage(HttpMethod.Get,address);
+            request.Headers.Accept.ParseAdd("image/jpeg, image/png, image/webp, */*;q=0.1");
+            var response = await Http.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,token).ConfigureAwait(false);
+            if ((int)response.StatusCode is not (301 or 302 or 303 or 307 or 308)) return response;
+            var next = ArtworkAddress.Redirect(address,response.Headers.Location,allowHttp && AllowHttp);
+            response.Dispose();
+            if (next is null || hops == 4) return null;
+            address = next;
+        }
+        return null;
     }
 
     static BitmapSource? ReadDisk(string key, int dimension)

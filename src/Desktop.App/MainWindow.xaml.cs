@@ -125,6 +125,7 @@ public partial class MainWindow : Window
         ResetFilters();
         Highlight(HomeNav, "Início");
         Browser.Visibility = Visibility.Collapsed;
+        List.ItemsSource = null;
         Home.Visibility = Visibility.Visible;
         Home.ScrollToTop();
         Status.Text = "";
@@ -233,6 +234,7 @@ public partial class MainWindow : Window
         bool movieGallery = kind == MediaKind.Movie && !IsWatching;
         SeriesGallery.Visibility = grouped || movieGallery ? Visibility.Visible : Visibility.Collapsed;
         if (!grouped && !movieGallery) ClearPosterGallery();
+        List.ItemsSource = null;
         List.Visibility = grouped || movieGallery ? Visibility.Collapsed : Visibility.Visible;
         if (grouped || movieGallery)
         {

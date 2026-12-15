@@ -220,7 +220,7 @@
                   </DockPanel>
                   <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
                     <Button x:Name="LoadArtwork" DockPanel.Dock="Right" Click="OnLoadArtwork" Content="Carregar capas"
-                            Margin="8,0,0,0" ToolTip="Baixar somente imagens HTTPS informadas na lista, com cache limitado no computador"/>
+                            Margin="8,0,0,0" ToolTip="Baixar imagens permitidas informadas na lista, com cache limitado no computador"/>
                     <TextBlock x:Name="SeriesHint" Foreground="{StaticResource ThemeMuted}" TextWrapping="Wrap"/>
                   </DockPanel>
                   <ListBox x:Name="SeriesCards" Background="Transparent" BorderThickness="0"
@@ -316,8 +316,12 @@
                         <Button Click="OnPlay" Style="{StaticResource Ghost}" HorizontalContentAlignment="Stretch"
                                 AutomationProperties.Name="{Binding Name}" Padding="4,0" MinHeight="42" Focusable="False">
                           <DockPanel>
-                            <Border Background="{StaticResource ThemeRaised}" Width="32" Height="32" CornerRadius="16" Margin="0,0,12,0">
-                              <Path Data="M0,0 L10,6 0,12 Z" Fill="{StaticResource ThemeHighlight}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="3,0,0,0"/>
+                            <Border Background="{StaticResource ThemeRaised}" Width="48" Height="36" CornerRadius="6" Margin="0,0,10,0" ClipToBounds="True">
+                              <Grid>
+                                <Path Data="M0,0 L10,6 0,12 Z" Fill="{StaticResource ThemeHighlight}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="3,0,0,0"/>
+                                <Image Stretch="Uniform" Loaded="OnRowArtworkLoaded" Unloaded="OnRowArtworkUnloaded"
+                                       DataContextChanged="OnRowArtworkChanged" IsVisibleChanged="OnRowArtworkVisible"/>
+                              </Grid>
                             </Border>
                             <StackPanel VerticalAlignment="Center">
                               <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" Foreground="{StaticResource ThemeInk}" TextTrimming="CharacterEllipsis"/>

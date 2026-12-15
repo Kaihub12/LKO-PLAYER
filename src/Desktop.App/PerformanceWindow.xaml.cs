@@ -7,13 +7,15 @@ public partial class PerformanceWindow : Window
 {
     public PerformanceMode SelectedMode => new(Economy.IsChecked == true,
         BufferMode.SelectedIndex switch { 0 => 500, 2 => 3000, _ => 1500 },
-        DecoderMode.SelectedIndex == 1, AutoArtwork.IsChecked == true);
+        DecoderMode.SelectedIndex == 1, AutoArtwork.IsChecked == true, HttpArtwork.IsChecked == true);
     public bool ClearCache => Clear.IsChecked == true;
 
     public PerformanceWindow(PerformanceMode current, long cacheBytes, long? diskBytes)
     {
         InitializeComponent();
         AutoArtwork.IsChecked = current.AutomaticArtwork;
+        HttpArtwork.IsChecked = current.AllowHttpArtwork;
+        ArtworkDiagnostics.Text = PosterLoader.Diagnostics;
         Economy.IsChecked = current.Economy;
         Normal.IsChecked = !current.Economy;
         BufferMode.SelectedIndex = current.Playback.NetworkBufferMs switch { 500 => 0, 3000 => 2, _ => 1 };
