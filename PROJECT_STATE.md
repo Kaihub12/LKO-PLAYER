@@ -367,3 +367,8 @@ categorias, pesquisa assíncrona com atraso de 250 ms, favoritos, histórico (fi
 ## 0.22.0 — Hotfix de capas
 
 - CI 0.21.1 falhou em CS8999 no literal SQL de ChannelStore.Series.cs (run 49675128280). Corrigida a indentação e montagem de filtros; confirmação depende da nova CI. Capas automáticas e HTTP continuam opt-in, com oferta ao finalizar importação. M3U remoto resolve caminhos relativos sem herdar query; detalhes VOD examinam info, movie_data e raiz. Decoder existente preservado. Sem teste real no provedor e sem SDK local.
+
+## 0.23.0 — Capas e atualização integrada
+
+- Corrige fila de viewport interrompida enquanto importação está ativa; reagendamento após montagem e liberação. Fallback de filme com rota Xtream explícita e consentimento, sem transferir credenciais para outra origem; grava endereço cifrado se mídia ainda corresponder. Séries visíveis podem solicitar detalhes faltantes.
+- Atualizador opt-in consulta somente releases do repositório fixo, verifica checksum e manifesto, extrai com limites e instala em pasta versionada por usuário, mantendo a anterior. Não há assinatura de editor nem garantia de rollback automático. CI 0.22.0 passou (49675496562), mas publicação falhou (49676160828) na verificação de tag; normalização de null adicionada, causa exata não comprovada. CI 0.23.0 e teste de provedor pendentes.

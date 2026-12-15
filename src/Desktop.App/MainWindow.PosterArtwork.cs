@@ -74,7 +74,8 @@ public partial class MainWindow
     void ScanPosterViewport()
     {
         _posterScan.Stop();
-        if (!IsLoaded || _saving || _artworkCancellation is not null) return;
+        if (!IsLoaded) return;
+        if (_saving || _artworkCancellation is not null) { SchedulePosterScan(); return; }
         var visible = new List<Image>();
         foreach (var image in _posterImages)
         {

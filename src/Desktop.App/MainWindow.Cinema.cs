@@ -47,6 +47,7 @@ public partial class MainWindow
         });
         if (!HomeCurrent(store, seq)) return;
         HomeShelves.ItemsSource = data.Shelves;
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded,new Action(SchedulePosterScan));
         if (data.Featured is { } featured)
         {
             _heroCard = new VodCard(featured);

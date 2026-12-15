@@ -12,14 +12,26 @@ public partial class ChannelStore
         using (var tx = db.BeginTransaction(deferred:true))
         {
             using var cmd = Cmd(db,"""
-                SELECT c.url,s.secret FROM channels c CROSS JOIN catalog_source s
-                WHERE c.id=$p0 AND c.key=$p1 AND s.id=1
+                SELECT c.url,s.secret FROM channels c LEFT JOIN catalog_source s ON s.id=1
+                WHERE c.id=$p0 AND c.key=$p1
                 """,row.Id,row.Key);
             using var reader = cmd.ExecuteReader();
             if (!reader.Read()) return null;
             media = _secret.Unprotect((byte[])reader.GetValue(0));
-            source = _secret.Unprotect((byte[])reader.GetValue(1));
+            source = reader.IsDBNull(1) ? "" : _secret.Unprotect((byte[])reader.GetValue(1));
         }
-        return await XtreamApiSource.FetchMovieInfoAsync(source,media,allowHttp,token).ConfigureAwait(false);
+        if (source.Length==0) source=XtreamApiSource.MovieSourceFromMedia(media,allowHttp) ?? "";
+        var info=await XtreamApiSource.FetchMovieInfoAsync(source,media,allowHttp,token).ConfigureAwait(false);
+        if(info is not null && ArtworkAddress.Accept(info.Artwork,allowHttp:true) is { } artwork)
+        {
+            using var db=Open();
+            // Só persistir se a linha ainda corresponde à mídia consultada.
+            using var tx=db.BeginTransaction();
+            if(Scalar(db,"SELECT url FROM channels WHERE id=$p0 AND key=$p1",row.Id,row.Key) is byte[] current &&
+                _secret.Unprotect(current)==media)
+                Exec(db,"UPDATE channels SET artwork=$p2 WHERE id=$p0 AND key=$p1",row.Id,row.Key,_secret.Protect(artwork));
+            tx.Commit();
+        }
+        return info;
     }
 }

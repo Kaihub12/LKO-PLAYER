@@ -83,6 +83,10 @@ O LKO PLAYER **não fornece conteúdo, assinaturas, listas ou credenciais**, nã
 - Para TV, importe um guia XMLTV local ou remoto no menu **Importar EPG**. O guia pode ser atualizado automaticamente enquanto o aplicativo estiver aberto, se a fonte for lembrada.
 - Para manter bibliotecas separadas, use **Nova lista**. Ao alternar de M3U para Xtream JSON, prefira criar outra lista para preservar as associações anteriores de progresso e favoritos.
 
+### Atualizar dentro do aplicativo
+
+A partir da 0.23.0, abra **Desempenho > Atualizar pelo GitHub**. O aplicativo verifica versões publicadas com ZIP e SHA-256, instala lado a lado em `%LOCALAPPDATA%\\LKO Player` e reinicia. Os dados de biblioteca permanecem em `IptvDesktop`. O checksum e o manifesto não equivalem a assinatura digital; confie somente no repositório oficial. A primeira versão com o botão precisa ser instalada manualmente.
+
 ### Atalhos
 
 | Atalho | Função |

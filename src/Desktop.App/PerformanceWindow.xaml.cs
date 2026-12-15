@@ -9,10 +9,12 @@ public partial class PerformanceWindow : Window
         BufferMode.SelectedIndex switch { 0 => 500, 2 => 3000, _ => 1500 },
         DecoderMode.SelectedIndex == 1, AutoArtwork.IsChecked == true, HttpArtwork.IsChecked == true, AutoNext.IsChecked == true);
     public bool ClearCache => Clear.IsChecked == true;
+    public bool UpdateRequested { get; private set; }
 
     public PerformanceWindow(PerformanceMode current, long cacheBytes, long? diskBytes)
     {
         InitializeComponent();
+        UpdateVersion.Text = "Versão instalada: " + Infrastructure.GithubUpdate.CurrentVersion;
         AutoNext.IsChecked = current.AutoNextEpisode;
         AutoArtwork.IsChecked = current.AutomaticArtwork;
         HttpArtwork.IsChecked = current.AllowHttpArtwork;
@@ -26,4 +28,5 @@ public partial class PerformanceWindow : Window
     }
 
     void OnSave(object sender, RoutedEventArgs e) => DialogResult = true;
+    void OnUpdate(object sender,RoutedEventArgs e) { UpdateRequested=true; DialogResult=true; }
 }

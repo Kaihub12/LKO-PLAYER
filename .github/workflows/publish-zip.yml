@@ -52,7 +52,9 @@ jobs:
             # O token padrão não pode criar tags históricas quando workflows divergem.
             # Uma tag preexistente só é aceita se apontar exatamente para o build.
             main_sha="$(gh api "repos/$REPO/branches/main" --jq .commit.sha)"
-            tag_sha="$(gh api "repos/$REPO/git/ref/tags/$tag" --jq '.object.sha' 2>/dev/null || true)"
+            tag_sha="$(gh api "repos/$REPO/git/ref/tags/$tag" --jq '.object.sha // empty' 2>/dev/null || true)"
+            if [[ "$tag_sha" == "null" ]]; then tag_sha=""; fi
+            if [[ -n "$tag_sha" && ! "$tag_sha" =~ ^[0-9a-f]{40}$ ]]; then echo "::error::Resposta de tag inválida."; return 1; fi
             if [[ -n "$tag_sha" ]]; then
               [[ "$tag_sha" == "$sha" ]] || { echo "::error::Tag existente não aponta para o commit do build."; return 1; }
             elif [[ "$sha" != "$main_sha" ]]; then

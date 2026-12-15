@@ -21,6 +21,23 @@ public static partial class XtreamApiSource
 
     // Apenas fontes lembradas reconhecíveis e URLs de filme exatamente vinculadas à mesma conta.
     // Não adivinhar a API de um endereço M3U genérico nem encaminhar credenciais entre servidores.
+    // A rota Xtream explícita já contém as credenciais do próprio fluxo. Só consultar
+    // a mesma origem e caminho base, nunca inferir a partir de URL genérica.
+    public static string? MovieSourceFromMedia(string media,bool allowHttp)
+    {
+        try
+        {
+            if(!Uri.TryCreate(media,UriKind.Absolute,out var uri) || uri.Scheme is not ("http" or "https") ||
+                (uri.Scheme=="http" && !allowHttp) || uri.UserInfo.Length!=0 || uri.Query.Length!=0 || uri.Fragment.Length!=0) return null;
+            var segments=uri.AbsolutePath.Split('/');
+            if(segments.Length<5 || segments[^4]!="movie") return null;
+            var root=uri.GetLeftPart(UriPartial.Authority)+string.Join("/",segments[..^4])+"/";
+            var source=CreateLocation(root,Uri.UnescapeDataString(segments[^3]),Uri.UnescapeDataString(segments[^2]),allowHttp);
+            return MovieInfoEndpoint(source,media,allowHttp) is null ? null : source;
+        }
+        catch(Exception e) when(e is FormatException or ArgumentException or InvalidOperationException) { return null; }
+    }
+
     public static string? MovieInfoEndpoint(string source,string media,bool allowHttp)
     {
         try

@@ -46,6 +46,9 @@
     <TextBlock x:Name="CacheInfo" Foreground="{StaticResource ThemeMuted}" Margin="0,18,0,8"/>
     <CheckBox x:Name="Clear" Content="Limpar cache de capas ao salvar" Foreground="{StaticResource ThemeInk}"/>
     <TextBlock Text="As listas, os favoritos e o histórico não serão apagados." TextWrapping="Wrap" Foreground="{StaticResource ThemeMuted}" Margin="0,8,0,16"/>
+    <TextBlock x:Name="UpdateVersion" Margin="0,6,0,4" Foreground="{StaticResource ThemeMuted}"/>
+    <Button Content="Atualizar pelo GitHub" Click="OnUpdate" HorizontalAlignment="Left" Margin="0,4,0,8"/>
+    <TextBlock Text="Baixa somente um ZIP oficial publicado, verifica SHA-256 e instala em pasta separada. As listas ficam intactas." TextWrapping="Wrap" Foreground="{StaticResource ThemeMuted}" FontSize="12" Margin="0,0,0,12"/>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
       <Button Content="Cancelar" IsCancel="True" Margin="0,0,10,0"/>
       <Button Content="Salvar" Style="{StaticResource Primary}" IsDefault="True" Click="OnSave"/>

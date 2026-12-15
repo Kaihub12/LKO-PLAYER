@@ -42,6 +42,7 @@ public partial class MainWindow
         if (_saving) return;
         var dialog = new PerformanceWindow(_performance, PosterLoader.CacheBytes, PosterLoader.DiskBytes) { Owner = this };
         if (dialog.ShowDialog() != true) return;
+        if(dialog.UpdateRequested) { UpdateFromGithub(); return; }
         var next = dialog.SelectedMode;
         try
         {

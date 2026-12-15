@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.23.0 — Capas integradas e atualizador GitHub
+
+- Reagenda a fila de capas após importação e montagem das prateleiras; consulta de séries visíveis pode completar metadados faltantes; fallback de filmes Xtream explícitos mesmo sem fonte lembrada, na mesma origem, mediante consentimento. Persiste capa recuperada no SQLite protegido.
+- Botão Atualizar pelo GitHub em Desempenho: consulta releases completas, compara versão, verifica SHA-256 e manifesto, instala lado a lado e reinicia sem remover dados. Sem assinatura digital; CI e aceite real pendentes.
+
 ## 0.22.0 — Correção de capas e compilação (15/12/2026)
 
 - Oferta explícita de ativar capas na importação, incluindo HTTP somente após consentimento; M3U remoto resolve caminhos relativos sem herdar credenciais. Fallback VOD consulta campos de info, movie_data e raiz. Aceita compressão HTTP e identifica cliente de imagens.

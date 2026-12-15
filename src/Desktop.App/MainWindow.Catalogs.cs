@@ -429,6 +429,7 @@ public partial class MainWindow
             CancelEdit.Content = "Cancelar";
             Browse.IsEnabled = ConfirmEdit.IsEnabled = CancelEdit.IsEnabled = Source.IsEnabled = true;
             _saving = false;
+            if (IsLoaded) SchedulePosterScan();
             if (IsLoaded && Editor.Visibility == Visibility.Visible && _mode == EditorMode.Import)
             {
                 SavedSourcePanel.Visibility = Visibility.Visible;
