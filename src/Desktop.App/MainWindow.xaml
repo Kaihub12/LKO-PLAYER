@@ -41,6 +41,7 @@
                   <TextBlock Text="Canais"/>
                 </StackPanel>
               </Button>
+              <Button Style="{StaticResource Nav}" Click="OnEpgGrid" Content="Guia de TV" AutomationProperties.Name="Guia de programação multicanal"/>
               <Button x:Name="FavoritesNav" Style="{StaticResource Nav}" Tag="favorites" Click="OnShortcut" AutomationProperties.Name="Favoritos">
                 <StackPanel Orientation="Horizontal">
                   <Path Style="{StaticResource Icon}" Data="{StaticResource StarIcon}"/>

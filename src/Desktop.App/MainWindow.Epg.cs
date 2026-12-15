@@ -151,4 +151,16 @@ public partial class MainWindow
         }
         new EpgWindow(_store, row) { Owner = this }.ShowDialog();
     }
+
+    void OnEpgGrid(object sender, RoutedEventArgs e)
+    {
+        if (_epgCancellation is not null)
+        {
+            Status.Text = "Conclua ou cancele a importação EPG antes de abrir o guia.";
+            return;
+        }
+        _epgDialog = true;
+        try { new EpgGridWindow(_store, ActiveName) { Owner = this }.ShowDialog(); }
+        finally { _epgDialog = false; }
+    }
 }

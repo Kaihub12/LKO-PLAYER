@@ -91,3 +91,7 @@ No botão **Importar EPG**, selecione arquivo local ou cole um endereço HTTP/HT
 ### Atualização automática do EPG
 
 Marque a opção de salvar fonte protegida ao importar um endereço remoto para habilitar atualização a cada oito horas enquanto o aplicativo estiver aberto e a lista estiver ativa. A verificação ocorre aproximadamente a cada 30 minutos, com atualização manual pelo mesmo menu. URL e validadores HTTP são cifrados pelo protetor da instalação (DPAPI no Windows). Respostas 304 mantêm a programação; erros não substituem o guia. O expurgo remove programas fora da janela de retenção. Desativar a atualização mantém o guia; nova importação local ou sem salvar substitui o guia e remove a fonte automática anterior. Não há serviço de atualização com o aplicativo fechado.
+
+### Guia de TV multicanal
+
+Abra **Guia de TV** na navegação lateral para comparar canais da lista ativa em uma linha do tempo de três horas. Filtre por nome, categoria e favoritos, navegue entre períodos e páginas de 20 canais. Selecione um bloco para consultar seus horários e descrição. Sobreposições ficam em faixas separadas; canais sem associação ou ambíguos não exibem programas inventados. Cada canal tem até 50 programas por página da grade; o EPG individual continua disponível para casos acima do limite.

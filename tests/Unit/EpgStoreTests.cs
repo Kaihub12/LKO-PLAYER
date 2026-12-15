@@ -186,4 +186,60 @@ public sealed class EpgStoreTests : IDisposable
         Assert.Throws<ArgumentOutOfRangeException>(() => store.ReadEpgPage("a", "", Now, Now.AddHours(1), offset: -1));
         Assert.Throws<ArgumentOutOfRangeException>(() => store.ReadEpgPage("a", "", Now, Now.AddHours(1), limit: 101));
     }
+
+    [Fact]
+    public void Grade_multicanal_filtra_pagina_e_mantem_vinculos()
+    {
+        var store = Library.Open(1);
+        store.Replace(Enumerable.Range(1, 22).Select(i => new Channel($"k{i}", $"Canal {i}", "TV", "", "a"))
+            .Append(new Channel("amb", "Nome", "TV", ""))
+            .Append(new Channel("out", "Outro", "Filmes", "", "a")));
+        store.ReplaceEpg(Guide(), Now);
+        var first = store.ReadEpgGrid("", "TV", false, Now, Now.AddHours(2));
+        Assert.True(first.HasGuide);
+        Assert.True(first.HasMore);
+        Assert.Equal(20, first.Channels.Count);
+        Assert.All(first.Channels, c => Assert.Equal(2, c.Programmes.Count));
+        var second = store.ReadEpgGrid("", "TV", false, Now, Now.AddHours(2), offset: 20);
+        Assert.False(second.HasMore);
+        Assert.Equal(3, second.Channels.Count);
+        Assert.Equal(EpgMatchStatus.Ambiguous, second.Channels[2].Match.Status);
+        Assert.Empty(second.Channels[2].Programmes);
+        store.ToggleFavorite("k2");
+        Assert.Equal("k2", Assert.Single(store.ReadEpgGrid("Canal", "", true, Now, Now.AddHours(2)).Channels).Channel.Key);
+        Assert.False(Library.Open(2).ReadEpgGrid("", "", false, Now, Now.AddHours(1)).HasGuide);
+    }
+
+    [Fact]
+    public void Grade_multicanal_limita_programas_por_canal_e_respeita_cancelamento()
+    {
+        var store = Library.Open(1);
+        store.Replace([new("a", "Canal Ação", "TV", "", "a")]);
+        var programmes = string.Concat(Enumerable.Range(0, 55).Select(i =>
+            $"<programme channel=\"a\" start=\"20261215150000\" stop=\"20261215160000\"><title>P{i:D2}</title></programme>"));
+        store.ReplaceEpg(Guide(Xml.Replace("</tv>", programmes + "</tv>")), Now);
+        var row = Assert.Single(store.ReadEpgGrid("", "", false, Now, Now.AddHours(1)).Channels);
+        Assert.True(row.Truncated);
+        Assert.Equal(50, row.Programmes.Count);
+        using var cancel = new CancellationTokenSource();
+        cancel.Cancel();
+        Assert.Throws<OperationCanceledException>(() => store.ReadEpgGrid("", "", false, Now, Now.AddHours(1), token: cancel.Token));
+        Assert.Throws<ArgumentOutOfRangeException>(() => store.ReadEpgGrid("", "", false, Now, Now.AddHours(7)));
+    }
+
+    [Fact]
+    public void Linha_do_tempo_recorta_intervalo_e_separa_sobreposicoes()
+    {
+        EpgProgramme P(string name, int start, int end) =>
+            new("a", Now.AddMinutes(start), Now.AddMinutes(end), name, "");
+        var blocks = EpgTimeline.Layout([P("antes", -10, 30), P("sobreposto", 15, 45),
+            P("seguinte", 30, 90), P("fora", 60, 90)], Now, Now.AddHours(1));
+        Assert.Equal(3, blocks.Count);
+        Assert.Equal(0d, blocks[0].Left);
+        Assert.Equal(0.5, blocks[0].Width);
+        Assert.Equal(1, blocks[1].Lane);
+        Assert.Equal(0, blocks[2].Lane);
+        Assert.Equal(0.5, blocks[2].Left);
+        Assert.Equal(0.5, blocks[2].Width);
+    }
 }
