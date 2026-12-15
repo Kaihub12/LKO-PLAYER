@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" role="img" aria-labelledby="title desc">
+<title id="title">LKO PLAYER — Purple Cinema</title><desc id="desc">Identidade visual do projeto, em roxo e preto, sem representar uma captura do aplicativo.</desc>
+<defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#09070f"/><stop offset="1" stop-color="#211337"/></linearGradient><linearGradient id="accent" x2="1" y2="1"><stop stop-color="#c4b5fd"/><stop offset="1" stop-color="#7950d4"/></linearGradient><radialGradient id="glow"><stop stop-color="#8b5cf6" stop-opacity=".32"/><stop offset="1" stop-color="#8b5cf6" stop-opacity="0"/></radialGradient></defs>
+<rect width="1200" height="300" rx="22" fill="url(#bg)"/><rect x="1" y="1" width="1198" height="298" rx="21" fill="none" stroke="#453359"/>
+<ellipse cx="955" cy="140" rx="350" ry="200" fill="url(#glow)"/>
+<g fill="none" stroke="#a78bfa" opacity=".18"><circle cx="1020" cy="150" r="100"/><circle cx="1020" cy="150" r="122"/><circle cx="1020" cy="150" r="144"/></g>
+<rect x="65" y="69" width="116" height="116" rx="27" fill="#2b1b48" stroke="#8b5cf6" stroke-width="2"/><path d="M110 96 L110 158 L155 127 Z" fill="url(#accent)"/>
+<g font-family="Segoe UI,Arial,sans-serif"><text x="207" y="146" font-size="66" font-weight="750" fill="#f5f3ff" letter-spacing="2">LKO <tspan fill="#c4b5fd">PLAYER</tspan></text><text x="210" y="184" fill="#a8a0b8" font-size="21" letter-spacing="5">PURPLE CINEMA</text><text x="67" y="250" fill="#ddd6fe" font-size="20">TV AO VIVO  /  FILMES  /  SÉRIES</text><text x="1125" y="250" text-anchor="end" fill="#a8a0b8" font-size="17">WINDOWS · LOCAL · PRIVADO</text></g>
+<path d="M67 217 H1133" stroke="#382a4d"/>
+</svg>

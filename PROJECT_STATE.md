@@ -288,3 +288,7 @@ categorias, pesquisa assíncrona com atraso de 250 ms, favoritos, histórico (fi
 
 - Base e86ff1a, CI 0.9.0 49665833504 consultada em andamento. ROADMAP, CHANGELOG e PROJECT_STATE conferidos. Backup consistente SQLite da lista ativa, preserva fontes protegidas, histórico, favoritos, EPG e progresso. Arquivo novo fora da pasta de dados, máximo 2 GiB, marcador vinculado ao protetor e quick_check. Restauração como nova lista por arquivo temporário, sem overwrite. Não é backup portátil entre usuários nem assinatura integral; use apenas arquivos próprios confiáveis. Nome da lista e configurações globais não incluídos.
 - Instalação manual por usuário com verificação do manifesto SHA-256 do pacote, pastas de versão, atalho e retorno à versão anterior. Hashes detectam corrupção, não autenticam editor sem canal confiável; ainda falta assinatura de código. Sem atualização automática pela internet. Três testes unitários de backup e etapa de instalação no CI. SDK local indisponível, CI pendente, sem aceite visual/hardware real. Versão pré-estável 0.10.0, não 1.0.0.
+
+## Documentação da página inicial (15/12/2026)
+
+- README reorganizado, banner SVG de identidade (não captura do aplicativo), links de builds, instruções de instalação, recursos, limites e documentação. Removidas afirmações antigas contraditórias. CI 0.9.0 49665833504 aprovada: 228 testes, 50 mil itens em 7.489,4 ms e pico de 61,7 MiB no benchmark. CI 0.10.0 ainda em andamento durante edição. Somente documentação; sem alteração de versão ou código.
