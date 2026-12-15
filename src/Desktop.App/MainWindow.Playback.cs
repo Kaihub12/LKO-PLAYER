@@ -20,8 +20,11 @@ public partial class MainWindow
         if (state is not (PlaybackState.Playing or PlaybackState.Paused) && TrackMenu.ContextMenu is { } menu) menu.IsOpen = false;
         if (state == PlaybackState.Ended)
         {
+            var ended = _playingRow;
+            var store = _store;
             FinishVideo(finished: true);
             ShowHome();
+            if (ended?.Kind == MediaKind.Series) OfferNextAfterEnd(ended, store, _seq);
             return;
         }
         Pause.Content = state == PlaybackState.Paused ? "\uE768" : "\uE769";
@@ -63,6 +66,7 @@ public partial class MainWindow
             bool fromHome = Home.Visibility == Visibility.Visible;
             bool refreshProgress = _session is not null;
             FinishVideo();
+            ResetNextEpisode();
             BeginVideo(source, row.Key);
             SetPlayerLayout(true);
             PlayingTitle.Text = row.Name;
@@ -70,6 +74,8 @@ public partial class MainWindow
             if (TrackMenu.ContextMenu is { } menu) menu.IsOpen = false;
             _engine.Open(source);
             _playingId = row.Id;
+            _playingRow = row;
+            FindNextEpisode(row, _store, _episodeLookup);
             try { _store.RecordPlayed(row.Key); }
             catch (Exception) { Status.Text = "Não foi possível salvar o histórico."; }
             if (fromHome || refreshProgress || OnlyRecent.IsChecked == true)
@@ -92,6 +98,7 @@ public partial class MainWindow
         if (!watching)
         {
             _playingId = null;
+            ResetNextEpisode();
             _scrollToPlaying = false;
             TrackMenu.IsEnabled = false;
             if (TrackMenu.ContextMenu is { } menu) menu.IsOpen = false;

@@ -124,3 +124,7 @@ Capas já obtidas aparecem automaticamente ao voltar à galeria, sem solicitaç�
 ### Favoritos nas galerias
 
 A estrela no cartão de filme salva ou remove o filme dos favoritos. Na galeria de séries, a estrela salva o título completo na categoria correspondente, sem alterar favoritos de episódios. Marque Favoritos na seção Séries para ver títulos salvos; use Ver episódios avulsos para favoritos individuais. A navegação geral Favoritos continua exibindo itens individuais. Os favoritos de séries são locais a cada lista e sobrevivem à reimportação; títulos ausentes não são exibidos.
+
+### Próximo episódio
+
+Durante a reprodução de uma série, **Próximo ▶** aparece se houver um próximo episódio inequívoco no catálogo da mesma série e categoria. A ordem é numérica, incluindo a próxima temporada disponível, mesmo se a lista tiver lacunas. Ao fim natural de um VOD reconhecido pelo motor, o player oferece uma confirmação para abrir o próximo episódio. Não há autoplay sem consentimento nem escolha arbitrária entre versões duplicadas. O histórico e a retomada continuam individuais.

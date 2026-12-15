@@ -125,6 +125,35 @@ public partial class ChannelStore
         return seasons.AsReadOnly();
     }
 
+    // Próximo episódio disponível da mesma série e categoria, em ordem numérica.
+    // A identidade atual inclui ID e chave, pois IDs mudam após reimportação.
+    // Não escolher arbitrariamente entre duas versões do mesmo próximo episódio.
+    public ChannelRow? ReadNextEpisode(ChannelRow current)
+    {
+        if (current.Kind != MediaKind.Series) return null;
+        using var db = Open();
+        var sql = """
+            WITH current_episode AS (
+                SELECT s.series_title,c.grp,s.season,s.episode
+                FROM series_episodes s JOIN channels c ON c.id=s.channel_id
+                WHERE c.id=$p0 AND c.key=$p1 AND c.media_kind=$p2
+            )
+            """ + ChannelSelect.Replace("c.media_kind", "c.media_kind,s.season,s.episode") + """
+            JOIN series_episodes s ON s.channel_id=c.id
+            JOIN current_episode cur ON s.series_title=cur.series_title AND c.grp=cur.grp
+            WHERE c.media_kind=$p2 AND (s.season>cur.season OR (s.season=cur.season AND s.episode>cur.episode))
+            ORDER BY s.season,s.episode,c.id LIMIT 2
+            """;
+        using var cmd = Cmd(db, sql, current.Id, current.Key, (int)MediaKind.Series);
+        using var reader = cmd.ExecuteReader();
+        if (!reader.Read()) return null;
+        var candidate = ReadRow(reader);
+        int season = reader.GetInt32(9), episode = reader.GetInt32(10);
+        if (reader.Read() && reader.GetInt32(9) == season && reader.GetInt32(10) == episode)
+            return null;
+        return candidate;
+    }
+
     public EpisodePage ReadEpisodes(SeriesTitle title, int season, int offset = 0)
     {
         if (season < 0 || offset < 0) throw new ArgumentOutOfRangeException();
