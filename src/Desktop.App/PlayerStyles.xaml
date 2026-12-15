@@ -64,6 +64,25 @@
     <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip, RelativeSource={RelativeSource Self}}"/>
   </Style>
 
+  <Style x:Key="WatchProgress" TargetType="ProgressBar">
+    <Setter Property="Minimum" Value="0"/>
+    <Setter Property="Maximum" Value="1"/>
+    <Setter Property="Height" Value="4"/>
+    <Setter Property="Foreground" Value="#FF794C"/>
+    <Setter Property="Background" Value="#394050"/>
+    <Setter Property="Value" Value="{Binding Fraction, Mode=OneWay}"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ProgressBar">
+          <Grid x:Name="PART_Track">
+            <Border Background="{TemplateBinding Background}" CornerRadius="2"/>
+            <Border x:Name="PART_Indicator" HorizontalAlignment="Left" Background="{TemplateBinding Foreground}" CornerRadius="2"/>
+          </Grid>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
   <Style x:Key="ChannelItem" TargetType="ListBoxItem">
     <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
     <Setter Property="Foreground" Value="#F3F5FA"/>

@@ -118,6 +118,8 @@
                       <TextBlock x:Name="HeroTitle" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" FontSize="34" FontWeight="SemiBold" Text="Adicione sua lista" TextTrimming="CharacterEllipsis"/>
                       <TextBlock x:Name="HeroBody" Text="Escolha um arquivo M3U ou use o link do seu provedor para começar a assistir."
                                  Foreground="#DFE3EE" Margin="0,10,0,23" MaxWidth="362" HorizontalAlignment="Left" TextWrapping="Wrap" FontSize="16" LineHeight="23"/>
+                      <ProgressBar x:Name="HomeProgress" Visibility="Collapsed" Style="{StaticResource WatchProgress}"
+                                   AutomationProperties.Name="Progresso do último vídeo" Width="250" HorizontalAlignment="Left" Margin="0,-10,0,16"/>
                       <WrapPanel x:Name="FirstSteps">
                         <Button Style="{StaticResource Primary}" Click="OnBrowse" Margin="0,0,10,4" Height="44" Padding="15,0" AutomationProperties.Name="Abrir arquivo">
                           <StackPanel Orientation="Horizontal">
@@ -222,6 +224,19 @@
                                   </Style>
                                 </TextBlock.Style>
                               </TextBlock>
+                              <StackPanel DataContext="{Binding Progress}">
+                                <StackPanel.Style>
+                                  <Style TargetType="StackPanel">
+                                    <Style.Triggers>
+                                      <DataTrigger Binding="{Binding}" Value="{x:Null}">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                      </DataTrigger>
+                                    </Style.Triggers>
+                                  </Style>
+                                </StackPanel.Style>
+                                <TextBlock Text="{Binding TimeLabel}" FontSize="12" Foreground="#FFC1A3"/>
+                                <ProgressBar Style="{StaticResource WatchProgress}" Height="3" Margin="0,4,0,2" AutomationProperties.Name="Posição salva"/>
+                              </StackPanel>
                             </StackPanel>
                           </DockPanel>
                         </Button>
@@ -257,6 +272,11 @@
             </ComboBox>
             <Button Style="{StaticResource MediaButton}" ToolTip="Tela cheia" Content="&#xE740;" Click="OnFull"/>
           </WrapPanel>
+          <DockPanel x:Name="Timeline" DockPanel.Dock="Bottom" Margin="18,8,18,0" Visibility="Collapsed">
+            <TextBlock Text="{Binding TimeLabel}" VerticalAlignment="Center" Foreground="#DFE3EE" FontSize="13"/>
+            <Button Content="Do início" ToolTip="Recomeçar o vídeo" DockPanel.Dock="Right" Style="{StaticResource Ghost}" Click="OnRestart"/>
+            <ProgressBar Style="{StaticResource WatchProgress}" VerticalAlignment="Center" Height="5" Margin="14,0,8,0" AutomationProperties.Name="Progresso do vídeo"/>
+          </DockPanel>
           <vlc:VideoView x:Name="Video" Background="Black"/>
         </DockPanel>
       </Grid>

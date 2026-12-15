@@ -76,11 +76,13 @@ public partial class MainWindow
 
     void OnClearHistory(object sender, RoutedEventArgs e)
     {
-        if (MessageBox.Show(this, $"Apagar o histórico da Lista {_active}? Os favoritos serão mantidos.",
+        if (MessageBox.Show(this, $"Apagar o histórico e as posições salvas da Lista {_active}? Os favoritos serão mantidos.",
             "Limpar histórico", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         try
         {
             var count = _store.ClearHistory();
+            // Impede que o vídeo em reprodução recrie a posição apagada.
+            _progressKey = null;
             Refresh();
             Status.Text = count == 0 ? "Histórico já vazio." : "Histórico apagado.";
         }

@@ -1,15 +1,15 @@
 # Estado do projeto (15/12/2026)
-**Implementado:** tela inicial com atalhos e contagens filtradas, gestão de listas com exclusão confirmada, ordem alfabética, barra de reprodução, temporizador, saltos de 10 segundos, seletor de arquivos, limpeza de histórico por lista, diagnóstico local do SQLite, listas independentes com preservação do catálogo original, importação M3U (URL/arquivo, limites, validação da fonte e mensagens específicas para HTTP 401, 403 e 404), catálogo SQLite com FTS5, troca transacional,
+**Implementado:** retomada de vídeos sob demanda, tela inicial com atalhos e contagens filtradas, gestão de listas com exclusão confirmada, ordem alfabética, barra de reprodução, temporizador, saltos de 10 segundos, seletor de arquivos, limpeza de histórico por lista, diagnóstico local do SQLite, listas independentes com preservação do catálogo original, importação M3U (URL/arquivo, limites, validação da fonte e mensagens específicas para HTTP 401, 403 e 404), catálogo SQLite com FTS5, troca transacional,
 categorias, pesquisa assíncrona com atraso de 250 ms, favoritos, histórico (filtro "Assistidos recentemente"), URLs cifradas com DPAPI, player LibVLC com 3 reconexões, tela cheia, atalhos, CI.
 
-**Verificado em Linux com SDK 10.0.405** — 26 testes passaram em `dotnet test tests/Unit --no-restore -c Release`. Compilação cruzada com `dotnet build src/Desktop.App -p:EnableWindowsTargeting=true` sem erros ou avisos.
+**Verificado em Linux com SDK 10.0.405** — 49 testes passaram em `dotnet test tests/Unit --no-restore -c Release`. Compilação cruzada com `dotnet build src/Desktop.App -p:EnableWindowsTargeting=true` sem erros ou avisos.
 
-**Pendente** — validar tela inicial, barra de reprodução, temporizador, saltos, troca de listas e execução no Windows, DPAPI e reprodução real. Conferir escopo com Especificacao_Tecnica_IPTV_Windows.docx quando disponível. Versões dos pacotes não foram verificadas na documentação oficial.
+**Pendente** — validar tela inicial, barra de reprodução, temporizador, saltos, troca de listas e execução no Windows, DPAPI e reprodução no player WPF. Conferir escopo com Especificacao_Tecnica_IPTV_Windows.docx quando disponível. Versões dos pacotes não foram verificadas na documentação oficial.
 
 **Limitações:** a camada Application ainda não foi separada.
 
-**Próximas tarefas:** 1) verificar publicação pelo CI Windows; 2) testar reprodução real; 3) validar os diálogos de importação e exclusão no Windows;
-4) continuar assistindo e progresso de VOD; 5) EPG, filmes e séries; 6) painel e instalador.
+**Próximas tarefas:** 1) verificar publicação pelo CI Windows; 2) testar reprodução e retomada no Windows; 3) validar os diálogos de importação e exclusão no Windows;
+4) EPG, filmes e séries; 5) painel e instalador.
 
 ## Inicialização no Windows
 
@@ -30,3 +30,13 @@ categorias, pesquisa assíncrona com atraso de 250 ms, favoritos, histórico (fi
 - A inicialização seleciona a primeira lista existente. Só cria a Lista 1 se nenhuma restar. Uma consulta antiga não recria o banco excluído.
 - Sete casos novos passaram. Cobrem remoção da primeira e da última lista, isolamento de favoritos e histórico, números inválidos, leituras concorrentes, arquivo M3U original e falha ao abrir a próxima lista. A compilação cruzada terminou sem avisos ou erros e a publicação autônoma Release win-x64 foi gerada no Linux.
 - O GitHub não retornou execuções do CI para 8f707b7. Falta confirmar no Windows o foco inicial em Cancelar, o atalho Esc, a seleção após excluir e o comportamento ao reiniciar. O escopo do Word continua pendente de conferência.
+
+
+## Retomada de vídeo
+
+- O banco passou para a versão 2. A posição e a duração em milissegundos usam a chave do item na lista. A tabela de progresso não contém o endereço do vídeo. A limpeza do histórico inclui o progresso, e uma reimportação descarta chaves ausentes ou duplicadas.
+- A tela inicial e o catálogo mostram o progresso. A barra de reprodução oferece voltar ao início. O fim natural de um vídeo reconhecido remove a posição e retorna ao início. Transmissões continuam sujeitas às tentativas de reconexão.
+- Foram executados 49 testes em Linux, dos quais 23 são novos. Os novos casos cobrem migração, persistência, isolamento, reimportação, classificação, duração, saltos, reconexão e reinício. A compilação cruzada e a publicação autônoma Release win-x64 passaram.
+- Teste de integração local em Linux com LibVLC 3.0.24, motor real, SQLite e MP4 H.264 de 16 segundos gerado com FFmpeg e servido por HTTP local. O teste pausou e salvou aos 7.000 ms, reabriu o vídeo e retomou aos 7.000 ms. Houve um único evento de término e nenhuma reconexão. Esse teste usou uma saída de vídeo em memória, sem WPF.
+- O reconhecimento de vídeo usa o caminho da mídia. Fluxos sem identificação de VOD continuam tratados como transmissão. Para evitar retomar perto do fim, a posição deixa de ser salva nos últimos 5 segundos ou 5% do vídeo, o que for menor.
+- O GitHub não retornou execuções de CI para b3d4bc5. No Windows ainda é preciso validar o controle de tempo, a retomada após reiniciar o aplicativo, a limpeza do histórico durante a reprodução, a troca de lista e transmissões ao vivo. A especificação original permanece indisponível no ambiente.

@@ -16,6 +16,12 @@ public partial class MainWindow
     void OnPlaybackState(PlaybackState state)
     {
         if (!IsWatching) return;
+        if (state == PlaybackState.Ended)
+        {
+            FinishVideo(finished: true);
+            ShowHome();
+            return;
+        }
         Pause.Content = state == PlaybackState.Paused ? "\uE768" : "\uE769";
         Status.Text = state switch
         {
@@ -25,6 +31,7 @@ public partial class MainWindow
             PlaybackState.Error => "Não foi possível reproduzir. Verifique o servidor, o acesso e o formato.",
             _ => ""
         };
+        OnVideoState(state);
     }
 
     void OnPlay(object sender, RoutedEventArgs e)
@@ -52,13 +59,16 @@ public partial class MainWindow
         {
             var source = new Uri(_store.Url(row.Id));
             bool fromHome = Home.Visibility == Visibility.Visible;
+            bool refreshProgress = _session is not null;
+            FinishVideo();
+            BeginVideo(source, row.Key);
             SetPlayerLayout(true);
             PlayingTitle.Text = row.Name;
             _engine.Open(source);
             _playingId = row.Id;
             try { _store.RecordPlayed(row.Key); }
             catch (Exception) { Status.Text = "Não foi possível salvar o histórico."; }
-            if (fromHome || OnlyRecent.IsChecked == true)
+            if (fromHome || refreshProgress || OnlyRecent.IsChecked == true)
             {
                 _scrollToPlaying = true;
                 Refresh();
@@ -68,7 +78,7 @@ public partial class MainWindow
         }
         catch (Exception)
         {
-            if (Browser.Visibility != Visibility.Visible) ShowHome();
+            if (IsWatching) ShowHome();
             Status.Text = "Falha ao abrir o canal. Tente atualizar a lista.";
         }
     }
@@ -116,6 +126,7 @@ public partial class MainWindow
             return;
         }
         var target = Math.Clamp(current + offset, 0L, length - 1);
+        _session?.SeekRequested(target);
         player.Time = target;
         Status.Text = $"Posição solicitada: {TimeSpan.FromMilliseconds(target):g}";
     }
@@ -135,6 +146,7 @@ public partial class MainWindow
     {
         if (!IsWatching || on == _full) return;
         _full = on;
+        Timeline.Visibility = !on && Timeline.DataContext is PlaybackProgress ? Visibility.Visible : Visibility.Collapsed;
         ControlsBar.Visibility = Library.Visibility = PlayingTitle.Visibility =
             on ? Visibility.Collapsed : Visibility.Visible;
         LibraryColumn.Width = new GridLength(on ? 0 : 306);

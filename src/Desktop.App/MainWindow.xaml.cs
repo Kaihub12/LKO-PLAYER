@@ -48,6 +48,7 @@ public partial class MainWindow : Window
             Status.Text = "Temporizador encerrado.";
         };
         _timer.Tick += (_, _) => { _timer.Stop(); _limit = 200; Refresh(); };
+        _progressTimer.Tick += (_, _) => SampleVideo();
         _engine.StateChanged += OnPlaybackState;
         Loaded += (_, _) => Video.MediaPlayer = _engine.Player;
         Closed += (_, _) =>
@@ -55,6 +56,7 @@ public partial class MainWindow : Window
             ++_seq;
             _timer.Stop();
             _sleep.Stop();
+            FinishVideo();
             _engine.StateChanged -= OnPlaybackState;
             Video.MediaPlayer = null;
             _engine.Dispose();
@@ -111,6 +113,7 @@ public partial class MainWindow : Window
         if (IsWatching)
         {
             FullScreen(false);
+            FinishVideo();
             _engine.Stop();
             SetPlayerLayout(false);
         }
@@ -146,9 +149,13 @@ public partial class MainWindow : Window
         WatchActions.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
         WatchLast.Visibility = _lastPlayed is null ? Visibility.Collapsed : Visibility.Visible;
         ViewAll.Style = (Style)FindResource(_lastPlayed is null ? (object)"Primary" : typeof(Button));
-        HeroLabel.Text = empty ? "PRIMEIROS PASSOS" : _lastPlayed is null ? "LISTA ATIVA" : "ÚLTIMO CANAL";
+        var progress = _lastPlayed?.Progress;
+        WatchLast.Content = progress is null ? "▶  Assistir" : "▶  Continuar";
+        HomeProgress.DataContext = progress;
+        HomeProgress.Visibility = progress is null ? Visibility.Collapsed : Visibility.Visible;
+        HeroLabel.Text = progress is not null ? "CONTINUAR ASSISTINDO" : empty ? "PRIMEIROS PASSOS" : _lastPlayed is null ? "LISTA ATIVA" : "ÚLTIMO CANAL";
         HeroTitle.Text = empty ? "Adicione sua lista" : _lastPlayed?.Name ?? _library.Label(_active);
-        HeroBody.Text = empty
+        HeroBody.Text = progress is not null ? $"Você parou em {progress.TimeLabel}" : empty
             ? "Escolha um arquivo M3U ou use o link do seu provedor para começar a assistir."
             : _lastPlayed is null ? "Escolha um canal na sua biblioteca para começar a assistir."
             : "Abra o último canal que você acessou ou explore outros canais da lista.";

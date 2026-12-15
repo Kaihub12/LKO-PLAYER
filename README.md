@@ -25,18 +25,28 @@ Para usar sem compilar, procure uma execução bem-sucedida de **build** na [pá
 
 Os totais da biblioteca consideram a lista inteira, inclusive canais além da primeira página. **Favoritos** e **Recentes** usam os dados da lista ativa.
 
+## Continuar assistindo
+
+Quando o último vídeo tem uma posição salva, clique em **Continuar** no início. Em **Recentes**, abra qualquer vídeo com a barra de progresso para retomar de onde parou. Durante a reprodução, **Do início** volta ao começo.
+
+- Cada lista guarda as posições localmente. O player começa a acompanhar após 5 segundos e salva a cada 10 segundos, na pausa, ao trocar de mídia, ao parar ou fechar. Ao terminar, remove a posição.
+- A retomada exige duração conhecida, suporte a saltos e um caminho identificável como vídeo. São reconhecidos os caminhos `/movie/`, `/series/` e `/vod/` ou arquivos MP4, MKV, AVI, MOV, WebM, M4V, MPG e MPEG. Caminhos `/live/` ficam de fora. Uma transmissão HLS sem identificação de vídeo pode não ter retomada.
+- A posição acompanha o identificador, nome e categoria na reimportação da lista. Itens removidos ou duplicados perdem a posição. Se a duração mudar em mais de dois segundos, o vídeo começa do início.
+- **Limpar histórico** também apaga as posições da lista. Se houver um vídeo em reprodução, o salvamento volta a funcionar quando você abrir outra mídia ou reabrir o vídeo.
+
 ## Progresso estimado
 
-**58% dos marcos implementados** · 7 de 12, com peso igual, segundo o [estado do projeto](PROJECT_STATE.md). A estimativa é provisória até a conferência da especificação original. Cada marco representa uma entrega e pode exigir um esforço diferente.
+**67% dos marcos implementados** · 8 de 12, com peso igual, segundo o [estado do projeto](PROJECT_STATE.md). A estimativa é provisória até a conferência da especificação original. Cada marco representa uma entrega e pode exigir um esforço diferente.
 
 | Implementados | Pendentes ou parciais |
 |---|---|
 | Importação M3U | Guia de programação (EPG) |
 | Catálogo e pesquisa | Filmes e séries |
-| Favoritos e histórico | Progresso e retomada de VOD |
 | Reprodução e controles | Painel e instalador |
 | Início e atalhos | Validação no Windows com mídia real |
+| Favoritos e histórico | |
 | Diagnóstico local | |
+| Progresso e retomada de vídeos sob demanda | |
 | Criação, seleção, edição e exclusão de listas | |
 
 ## Compilação
@@ -57,7 +67,7 @@ Para excluir, selecione a lista, clique no **lápis** e em **Excluir lista…**.
 ## Ferramentas da lista ativa
 
 - **Arquivo…** abre o seletor de arquivos M3U e M3U8. Confira a lista ativa antes de substituir o conteúdo.
-- Em **Recentes**, **Limpar histórico** pede confirmação e mantém os favoritos.
+- Em **Recentes**, **Limpar histórico** pede confirmação, apaga as posições dos vídeos e mantém os favoritos.
 - **Diagnóstico** verifica o banco local com SQLite quick_check e mostra os totais de canais e categorias, além das versões do sistema e do .NET. A verificação não testa a disponibilidade das transmissões.
 
 ## Organização e reprodução

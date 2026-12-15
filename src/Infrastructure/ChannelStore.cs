@@ -2,7 +2,7 @@ using Core.Domain;
 using Microsoft.Data.Sqlite;
 namespace Infrastructure;
 
-public record ChannelRow(long Id, string Key, string Name, string Group, bool Favorite)
+public record ChannelRow(long Id, string Key, string Name, string Group, bool Favorite, PlaybackProgress? Progress = null)
 {
     public string Label => (Favorite ? "★ " : "") + Name;
 }
@@ -13,6 +13,12 @@ public class ChannelStore
 {
     // Dois canais podem ser abertos no mesmo milissegundo. O último registro vence.
     const string RecentOrder = " ORDER BY h.played_at DESC, h.rowid DESC, c.id";
+    const string ChannelSelect = """
+        SELECT c.id, c.key, c.name, c.grp, f.key IS NOT NULL, p.position_ms, p.duration_ms
+        FROM channels c
+        LEFT JOIN favorites f ON f.key = c.key
+        LEFT JOIN progress p ON p.key = c.key
+        """;
     readonly string _cs;
     readonly ISecretProtector _secret;
 
@@ -28,11 +34,18 @@ public class ChannelStore
         Cmd(db, """
             PRAGMA journal_mode=WAL;
             CREATE TABLE IF NOT EXISTS channels(id INTEGER PRIMARY KEY, key TEXT, name TEXT, grp TEXT, url BLOB);
+            CREATE INDEX IF NOT EXISTS channels_key ON channels(key);
             CREATE TABLE IF NOT EXISTS favorites(key TEXT PRIMARY KEY);
             CREATE TABLE IF NOT EXISTS history(key TEXT PRIMARY KEY, played_at INTEGER);
+            CREATE TABLE IF NOT EXISTS progress(
+                key TEXT PRIMARY KEY NOT NULL,
+                position_ms INTEGER NOT NULL CHECK(position_ms > 0),
+                duration_ms INTEGER NOT NULL CHECK(duration_ms > position_ms)
+            );
             CREATE VIRTUAL TABLE IF NOT EXISTS search USING fts5(name, grp, tokenize='unicode61 remove_diacritics 2');
-            PRAGMA user_version=1;
             """).ExecuteNonQuery();
+        if (Convert.ToInt64(Cmd(db, "PRAGMA user_version").ExecuteScalar()) < 2)
+            Cmd(db, "PRAGMA user_version=2").ExecuteNonQuery();
     }
 
     SqliteConnection Open() { var c = new SqliteConnection(_cs); c.Open(); return c; }
@@ -57,14 +70,24 @@ public class ChannelStore
             Cmd(db, "INSERT INTO channels VALUES($p0,$p1,$p2,$p3,$p4); INSERT INTO search(rowid,name,grp) VALUES($p0,$p2,$p3)",
                 id, ch.Key, ch.Name, ch.Group, _secret.Protect(ch.Url)).ExecuteNonQuery();
         }
+        // Os IDs mudam a cada importação. Só é seguro retomar uma chave ainda única.
+        Cmd(db, "DELETE FROM progress WHERE (SELECT COUNT(*) FROM channels WHERE key=progress.key) <> 1")
+            .ExecuteNonQuery();
         tx.Commit();
     }
+
+    static PlaybackProgress? ReadProgress(SqliteDataReader r, int first) =>
+        r.IsDBNull(first) ? null : new PlaybackProgress(r.GetInt64(first), r.GetInt64(first + 1));
+
+    static ChannelRow ReadRow(SqliteDataReader r, int first = 0) =>
+        new(r.GetInt64(first), r.GetString(first + 1), r.GetString(first + 2), r.GetString(first + 3),
+            r.GetBoolean(first + 4), ReadProgress(r, first + 5));
 
     public List<ChannelRow> Search(string text, string group, bool favorites, int limit, bool recents = false, bool alphabetical = false)
     {
         var match = string.Join(" ", text.Split(' ', StringSplitOptions.RemoveEmptyEntries)
             .Select(w => $"\"{w.Replace("\"", "\"\"")}\"*"));
-        var sql = "SELECT c.id,c.key,c.name,c.grp,f.key IS NOT NULL FROM channels c LEFT JOIN favorites f ON f.key=c.key" + (recents ? " JOIN history h ON h.key=c.key" : "") + " WHERE 1=1";
+        var sql = ChannelSelect + (recents ? " JOIN history h ON h.key=c.key" : "") + " WHERE 1=1";
         if (match.Length > 0) sql += " AND c.id IN (SELECT rowid FROM search WHERE search MATCH $p0)";
         if (group.Length > 0) sql += " AND c.grp=$p1";
         if (favorites) sql += " AND f.key IS NOT NULL";
@@ -74,7 +97,7 @@ public class ChannelStore
             recents ? RecentOrder : " ORDER BY c.id";
         using var r = Cmd(db, sql + order + " LIMIT $p2", match, group, limit).ExecuteReader();
         var rows = new List<ChannelRow>();
-        while (r.Read()) rows.Add(new(r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetBoolean(4)));
+        while (r.Read()) rows.Add(ReadRow(r));
         return rows;
     }
 
@@ -89,18 +112,15 @@ public class ChannelStore
                 LEFT JOIN favorites f ON f.key = c.key
                 LEFT JOIN history h ON h.key = c.key
             ), latest AS (
-                SELECT c.id, c.key, c.name, c.grp, f.key IS NOT NULL
-                FROM channels c
+                {ChannelSelect}
                 JOIN history h ON h.key = c.key
-                LEFT JOIN favorites f ON f.key = c.key
                 {RecentOrder} LIMIT 1
             )
             SELECT * FROM totals LEFT JOIN latest ON 1
             """);
         using var r = cmd.ExecuteReader();
         r.Read();
-        ChannelRow? latest = r.IsDBNull(4) ? null :
-            new(r.GetInt64(4), r.GetString(5), r.GetString(6), r.GetString(7), r.GetBoolean(8));
+        ChannelRow? latest = r.IsDBNull(4) ? null : ReadRow(r, 4);
         return new(r.GetInt64(0), r.GetInt64(1), r.GetInt64(2), r.GetInt64(3), latest);
     }
 
@@ -133,7 +153,38 @@ public class ChannelStore
     public int ClearHistory()
     {
         using var db = Open();
-        return Cmd(db, "DELETE FROM history").ExecuteNonQuery();
+        using var tx = db.BeginTransaction();
+        Cmd(db, "DELETE FROM progress").ExecuteNonQuery();
+        int count = Cmd(db, "DELETE FROM history").ExecuteNonQuery();
+        tx.Commit();
+        return count;
+    }
+
+    public PlaybackProgress? LoadProgress(string key)
+    {
+        using var db = Open();
+        using var cmd = Cmd(db, "SELECT position_ms, duration_ms FROM progress WHERE key=$p0", key);
+        using var r = cmd.ExecuteReader();
+        return r.Read() ? ReadProgress(r, 0) : null;
+    }
+
+    public void SaveProgress(string key, PlaybackProgress? progress)
+    {
+        if (progress is not null && (progress.PositionMs <= 0 || progress.PositionMs >= progress.DurationMs))
+            throw new ArgumentOutOfRangeException(nameof(progress));
+        using var db = Open();
+        if (progress is null)
+        {
+            Cmd(db, "DELETE FROM progress WHERE key=$p0", key).ExecuteNonQuery();
+            return;
+        }
+
+        // Verifica a chave na mesma operação para ignorar itens removidos ou duplicados.
+        Cmd(db, """
+            INSERT INTO progress(key, position_ms, duration_ms)
+            SELECT $p0, $p1, $p2 WHERE (SELECT COUNT(*) FROM channels WHERE key=$p0) = 1
+            ON CONFLICT(key) DO UPDATE SET position_ms=excluded.position_ms, duration_ms=excluded.duration_ms
+            """, key, progress.PositionMs, progress.DurationMs).ExecuteNonQuery();
     }
 
     public void RecordPlayed(string key)
