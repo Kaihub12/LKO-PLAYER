@@ -325,3 +325,7 @@ categorias, pesquisa assíncrona com atraso de 250 ms, favoritos, histórico (fi
 ## 0.15.0 — Purple Cinema UI (15/12/2026)
 
 - Base d254935. Releases 0.12.0 e 0.13.0 confirmadas na API GitHub; CI 0.14.0 aprovada em testes unitários, playback e benchmark, publicação em curso durante preparação. Pôsteres dimensionados a partir da largura disponível, sem refazer linhas quando somente dimensões mudam; mantém virtualização, proporção 2:3, sem corte de imagens pelo Stretch. Destaque com título em múltiplas linhas, margem menor, editor rolável e janela mínima 680×440 DIP. Atalhos Ctrl+1 Início, Ctrl+2 TV, Ctrl+3 Filmes, Ctrl+4 Séries, Ctrl+5 Minha lista fora do player. Cinco casos de teste de geometria; smoke WPF inclui 720/910/1366 DIP e verifica largura de cartões. SDK local indisponível, CI pendente; não houve captura visual nem DPI físico ou provedor real. Próxima 0.16.0 Player Reliability após validar regressões.
+
+## 0.16.0 — Player Reliability (15/12/2026)
+
+- Base ae5d4dc; CI 0.15.0 49669661714 com unitários aprovados durante preparação. Watchdog monotônico de 30 s abertura/45 s buffering contínuo, verificação UI a cada 2 s somente no player, pausa/reconexão não contam. Mantém política existente de três tentativas e fallback software; espera cancelável ao abrir/parar/descartar. Botão Tentar novamente após erro terminal reutiliza Play e checkpoint. Três testes unitários de relógio/política. SDK local ausente; CI pendente, sem teste de provedor real, sem comprovação de redução de RAM ou aceite prolongado.

@@ -47,6 +47,7 @@ public partial class MainWindow : Window
         };
         _timer.Tick += (_, _) => { _timer.Stop(); _limit = 200; Refresh(); };
         _progressTimer.Tick += (_, _) => SampleVideo();
+        _healthTimer.Tick += (_, _) => _engine.CheckHealth();
         _playbackEpgTimer.Tick += (_, _) => UpdatePlaybackEpg();
         _engine.StateChanged += OnPlaybackState;
         _engine.BufferingChanged += OnBufferingChanged;
@@ -62,6 +63,7 @@ public partial class MainWindow : Window
             ++_seq;
             _timer.Stop();
             _sleep.Stop();
+            _healthTimer.Stop();
             FinishVideo();
             _engine.StateChanged -= OnPlaybackState;
             _engine.BufferingChanged -= OnBufferingChanged;

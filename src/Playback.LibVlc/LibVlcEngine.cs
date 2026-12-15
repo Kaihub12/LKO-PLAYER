@@ -16,6 +16,10 @@ public sealed class LibVlcEngine : IPlaybackEngine
     PlaybackOptions _options = new();
     bool _everPlayed, _softwareFallback;
     int _buffering;
+    readonly PlaybackWatchdog _watchdog = new();
+    CancellationTokenSource? _retryCancellation;
+    bool _paused;
+    public bool CanRetry => !_disposed && _source is not null && !_retrying;
     public bool UsingSoftwareFallback => _softwareFallback;
     public string RequestedMode => $"Buffer: {_options.NetworkBufferMs} ms · " +
         (_options.SoftwareDecoding || _softwareFallback ? "Software solicitado" : "Aceleração automática solicitada");
@@ -37,7 +41,7 @@ public sealed class LibVlcEngine : IPlaybackEngine
             if (Interlocked.Exchange(ref _buffering,active) != active)
             {
                 int generation = _generation;
-                _ui.Post(_ => { if (generation == _generation && _source is not null && !_retrying) BufferingChanged?.Invoke(active == 1); },null);
+                _ui.Post(_ => { if (generation == _generation && _source is not null && !_retrying) { _watchdog.Buffering(active == 1,Environment.TickCount64); BufferingChanged?.Invoke(active == 1); } },null);
             }
         };
         Player.Paused += (_, _) => Post(PlaybackState.Paused);
@@ -58,8 +62,9 @@ public sealed class LibVlcEngine : IPlaybackEngine
                 Retry(generation);
                 return;
             }
-            if (state == PlaybackState.Playing) { _playingSince = DateTime.UtcNow; _everPlayed = true; }
-            if (state == PlaybackState.Ended) _source = null;
+            if (state == PlaybackState.Playing) { _playingSince = DateTime.UtcNow; _everPlayed = true; _paused=false; _watchdog.Playing(); }
+            if (state == PlaybackState.Paused) { _paused=true; _watchdog.Reset(); }
+            if (state == PlaybackState.Ended) { _source = null; _watchdog.Reset(); }
             StateChanged?.Invoke(state);
         }, null);
     }
@@ -67,6 +72,9 @@ public sealed class LibVlcEngine : IPlaybackEngine
     // Uma única reconexão pendente por tentativa, com esperas de 1, 2 e 4 segundos.
     async void Retry(int generation)
     {
+        if (_disposed || _retrying || _source is null || generation != _generation) return;
+        _watchdog.Reset();
+        _paused=false;
         if (_playingSince != default && DateTime.UtcNow - _playingSince > TimeSpan.FromSeconds(30))
             _attempts = 0;
         if (_attempts >= 3)
@@ -80,8 +88,19 @@ public sealed class LibVlcEngine : IPlaybackEngine
         _retrying = true;
         var delay = TimeSpan.FromSeconds(1 << _attempts++);
         StateChanged?.Invoke(PlaybackState.Reconnecting);
-        await Task.Delay(delay);
-        if (generation == _generation && _source is { } source) Start(source);
+        using var cancellation = new CancellationTokenSource();
+        _retryCancellation = cancellation;
+        try
+        {
+            await Task.Delay(delay,cancellation.Token);
+            if (!cancellation.IsCancellationRequested && generation == _generation && _source is { } source) Start(source);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception)
+        {
+            if (generation == _generation && !_disposed) { _retrying=false; _source=null; StateChanged?.Invoke(PlaybackState.Error); }
+        }
+        finally { if (ReferenceEquals(_retryCancellation,cancellation)) _retryCancellation=null; }
     }
 
     public void Open(Uri source) => Open(source, new PlaybackOptions());
@@ -91,6 +110,7 @@ public sealed class LibVlcEngine : IPlaybackEngine
     public void Open(Uri source, PlaybackOptions options, MediaKind kind)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        CancelRetry();
         _options = options.Normalized();
         _isVideo = VodPolicy.IsVideo(source, kind);
         _attempts = 0;
@@ -107,6 +127,8 @@ public sealed class LibVlcEngine : IPlaybackEngine
         Interlocked.Exchange(ref _buffering,0);
         _retrying = false;
         _source = source;
+        _paused=false;
+        _watchdog.Start(Environment.TickCount64);
         // Configuração por sessão, antes de entregar a mídia ao LibVLC.
         Player.NetworkCaching = (uint)_options.NetworkBufferMs;
         Player.EnableHardwareDecoding = !_options.SoftwareDecoding && !_softwareFallback;
@@ -129,10 +151,22 @@ public sealed class LibVlcEngine : IPlaybackEngine
         return kind == PlaybackTrackKind.Audio ? Player.SetAudioTrack(id) : Player.SetSpu(id);
     }
 
-    public void TogglePause() => Player.Pause();
+    public void CheckHealth()
+    {
+        if (!_disposed && _source is not null && _watchdog.Expired(Environment.TickCount64,_paused,_retrying)) Retry(_generation);
+    }
+    void CancelRetry()
+    {
+        _retryCancellation?.Cancel();
+        _retryCancellation=null;
+        _retrying=false;
+        _watchdog.Reset();
+    }
+    public void TogglePause() { if (!_disposed && !_retrying && _source is not null) Player.Pause(); }
     public void Stop()
     {
         if (_disposed) return;
+        CancelRetry();
         _source = null;
         _generation++;
         Player.Stop();
@@ -144,6 +178,7 @@ public sealed class LibVlcEngine : IPlaybackEngine
     {
         if (_disposed) return;
         _disposed = true;
+        CancelRetry();
         _source = null;
         _generation++;
         Player.Dispose();

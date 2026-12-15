@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.16.0 — Player Reliability (15/12/2026)
+
+- Watchdog monotônico de abertura (30 s) e buffering contínuo (45 s), sem disparo na pausa, integrado às três reconexões existentes.
+- Cancelamento de espera ao parar/trocar mídia; botão de nova tentativa após erro terminal. Mantém checkpoints e fallback de decoder.
+- Três testes unitários novos; CI Windows pendente, sem ensaio real prolongado.
+
 ## 0.15.0 — Purple Cinema UI (15/12/2026)
 
 - Pôsteres responsivos 2:3, preservando proporções da imagem e limite de colunas/virtualização. Títulos longos no destaque, margens compactas e formulário de importação rolável.

@@ -9,6 +9,7 @@ namespace Desktop.App;
 
 public partial class MainWindow
 {
+    readonly DispatcherTimer _healthTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     WindowState _previousState;
     long? _playingId;
     bool _scrollToPlaying;
@@ -49,6 +50,7 @@ public partial class MainWindow
             if (ended?.Kind == MediaKind.Series) OfferNextAfterEnd(ended, store, _seq);
             return;
         }
+        RetryPlayback.Visibility = state == PlaybackState.Error ? Visibility.Visible : Visibility.Collapsed;
         Pause.Content = state == PlaybackState.Paused ? "\uE768" : "\uE769";
         Status.Text = state switch
         {
@@ -94,6 +96,7 @@ public partial class MainWindow
             BeginVideo(source, row);
             SetPlayerLayout(true);
             PlayingTitle.Text = row.Name;
+            RetryPlayback.Visibility = Visibility.Collapsed;
             _lastPlaybackState = PlaybackState.Opening;
             PlaybackStateLabel.Text = "ABRINDO";
             TrackMenu.IsEnabled = false;
@@ -123,6 +126,7 @@ public partial class MainWindow
 
     void SetPlayerLayout(bool watching)
     {
+        if (watching) _healthTimer.Start(); else _healthTimer.Stop();
         if (!watching)
         {
             _playingId = null;
@@ -212,6 +216,10 @@ public partial class MainWindow
         catch (Exception) { Status.Text = "Não foi possível consultar as faixas desta mídia."; }
     }
 
+    void OnRetryPlayback(object sender,RoutedEventArgs e)
+    {
+        if (_playingRow is { } row && _lastPlaybackState == PlaybackState.Error && IsWatching) Play(row);
+    }
     void OnPause(object sender, RoutedEventArgs e) => _engine.TogglePause();
     void OnStop(object sender, RoutedEventArgs e) => ShowHome();
     void OnMute(object sender, RoutedEventArgs e)

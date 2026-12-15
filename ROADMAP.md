@@ -92,3 +92,5 @@ Sequência proposta, ajustável à CI e a regressões. Antes de lançar próxima
 - 0.14.0: Fast Catalog — FTS em lotes de 10 mil na transação, paginação de IDs antes de junções, índices categoria/tipo, consulta de séries sem predicados opcionais OR e sem contagem desnecessária em favoritos. Novas medições de galeria e busca de séries, dois testes de regressão. Validar benchmark antes de quantificar ganho; sem alteração de esquema incompatível com backups anteriores.
 
 - 0.15.0: Purple Cinema UI — cartões proporcionais ao viewport, títulos longos em destaque, margens compactas, editor com rolagem, janela mínima 680×440 DIP e atalhos Ctrl+1 a Ctrl+5. Smoke em larguras lógicas 720/910/1366; não equivale a teste de DPI real. Validar CI e inspeção visual.
+
+- 0.16.0: watchdog de abertura/buffering e cancelamento de reconexão, retry manual após erro; três testes de política. Ensaio prolongado, redes reais e investigação de RAM permanecem pendentes.

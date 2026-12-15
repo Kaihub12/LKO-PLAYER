@@ -450,6 +450,7 @@
           <Border x:Name="PlayerHeader" DockPanel.Dock="Top" Background="{StaticResource ThemeSurface}" Padding="18,12" BorderBrush="{StaticResource ThemeLine}" BorderThickness="0,0,0,1">
             <StackPanel>
               <TextBlock x:Name="PlaybackStateLabel" Foreground="{StaticResource ThemeHighlight}" FontWeight="Bold" FontSize="11" Text="ABRINDO"/>
+              <Button x:Name="RetryPlayback" Visibility="Collapsed" Content="Tentar novamente" Click="OnRetryPlayback" HorizontalAlignment="Left" Margin="0,6,0,0"/>
               <TextBlock x:Name="PlayingTitle" TextTrimming="CharacterEllipsis" FontSize="20" FontWeight="SemiBold" Margin="0,4,0,0"/>
               <DockPanel x:Name="PlaybackEpgPanel" Visibility="Collapsed" Margin="0,6,0,0">
                 <Button DockPanel.Dock="Right" Content="Guia" Click="OnPlayingEpg" Style="{StaticResource Ghost}" Margin="8,0,0,0"/>
