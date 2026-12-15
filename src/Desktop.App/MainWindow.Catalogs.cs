@@ -95,6 +95,11 @@ public partial class MainWindow
 
     void OpenEditor(bool rename)
     {
+        if (_epgCancellation is not null)
+        {
+            Status.Text = "Conclua ou cancele a importação EPG antes de editar a lista.";
+            return;
+        }
         _mode = rename ? EditorMode.Rename : EditorMode.Import;
         EntryFields.Visibility = Visibility.Visible;
         DeleteList.Visibility = rename ? Visibility.Visible : Visibility.Collapsed;

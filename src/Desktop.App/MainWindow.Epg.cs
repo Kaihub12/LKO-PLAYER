@@ -17,16 +17,13 @@ public partial class MainWindow
             _epgCancellation.Cancel();
             return;
         }
-        var picker = new Microsoft.Win32.OpenFileDialog
-        {
-            Title = "Selecionar guia XMLTV autorizado",
-            Filter = "Guia XMLTV (*.xml;*.xmltv;*.gz)|*.xml;*.xmltv;*.gz",
-            CheckFileExists = true
-        };
-        if (picker.ShowDialog(this) != true) return;
+        var picker = new EpgSourceWindow { Owner = this };
+        if (picker.ShowDialog() != true) return;
+        var source = picker.TakeSource();
+        var remote = picker.Remote;
         var store = _store;
         var active = _active;
-        if (MessageBox.Show(this, $"Substituir a programação EPG de “{ActiveName}” pelo arquivo escolhido? A lista de canais será mantida.",
+        if (MessageBox.Show(this, $"Substituir a programação EPG de “{ActiveName}” pela fonte escolhida? A lista de canais será mantida.",
             "Importar EPG", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
             return;
         using var cancellation = new CancellationTokenSource();
@@ -35,29 +32,23 @@ public partial class MainWindow
         Status.Text = "Importando programação…";
         try
         {
-            var result = await Task.Run(() =>
-            {
-                using var file = File.OpenRead(picker.FileName);
-                if (file.Length > 50L * 1024 * 1024) throw new FormatException("Arquivo acima do limite de 50 MB.");
-                int first = file.ReadByte(), second = file.ReadByte();
-                file.Position = 0;
-                var guide = XmlTvParser.Parse(file, gzip: first == 0x1f && second == 0x8b,
-                    cancellationToken: cancellation.Token);
-                return store.ReplaceEpg(guide, DateTimeOffset.UtcNow, cancellation.Token);
-            });
+            var guide = remote
+                ? await EpgSourceLoader.LoadUrlAsync(source, cancellation.Token)
+                : await EpgSourceLoader.LoadFileAsync(source, cancellation.Token);
+            var result = await Task.Run(() => store.ReplaceEpg(guide, DateTimeOffset.UtcNow, cancellation.Token));
             if (!IsLoaded || _active != active || !ReferenceEquals(store, _store)) return;
             Status.Text = $"{result.Programmes:N0} programas importados.";
             MessageBox.Show(this, $"Canais no guia: {result.Channels:N0}\nProgramas: {result.Programmes:N0}\nRegistros inválidos: {result.Skipped:N0}\nFora do período: {result.OutsideWindow:N0}",
                 "Guia importado", MessageBoxButton.OK, MessageBoxImage.Information);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
             if (IsLoaded && ReferenceEquals(store, _store)) Status.Text = "Importação EPG cancelada.";
         }
-        catch (Exception)
+        catch (Exception error)
         {
             if (IsLoaded && ReferenceEquals(store, _store))
-                Status.Text = "Não foi possível importar o guia. Confira o formato, o tamanho e as datas. O guia anterior foi preservado.";
+                Status.Text = EpgSourceLoader.Describe(error) + " O guia anterior foi preservado.";
         }
         finally
         {
