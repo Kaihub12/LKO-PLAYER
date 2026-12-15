@@ -272,7 +272,7 @@ public sealed class VodCard : INotifyPropertyChanged
     public string Group => Movie?.Group ?? Series?.Group ?? "";
     public string KindLabel => Movie?.Kind switch { MediaKind.Live => "TV AO VIVO", MediaKind.Series => "EPISÓDIO", MediaKind.Unknown => "VÍDEO", _ => Movie is null ? "SÉRIE" : "FILME" };
     public double ProgressFraction => Movie?.Progress?.Fraction ?? 0;
-    public string Detail => Series is { } s ? $"{s.Seasons} temp. · {s.Episodes} ep." :
+    public string Detail => Series is { } s ? (s.Episodes == 0 ? "Consultar episódios" : $"{s.Seasons} temp. · {s.Episodes} ep.") :
         Movie?.Progress is { } progress ? $"Continuar · {progress.TimeLabel}" : IsFavorite ? "Favorito · Assistir" : "Assistir";
     ImageSource? _artwork;
     public ImageSource? Artwork

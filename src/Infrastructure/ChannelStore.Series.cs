@@ -72,25 +72,25 @@ public partial class ChannelStore
                 """ + (group.Length>0 ? " AND c.grp=$p1" : ""), (int)MediaKind.Series, group);
             ungrouped = Convert.ToInt64(count.ExecuteScalar());
         }
-        var from = favorites
-            ? """
-                FROM series_favorites sf CROSS JOIN series_episodes s ON s.series_title=sf.series_title
-                JOIN channels c ON c.id=s.channel_id AND c.grp=sf.grp
-                """
-            : """
-                FROM series_episodes s JOIN channels c ON c.id=s.channel_id
-                LEFT JOIN series_favorites sf ON sf.series_title=s.series_title AND sf.grp=c.grp
-                """;
         using var cmd = Cmd(db, """
-            SELECT s.series_title,c.grp,COUNT(*),COUNT(DISTINCT s.season),sf.series_title IS NOT NULL
-            """ + "\n" + from + "\n" + """
+            WITH titles AS (
+                SELECT s.series_title AS title,c.grp,s.normalized_title AS normalized,
+                    COUNT(*) AS episodes,COUNT(DISTINCT s.season) AS seasons
+                FROM series_episodes s JOIN channels c ON c.id=s.channel_id
+                GROUP BY s.series_title,c.grp
+                UNION ALL
+                SELECT title,grp,normalized,0,0 FROM deferred_series
+            )
+            SELECT t.title,t.grp,MAX(t.episodes),MAX(t.seasons),sf.series_title IS NOT NULL
+            FROM titles t LEFT JOIN series_favorites sf ON sf.series_title=t.title AND sf.grp=t.grp
             WHERE 1=1
-            """ + (normalized.Length>0 ? " AND instr(s.normalized_title,$p0)>0" : "") +
-            (group.Length>0 ? " AND c.grp=$p1" : "") + """
+            """ + (favorites ? " AND sf.series_title IS NOT NULL" : "") +
+            (normalized.Length>0 ? " AND instr(t.normalized,$p0)>0" : "") +
+            (group.Length>0 ? " AND t.grp=$p1" : "") + """
             
-            GROUP BY s.series_title,c.grp ORDER BY s.normalized_title,s.series_title,c.grp
+            GROUP BY t.title,t.grp ORDER BY t.normalized,t.title,t.grp
             LIMIT $p2 OFFSET $p3
-            """, normalized, group, SeriesPageSize+1, offset);
+            """,normalized,group,SeriesPageSize+1,offset);
         using var reader = cmd.ExecuteReader();
         List<SeriesTitle> rows = [];
         while (reader.Read())
@@ -111,7 +111,7 @@ public partial class ChannelStore
                 SELECT $p0,$p1 WHERE EXISTS (
                     SELECT 1 FROM series_episodes s JOIN channels c ON c.id=s.channel_id
                     WHERE s.series_title=$p0 AND c.grp=$p1
-                )
+                ) OR EXISTS (SELECT 1 FROM deferred_series WHERE title=$p0 AND grp=$p1)
                 """, title.Title, title.Group);
             cmd.ExecuteNonQuery();
         }

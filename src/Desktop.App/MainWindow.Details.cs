@@ -68,10 +68,16 @@ public partial class MainWindow
             if (card.Series is { } title)
             {
                 DetailInfo.Text = string.Join(" · ",new[]{title.Group,$"{title.Seasons} temporada(s)",$"{title.Episodes} episódio(s)"}.Where(x=>x.Length>0));
+                DetailFeedback.Text = "Consultando temporadas da série…";
+                using var seriesCancel = new CancellationTokenSource();
+                _detailInfoCancellation = seriesCancel;
+                try { await store.EnsureSeriesAsync(title,seriesCancel.Token); }
+                finally { if (ReferenceEquals(_detailInfoCancellation,seriesCancel)) _detailInfoCancellation = null; }
+                if (!DetailCurrent(seq)) return;
                 var seasons = await Task.Run(() => store.ReadSeasons(title));
                 if (!DetailCurrent(seq)) return;
                 DetailSeason.ItemsSource = seasons;
-                if (seasons.Count > 0) DetailSeason.SelectedIndex = 0;
+                if (seasons.Count > 0) { DetailSeason.SelectedIndex = 0; DetailInfo.Text = $"{title.Group} · {seasons.Count} temporada(s)"; }
                 else { DetailSynopsis.Text = ""; DetailFeedback.Text = "Nenhum episódio disponível."; }
             }
             else if (card.Movie is { } row)

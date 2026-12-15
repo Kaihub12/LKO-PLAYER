@@ -33,7 +33,10 @@ public partial class ChannelStore
             WHERE s.series_title=$p0 AND c.grp=$p1 AND c.artwork IS NOT NULL
             ORDER BY s.season,s.episode,c.id LIMIT 1
             """, title.Title, title.Group);
-        return DecodeArtwork(cmd.ExecuteScalar());
+        var value = cmd.ExecuteScalar();
+        if (value is byte[]) return DecodeArtwork(value);
+        using var basic = Cmd(db,"SELECT artwork FROM deferred_series WHERE title=$p0 AND grp=$p1 AND artwork IS NOT NULL LIMIT 1",title.Title,title.Group);
+        return DecodeArtwork(basic.ExecuteScalar());
     }
 
     string? DecodeArtwork(object? value) => value is byte[] bytes

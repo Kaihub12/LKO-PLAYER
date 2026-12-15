@@ -18,7 +18,7 @@
     <TextBlock Text="HTTP pode expor suas credenciais na rede. Use HTTPS sempre que disponível." TextWrapping="Wrap"
                Foreground="{StaticResource ThemeMuted}" FontSize="12" Margin="0,4,0,10"/>
     <CheckBox x:Name="NativeApi" Content="API nativa (JSON) — experimental" Foreground="{StaticResource ThemeInk}" Margin="0,0,0,5"/>
-    <TextBlock Text="Para importar mais rápido, deixe API nativa desmarcada: a exportação M3U evita uma consulta por série. A API nativa consulta episódios em até 3 pedidos simultâneos e ainda pode demorar. Use uma lista nova ao mudar de modo para preservar favoritos e progresso." TextWrapping="Wrap" Foreground="{StaticResource ThemeMuted}" FontSize="12" Margin="0,0,0,10"/>
+    <TextBlock Text="Para catálogo híbrido, marque Lembrar fonte na tela anterior e API nativa aqui. As séries aparecem antes dos episódios; abrir uma série tem prioridade. Sem lembrar a fonte, a importação continua completa. Use uma lista nova ao mudar de modo." TextWrapping="Wrap" Foreground="{StaticResource ThemeMuted}" FontSize="12" Margin="0,0,0,10"/>
     <TextBlock x:Name="Feedback" Foreground="{StaticResource ThemeHighlight}" TextWrapping="Wrap"/>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
       <Button Content="Cancelar" IsCancel="True" Margin="0,0,8,0"/>

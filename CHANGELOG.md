@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.21.0 — Catálogo híbrido Xtream (15/12/2026)
+
+- API nativa com fonte lembrada importa títulos de séries sem consultar episódios. SQLite mantém fila pendente, títulos, capas protegidas e estado de sincronização. Seleção tem faixa reservada e busca altera a ordem do próximo trabalho de fundo; pausa de fundo na reprodução.
+- Importação sem fonte lembrada e M3U mantêm o fluxo anterior. Migração v10 e restauração v9/v10; posição ausente temporariamente preservada. CI, benchmark e aceite real pendentes.
+
 ## 0.20.1 — Importação Xtream com concorrência limitada (15/12/2026)
 
 - Consulta de episódios em lotes de até três séries, preservando ordem, limite de catálogo e cancelamento.

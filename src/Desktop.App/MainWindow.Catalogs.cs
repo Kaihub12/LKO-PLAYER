@@ -407,7 +407,7 @@ public partial class MainWindow
                 ImportDetail.Text = "Consultando a API Xtream e organizando os conteúdos.";
             });
             var count = await Task.Run(() => store.ReplaceAsync(
-                XtreamApiSource.IsLocation(source) ? XtreamApiSource.StreamAsync(source,cancellation.Token,phase:phase) :
+                XtreamApiSource.IsLocation(source) ? XtreamApiSource.StreamAsync(source,cancellation.Token,phase:phase,deferredSeries:remember) :
                     SourceLoader.StreamAsync(source, cancellation.Token, bytes),
                 cancellation.Token, progress, finish, remember ? source : null), cancellation.Token);
             if (!IsLoaded) return;

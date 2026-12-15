@@ -104,3 +104,5 @@ Sequência proposta, ajustável à CI e a regressões. Antes de lançar próxima
 - 0.20.0: Release Readiness — teste nativo de cancelamento de reconexão ao trocar mídia, abertura do binário instalado, reconciliação de releases faltantes e matriz P0 em docs/ACCEPTANCE.md. Fim da implementação das dez entregas, não aceite estável. CI e hardware real pendentes; automação continua em pendências P0.
 
 - 0.20.1: reduzir latência da importação Xtream com lotes de três consultas de séries, contador e orientação de M3U. Validar CI e medição em fonte autorizada. Episódios sob demanda e métricas de fases continuam pendentes.
+
+- 0.21.0: catálogo híbrido de séries para API nativa com fonte lembrada. Validação CI e benchmark, busca global de títulos sem episódios, refinamento de preempção e cache durante reimportação pendentes.

@@ -51,6 +51,7 @@ public partial class ChannelStore
         MigrateArtwork(db);
         MigrateMetadata(db);
         MigrateCatalogSource(db);
+        MigrateDeferredSeries(db);
         Exec(db, "CREATE INDEX IF NOT EXISTS channels_group_kind ON channels(grp,media_kind,id); CREATE INDEX IF NOT EXISTS channels_group_id ON channels(grp,id)");
     }
 
@@ -114,25 +115,33 @@ public partial class ChannelStore
         using var insert = PrepareChannelInsert(db);
         using var episode = PrepareEpisodeInsert(db);
         var metadataCache = new ImportMetadataCache(_secret);
-        long id = 0;
+        long id = 0, count = 0;
+        bool deferred = false;
         await foreach (var ch in channels.WithCancellation(token).ConfigureAwait(false))
         {
             token.ThrowIfCancellationRequested();
-            InsertChannel(insert, episode, ++id, ch, metadataCache);
-            if (id % 2000 == 0) progress?.Report(id);
+            if (ch.Key.StartsWith("xtream|series-index|",StringComparison.Ordinal))
+            {
+                if (rememberedSource is null || !XtreamApiSource.IsLocation(rememberedSource))
+                    throw new FormatException("O catálogo híbrido exige fonte lembrada.");
+                InsertDeferredSeries(db,ch);
+                deferred = true;
+            }
+            else InsertChannel(insert, episode, ++id, ch, metadataCache);
+            if (++count % 2000 == 0) progress?.Report(count);
         }
-        if (id == 0) throw new FormatException("Nenhum canal válido encontrado.");
-        finalizing?.Report(id);
-        CompleteCatalog(db, token);
+        if (count == 0) throw new FormatException("Nenhum canal válido encontrado.");
+        finalizing?.Report(count);
+        CompleteCatalog(db, token, preserveMissingProgress: deferred);
         WriteCatalogSource(db, rememberedSource);
         token.ThrowIfCancellationRequested();
         tx.Commit();
-        return id;
+        return count;
     }
 
     static void ClearCatalog(SqliteConnection db)
     {
-        using var cmd = Cmd(db, "DELETE FROM series_episodes; DELETE FROM channels; DELETE FROM search");
+        using var cmd = Cmd(db, "DELETE FROM deferred_series; DELETE FROM series_episodes; DELETE FROM channels; DELETE FROM search");
         cmd.ExecuteNonQuery();
     }
 
@@ -180,7 +189,7 @@ public partial class ChannelStore
         }
     }
 
-    static void CompleteCatalog(SqliteConnection db, CancellationToken token)
+    static void CompleteCatalog(SqliteConnection db, CancellationToken token, bool preserveMissingProgress = false)
     {
         token.ThrowIfCancellationRequested();
         // Indexar FTS em lotes nativos, na mesma transação, sem parâmetros por item.
@@ -202,7 +211,9 @@ public partial class ChannelStore
         }
         token.ThrowIfCancellationRequested();
         // Os IDs mudam a cada importação. Só é seguro retomar uma chave ainda única.
-        using var cmd = Cmd(db, "DELETE FROM progress WHERE (SELECT COUNT(*) FROM channels WHERE key=progress.key) <> 1");
+        using var cmd = Cmd(db, preserveMissingProgress
+            ? "DELETE FROM progress WHERE (SELECT COUNT(*) FROM channels WHERE key=progress.key) > 1"
+            : "DELETE FROM progress WHERE (SELECT COUNT(*) FROM channels WHERE key=progress.key) <> 1");
         cmd.ExecuteNonQuery();
         token.ThrowIfCancellationRequested();
     }
@@ -289,7 +300,8 @@ public partial class ChannelStore
         // consulta channels_key, preservando duplicatas e ignorando itens removidos.
         using var cmd = Cmd(db, $"""
             WITH totals AS (
-                SELECT COUNT(*), COUNT(DISTINCT NULLIF(grp, '')),
+                SELECT COUNT(*) + (SELECT COUNT(*) FROM deferred_series WHERE done=0),
+                    (SELECT COUNT(DISTINCT grp) FROM (SELECT grp FROM channels WHERE grp<>'' UNION SELECT grp FROM deferred_series WHERE grp<>'')),
                     (SELECT COUNT(*) FROM favorites f CROSS JOIN channels c WHERE c.key = f.key),
                     (SELECT COUNT(*) FROM history h CROSS JOIN channels c WHERE c.key = h.key)
                 FROM channels
@@ -311,7 +323,7 @@ public partial class ChannelStore
     public List<string> Groups()
     {
         using var db = Open();
-        using var rCommand = Cmd(db, "SELECT DISTINCT grp FROM channels WHERE grp<>'' ORDER BY grp");
+        using var rCommand = Cmd(db, "SELECT grp FROM channels WHERE grp<>'' UNION SELECT grp FROM deferred_series WHERE grp<>'' ORDER BY grp");
         using var r = rCommand.ExecuteReader();
         var list = new List<string>();
         while (r.Read()) list.Add(r.GetString(0));

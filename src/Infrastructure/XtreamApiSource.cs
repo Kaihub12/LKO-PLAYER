@@ -115,7 +115,7 @@ public static partial class XtreamApiSource
 
     public static async IAsyncEnumerable<Channel> StreamAsync(string location,
         [EnumeratorCancellation] CancellationToken ct = default,
-        HttpClient? client = null, IProgress<string>? phase = null)
+        HttpClient? client = null, IProgress<string>? phase = null, bool deferredSeries = false)
     {
         var access = new Access(location);
         var http = client ?? Http;
@@ -156,6 +156,13 @@ public static partial class XtreamApiSource
                     yield return new Channel($"xtream|{prefix}|{id}",title,group,
                         access.Media(kind == MediaKind.Live ? "live" : "movie",id,ext),tvg,kind,
                         Artwork(item,access.Endpoint,"stream_icon","movie_image","cover_big","cover","poster","icon","logo","image"),Metadata(item));
+                    continue;
+                }
+                if (deferredSeries)
+                {
+                    if (++count > M3uParser.MaxItems) throw TooMany();
+                    yield return new Channel("xtream|series-index|" + Id(item,"series_id"),title,group,"","",
+                        MediaKind.Series,Artwork(item,access.Endpoint,"cover","cover_big","stream_icon","poster","movie_image","image"),Metadata(item));
                     continue;
                 }
                 pending.Add((item,title,group));
@@ -214,15 +221,26 @@ public static partial class XtreamApiSource
     static async Task<List<Channel>> ReadSeriesEpisodes(HttpClient http,Access access,
         JsonElement item,string title,string group,CancellationToken ct)
     {
+        return await ReadSeriesEpisodesCore(http,access,Id(item,"series_id"),title,group,
+            Artwork(item,access.Endpoint,"cover","cover_big","stream_icon","poster","movie_image","image"),Metadata(item),ct).ConfigureAwait(false);
+    }
+
+    internal static Task<List<Channel>> FetchSeriesEpisodesAsync(string location,string seriesId,string title,string group,
+        string artwork,ContentMetadata metadata,CancellationToken ct,HttpClient? client = null)
+    {
+        if (seriesId.Length is < 1 or > 19 || !seriesId.All(char.IsAsciiDigit)) throw new FormatException("Identificador inválido.");
+        return ReadSeriesEpisodesCore(client ?? Http,new Access(location),seriesId,title,group,artwork,metadata,ct);
+    }
+
+    static async Task<List<Channel>> ReadSeriesEpisodesCore(HttpClient http,Access access,string seriesId,
+        string title,string group,string artwork,ContentMetadata metadata,CancellationToken ct)
+    {
         List<Channel> rows = [];
-        var seriesId = Id(item,"series_id");
         using var details = await Document(http,access.Api("get_series_info",seriesId),DetailLimit,ct).ConfigureAwait(false);
         var root = details.RootElement;
         if (!root.TryGetProperty("episodes",out var seasons) ||
             seasons.ValueKind is not (JsonValueKind.Object or JsonValueKind.Array))
             throw new FormatException("Episódios ausentes na resposta Xtream.");
-        var artwork = Artwork(item,access.Endpoint,"cover","cover_big","stream_icon","poster","movie_image","image");
-        var metadata = Metadata(item);
         if (root.TryGetProperty("info",out var info))
         {
             if (Artwork(info,access.Endpoint,"cover","cover_big","stream_icon","poster","movie_image","image") is { Length: > 0 } cover) artwork = cover;

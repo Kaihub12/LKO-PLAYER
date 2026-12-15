@@ -46,6 +46,19 @@ public sealed class XtreamConcurrencyTests
     }
 
     [Fact]
+    public async Task Catalogo_basico_nao_consulta_episodios()
+    {
+        using var handler=new Fake();
+        using var client=new HttpClient(handler);
+        var source=XtreamApiSource.CreateLocation("https://example.test","u","p");
+        var rows=new List<Channel>();
+        await foreach(var row in XtreamApiSource.StreamAsync(source,client:client,deferredSeries:true)) rows.Add(row);
+        Assert.Empty(handler.Requested);
+        Assert.Equal(7,rows.Count);
+        Assert.All(rows,r=>Assert.StartsWith("xtream|series-index|",r.Key));
+    }
+
+    [Fact]
     public async Task Episodios_em_lotes_limitados_preservam_ordem()
     {
         using var handler=new Fake();

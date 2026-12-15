@@ -51,9 +51,10 @@ public partial class MainWindow : Window
         _playbackEpgTimer.Tick += (_, _) => UpdatePlaybackEpg();
         _engine.StateChanged += OnPlaybackState;
         _engine.BufferingChanged += OnBufferingChanged;
-        Loaded += (_, _) => { Video.MediaPlayer = _engine.Player; StartEpgTimer(); };
+        Loaded += (_, _) => { Video.MediaPlayer = _engine.Player; StartEpgTimer(); StartSeriesSync(); };
         Closed += (_, _) =>
         {
+            StopSeriesSync();
             CloseDetailsPage();
             CancelArtwork();
             StopPlaybackEpg();

@@ -90,7 +90,7 @@ public sealed partial class CatalogLibrary
                 original.Open();
                 BackupExec(original,"PRAGMA trusted_schema=OFF; PRAGMA query_only=ON");
                 if (Convert.ToInt64(BackupScalar(original,"PRAGMA application_id")) != BackupId ||
-                    Convert.ToInt64(BackupScalar(original,"PRAGMA user_version")) != 9)
+                    Convert.ToInt64(BackupScalar(original,"PRAGMA user_version")) is not (9 or 10))
                     throw new FormatException("Formato de backup incompatível.");
                 if (Convert.ToInt64(BackupScalar(original,"SELECT COUNT(*) FROM sqlite_schema WHERE type IN ('trigger','view')")) != 0)
                     throw new FormatException("Esquema de backup inválido.");
@@ -108,6 +108,9 @@ public sealed partial class CatalogLibrary
                     'epg_channels','epg_names','epg_programmes','epg_source','catalog_source')
                     """)) != 12)
                     throw new FormatException("Backup incompleto.");
+                if (Convert.ToInt64(BackupScalar(copy,"PRAGMA user_version")) == 10 &&
+                    Convert.ToInt64(BackupScalar(copy,"SELECT COUNT(*) FROM sqlite_schema WHERE type='table' AND name='deferred_series'")) != 1)
+                    throw new FormatException("Backup híbrido incompleto.");
                 BackupExec(copy,"DROP TABLE lko_backup_marker; PRAGMA application_id=0");
                 CheckIntegrity(copy);
             }
