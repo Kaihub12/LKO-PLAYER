@@ -9,7 +9,7 @@ public static partial class M3uParser
     public static List<Channel> Parse(TextReader reader)
     {
         var list = new List<Channel>();
-        string? name = null; string group = "", id = "";
+        string? name = null; string group = "", id = "", type = "";
         while (reader.ReadLine() is { } raw)
         {
             var line = raw.Trim();
@@ -25,6 +25,7 @@ public static partial class M3uParser
                 if (name.Length == 0) name = attrs.GetValueOrDefault("tvg-name", "Sem nome");
                 group = attrs.GetValueOrDefault("group-title", "");
                 id = attrs.GetValueOrDefault("tvg-id", "");
+                type = attrs.GetValueOrDefault("tvg-type", attrs.GetValueOrDefault("type", ""));
             }
             else if (line.StartsWith("#EXTGRP:")) group = line[8..].Trim();
             else if (line.Length > 0 && line[0] != '#' && name != null)
@@ -32,9 +33,9 @@ public static partial class M3uParser
                 if (IsAllowed(line))
                 {
                     if (list.Count >= MaxItems) throw new FormatException("A lista excede 100 mil itens.");
-                    list.Add(new($"{id}|{name}|{group}", name, group, line, id.Trim()));
+                    list.Add(new($"{id}|{name}|{group}", name, group, line, id.Trim(), MediaClassifier.Classify(group, line, type)));
                 }
-                name = null; group = id = "";
+                name = null; group = id = type = "";
             }
         }
         return list.Count > 0 ? list : throw new FormatException("Nenhum canal válido encontrado.");

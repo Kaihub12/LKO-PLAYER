@@ -2,7 +2,7 @@ using Core.Domain;
 using Microsoft.Data.Sqlite;
 namespace Infrastructure;
 
-public record ChannelRow(long Id, string Key, string Name, string Group, bool Favorite, PlaybackProgress? Progress = null, string TvgId = "")
+public record ChannelRow(long Id, string Key, string Name, string Group, bool Favorite, PlaybackProgress? Progress = null, string TvgId = "", MediaKind Kind = MediaKind.Unknown)
 {
     public string Label => (Favorite ? "★ " : "") + Name;
 }
@@ -14,7 +14,7 @@ public partial class ChannelStore
     // Dois canais podem ser abertos no mesmo milissegundo. O último registro vence.
     const string RecentOrder = " ORDER BY h.played_at DESC, h.rowid DESC, c.id";
     const string ChannelSelect = """
-        SELECT c.id, c.key, c.name, c.grp, f.key IS NOT NULL, p.position_ms, p.duration_ms, c.tvg_id
+        SELECT c.id, c.key, c.name, c.grp, f.key IS NOT NULL, p.position_ms, p.duration_ms, c.tvg_id, c.media_kind
         FROM channels c
         LEFT JOIN favorites f ON f.key = c.key
         LEFT JOIN progress p ON p.key = c.key
@@ -45,6 +45,7 @@ public partial class ChannelStore
             CREATE VIRTUAL TABLE IF NOT EXISTS search USING fts5(name, grp, tokenize='unicode61 remove_diacritics 2');
             """).ExecuteNonQuery();
         MigrateEpg(db);
+        MigrateMediaKind(db);
     }
 
     SqliteConnection Open() { var c = new SqliteConnection(_cs); c.Open(); return c; }
@@ -66,8 +67,8 @@ public partial class ChannelStore
         foreach (var ch in channels)
         {
             id++;
-            Cmd(db, "INSERT INTO channels(id,key,name,grp,url,tvg_id) VALUES($p0,$p1,$p2,$p3,$p4,$p5); INSERT INTO search(rowid,name,grp) VALUES($p0,$p2,$p3)",
-                id, ch.Key, ch.Name, ch.Group, _secret.Protect(ch.Url), ch.TvgId).ExecuteNonQuery();
+            Cmd(db, "INSERT INTO channels(id,key,name,grp,url,tvg_id,media_kind) VALUES($p0,$p1,$p2,$p3,$p4,$p5,$p6); INSERT INTO search(rowid,name,grp) VALUES($p0,$p2,$p3)",
+                id, ch.Key, ch.Name, ch.Group, _secret.Protect(ch.Url), ch.TvgId, (int)(ch.Kind == MediaKind.Unknown ? MediaClassifier.Classify(ch.Group, ch.Url) : ch.Kind)).ExecuteNonQuery();
         }
         // Os IDs mudam a cada importação. Só é seguro retomar uma chave ainda única.
         Cmd(db, "DELETE FROM progress WHERE (SELECT COUNT(*) FROM channels WHERE key=progress.key) <> 1")
@@ -80,9 +81,9 @@ public partial class ChannelStore
 
     static ChannelRow ReadRow(SqliteDataReader r, int first = 0) =>
         new(r.GetInt64(first), r.GetString(first + 1), r.GetString(first + 2), r.GetString(first + 3),
-            r.GetBoolean(first + 4), ReadProgress(r, first + 5), r.GetString(first + 7));
+            r.GetBoolean(first + 4), ReadProgress(r, first + 5), r.GetString(first + 7), (MediaKind)r.GetInt32(first + 8));
 
-    public List<ChannelRow> Search(string text, string group, bool favorites, int limit, bool recents = false, bool alphabetical = false)
+    public List<ChannelRow> Search(string text, string group, bool favorites, int limit, bool recents = false, bool alphabetical = false, MediaKind? kind = null)
     {
         var match = string.Join(" ", text.Split(' ', StringSplitOptions.RemoveEmptyEntries)
             .Select(w => $"\"{w.Replace("\"", "\"\"")}\"*"));
@@ -90,11 +91,12 @@ public partial class ChannelStore
         if (match.Length > 0) sql += " AND c.id IN (SELECT rowid FROM search WHERE search MATCH $p0)";
         if (group.Length > 0) sql += " AND c.grp=$p1";
         if (favorites) sql += " AND f.key IS NOT NULL";
+        if (kind is not null) sql += " AND c.media_kind=$p3";
         using var db = Open();
         db.CreateCollation("PTBR", (a, b) => string.Compare(a, b, true, System.Globalization.CultureInfo.GetCultureInfo("pt-BR")));
         var order = alphabetical ? " ORDER BY c.name COLLATE PTBR, c.id" :
             recents ? RecentOrder : " ORDER BY c.id";
-        using var r = Cmd(db, sql + order + " LIMIT $p2", match, group, limit).ExecuteReader();
+        using var r = Cmd(db, sql + order + " LIMIT $p2", match, group, limit, (int)(kind ?? MediaKind.Unknown)).ExecuteReader();
         var rows = new List<ChannelRow>();
         while (r.Read()) rows.Add(ReadRow(r));
         return rows;

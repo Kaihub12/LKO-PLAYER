@@ -95,3 +95,7 @@ Marque a opção de salvar fonte protegida ao importar um endereço remoto para 
 ### Guia de TV multicanal
 
 Abra **Guia de TV** na navegação lateral para comparar canais da lista ativa em uma linha do tempo de três horas. Filtre por nome, categoria e favoritos, navegue entre períodos e páginas de 20 canais. Selecione um bloco para consultar seus horários e descrição. Sobreposições ficam em faixas separadas; canais sem associação ou ambíguos não exibem programas inventados. Cada canal tem até 50 programas por página da grade; o EPG individual continua disponível para casos acima do limite.
+
+### TV, filmes e séries
+
+A navegação lateral separa TV ao vivo, filmes, séries e itens sem classificação. A busca, categoria, favoritos e recentes podem ser combinados com o tipo. A classificação usa metadados explícitos M3U, convenções de caminho e palavras reconhecidas nas categorias; não usa parâmetros da URL. Itens ambíguos permanecem acessíveis em Todos os conteúdos e Sem classificação. Bancos antigos são migrados pelas categorias sem ler URLs; reimporte para aproveitar metadados e caminhos. Episódios ainda são itens individuais: agrupamento por temporada e metadados enriquecidos ficam pendentes.

@@ -28,6 +28,7 @@ public partial class MainWindow : Window
     readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(250) };
     int _limit = 200, _seq;
     bool _ready, _full;
+    MediaKind? _mediaKind;
     bool IsWatching => PlayerPane.Visibility == Visibility.Visible;
     ChannelRow? _lastPlayed;
 
@@ -92,6 +93,7 @@ public partial class MainWindow : Window
     void ResetFilters(string filter = "all")
     {
         _ready = false;
+        _mediaKind = filter switch { "live" => MediaKind.Live, "movies" => MediaKind.Movie, "series" => MediaKind.Series, "unknown" => MediaKind.Unknown, _ => null };
         Query.Clear();
         _timer.Stop();
         Groups.SelectedIndex = 0;
@@ -104,7 +106,7 @@ public partial class MainWindow : Window
     void Highlight(Button selected, string title)
     {
         PageTitle.Text = title;
-        foreach (var button in new[] { HomeNav, ChannelsNav, FavoritesNav, RecentNav })
+        foreach (var button in new[] { HomeNav, ChannelsNav, LiveNav, MoviesNav, SeriesNav, UnknownNav, FavoritesNav, RecentNav })
             button.Style = (Style)FindResource(button == selected ? "ActiveNav" : "Nav");
     }
 
@@ -185,13 +187,22 @@ public partial class MainWindow : Window
         var (fav, recent) = (OnlyFavorites.IsChecked == true, OnlyRecent.IsChecked == true);
         Home.Visibility = Visibility.Collapsed;
         Browser.Visibility = Visibility.Visible;
-        Highlight(recent ? RecentNav : fav ? FavoritesNav : ChannelsNav,
-            recent && fav ? "Favoritos recentes" : recent ? "Recentes" : fav ? "Favoritos" : "Canais");
+        var kind = _mediaKind;
+        var (section, sectionTitle) = kind switch
+        {
+            MediaKind.Live => (LiveNav, "TV ao vivo"),
+            MediaKind.Movie => (MoviesNav, "Filmes"),
+            MediaKind.Series => (SeriesNav, "Séries"),
+            MediaKind.Unknown => (UnknownNav, "Sem classificação"),
+            _ => (ChannelsNav, "Todos os conteúdos")
+        };
+        Highlight(kind is not null ? section : recent ? RecentNav : fav ? FavoritesNav : ChannelsNav,
+            kind is not null ? sectionTitle : recent && fav ? "Favoritos recentes" : recent ? "Recentes" : fav ? "Favoritos" : sectionTitle);
         ClearHistory.Visibility = recent ? Visibility.Visible : Visibility.Collapsed;
         if (!IsWatching) Status.Text = "";
         try
         {
-            var rows = await Task.Run(() => store.Search(text, group, fav, limit + 1, recent, alphabetical));
+            var rows = await Task.Run(() => store.Search(text, group, fav, limit + 1, recent, alphabetical, kind));
             if (seq != _seq) return;
             bool hasMore = rows.Count > limit;
             if (hasMore) rows.RemoveAt(limit);
@@ -205,17 +216,17 @@ public partial class MainWindow : Window
             }
             More.Visibility = hasMore ? Visibility.Visible : Visibility.Collapsed;
             Empty.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-            Results.Text = hasMore ? $"{limit:N0} canais exibidos" : CountLabel(rows.Count, "canal", "canais");
+            Results.Text = hasMore ? $"{limit:N0} itens exibidos" : CountLabel(rows.Count, "item", "itens");
             if (rows.Count != 0) return;
 
-            var searching = group.Length > 0 || !string.IsNullOrWhiteSpace(text) || (fav && recent);
+            var searching = kind is not null || group.Length > 0 || !string.IsNullOrWhiteSpace(text) || (fav && recent);
             var import = !searching && !fav && !recent && !IsWatching;
             EmptyTitle.Text = searching ? "Nenhum resultado" : fav ? "Sem favoritos" : recent ? "Sem canais recentes" : "Sua lista está vazia";
             EmptyBody.Text = searching ? "Tente outra busca ou remova os filtros."
                 : fav ? "Use a estrela ao lado de um canal para salvá-lo aqui."
                 : recent ? "Os canais que você abrir aparecerão aqui."
                 : "Importe uma lista M3U para ver os canais.";
-            EmptyAction.Content = import ? "Importar lista" : "Ver todos os canais";
+            EmptyAction.Content = import ? "Importar lista" : "Ver todos os conteúdos";
             EmptyAction.Tag = import ? "import" : "all";
         }
         catch (Exception) { if (seq == _seq) Status.Text = "Não foi possível buscar os canais."; }

@@ -35,12 +35,16 @@
                   <TextBlock Text="Início"/>
                 </StackPanel>
               </Button>
-              <Button x:Name="ChannelsNav" Style="{StaticResource Nav}" Tag="all" Click="OnShortcut" AutomationProperties.Name="Canais">
+              <Button x:Name="ChannelsNav" Style="{StaticResource Nav}" Tag="all" Click="OnShortcut" AutomationProperties.Name="Todos os conteúdos">
                 <StackPanel Orientation="Horizontal">
                   <Path Style="{StaticResource Icon}" Data="{StaticResource TvIcon}"/>
-                  <TextBlock Text="Canais"/>
+                  <TextBlock Text="Todos os conteúdos"/>
                 </StackPanel>
               </Button>
+              <Button x:Name="LiveNav" Style="{StaticResource Nav}" Tag="live" Click="OnShortcut" Content="TV ao vivo"/>
+              <Button x:Name="MoviesNav" Style="{StaticResource Nav}" Tag="movies" Click="OnShortcut" Content="Filmes"/>
+              <Button x:Name="SeriesNav" Style="{StaticResource Nav}" Tag="series" Click="OnShortcut" Content="Séries"/>
+              <Button x:Name="UnknownNav" Style="{StaticResource Nav}" Tag="unknown" Click="OnShortcut" Content="Sem classificação"/>
               <Button Style="{StaticResource Nav}" Click="OnEpgGrid" Content="Guia de TV" AutomationProperties.Name="Guia de programação multicanal"/>
               <Button x:Name="FavoritesNav" Style="{StaticResource Nav}" Tag="favorites" Click="OnShortcut" AutomationProperties.Name="Favoritos">
                 <StackPanel Orientation="Horizontal">
