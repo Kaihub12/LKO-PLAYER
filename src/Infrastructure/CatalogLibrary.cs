@@ -12,6 +12,28 @@ public sealed class CatalogLibrary(string folder, ISecretProtector protector)
         return new ChannelStore(Path.Combine(folder, file), protector);
     }
 
+    string LabelPath(int number) => Path.Combine(folder, $"lista-{number}.nome");
+
+    public string Label(int number)
+    {
+        var path = LabelPath(number);
+        try
+        {
+            if (File.Exists(path)) return $"{number} · {File.ReadAllText(path)}";
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+        return $"Lista {number}";
+    }
+
+    public void Rename(int number, string name)
+    {
+        name = name.Trim();
+        if (name.Length is 0 or > 40 || name.Any(char.IsControl) || name.Contains("://"))
+            throw new ArgumentException("Nome inválido.");
+        File.WriteAllText(LabelPath(number), name);
+    }
+
     public List<int> Numbers()
     {
         var result = new SortedSet<int> { 1 };

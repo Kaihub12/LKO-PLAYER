@@ -7,6 +7,7 @@
       <StackPanel DockPanel.Dock="Top">
         <DockPanel Margin="0,0,0,8">
           <Button DockPanel.Dock="Right" x:Name="NewCatalog" Content="+ Nova lista" Click="OnNewCatalog" Padding="8,2" Margin="6,0,0,0"/>
+          <Button DockPanel.Dock="Right" Content="Renomear" Click="OnRename" Padding="5,2" Margin="5,0,0,0"/>
           <ComboBox x:Name="Catalogs" SelectionChanged="OnCatalog" AutomationProperties.Name="Lista ativa"/>
         </DockPanel>
         <TextBlock Text="Fonte autorizada (URL ou arquivo M3U)" Foreground="White"/>

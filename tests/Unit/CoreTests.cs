@@ -71,6 +71,21 @@ public class CoreTests
         finally { folder.Delete(true); }
     }
 
+    [Fact]
+    public void Nome_local_persiste_sem_alterar_outras_listas()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            var library = new CatalogLibrary(dir.FullName, new Plain());
+            library.Rename(2, " Esportes ");
+            Assert.Throws<ArgumentException>(() => library.Rename(2, "https://example.test"));
+            Assert.Equal("2 · Esportes", new CatalogLibrary(dir.FullName, new Plain()).Label(2));
+            Assert.Equal("Lista 1", library.Label(1));
+        }
+        finally { dir.Delete(true); }
+    }
+
     static List<Channel> Parse(string s) => M3uParser.Parse(new StringReader(s));
 
     [Fact]

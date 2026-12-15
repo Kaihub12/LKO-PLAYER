@@ -53,7 +53,21 @@ public partial class MainWindow : Window
     }
 
     void AddCatalog(int number) =>
-        Catalogs.Items.Add(new ComboBoxItem { Content = $"Lista {number}", Tag = number });
+        Catalogs.Items.Add(new ComboBoxItem { Content = _library.Label(number), Tag = number });
+
+    void OnRename(object sender, RoutedEventArgs e)
+    {
+        var name = Microsoft.VisualBasic.Interaction.InputBox(
+            "Nome local de até 40 caracteres. Não inclua dados de acesso.", $"Renomear lista {_active}");
+        if (name.Length == 0) return;
+        try
+        {
+            _library.Rename(_active, name);
+            ((ComboBoxItem)Catalogs.SelectedItem).Content = _library.Label(_active);
+        }
+        catch (ArgumentException) { Status.Text = "Informe um nome de até 40 caracteres, sem endereço."; }
+        catch (Exception) { Status.Text = "Não foi possível salvar o nome."; }
+    }
 
     void OnNewCatalog(object sender, RoutedEventArgs e)
     {
