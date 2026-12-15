@@ -9,5 +9,26 @@ jobs:
         with: { dotnet-version: 10.0.x }
       - run: dotnet test tests/Unit
       - run: dotnet publish src/Desktop.App -c Release -r win-x64 --self-contained -o out
+      - name: Verificar abertura do pacote Windows x64
+        shell: pwsh
+        timeout-minutes: 2
+        run: |
+          Copy-Item Abrir.cmd out/
+          $app = Start-Process -FilePath (Resolve-Path out/Desktop.App.exe).Path -WorkingDirectory out -PassThru
+          try {
+            $deadline = (Get-Date).AddSeconds(45)
+            do {
+              Start-Sleep -Milliseconds 500
+              $app.Refresh()
+              if ($app.HasExited) { throw "O aplicativo encerrou durante o início." }
+              if ($app.MainWindowTitle -eq 'LKO PLAYER' -and $app.Responding) { break }
+              if ((Get-Date) -ge $deadline) { throw "A janela inicial não respondeu." }
+            } while ($true)
+            if (!$app.CloseMainWindow() -or !$app.WaitForExit(15000) -or $app.ExitCode -ne 0) {
+              throw "Falha ao fechar a janela."
+            }
+          } finally {
+            if (!$app.HasExited) { $app.Kill() }
+          }
       - uses: actions/upload-artifact@v4
         with: { name: "iptv-${{ github.sha }}", path: out }

@@ -11,3 +11,9 @@ visual básico.
 
 **Próximas tarefas:** 1) verificar publicação pelo CI Windows; 2) testar reprodução real; 3) excluir listas com confirmação; 4) validar os novos diálogos no Windows;
 5) continuar assistindo e progresso de VOD; 6) EPG, filmes e séries; 7) painel e instalador.
+
+## Inicialização no Windows
+
+- Adicionado Abrir.cmd para detectar SDK antigo e oferecer instalação via WinGet com confirmação. O pacote do CI inclui o iniciador e abre diretamente o executável.
+- No Linux, os 17 testes passaram e a publicação Release autônoma win-x64 terminou com sucesso. Verificada a presença de Desktop.App.exe, CoreCLR, SQLite e LibVLC x64.
+- O GitHub não retornou execuções para dcb60f0. O novo fluxo verifica abertura, resposta e encerramento da janela antes de disponibilizar o artefato. Ainda falta confirmar o resultado no Windows, testar o iniciador em um PC com SDK 8 e reproduzir mídia real.

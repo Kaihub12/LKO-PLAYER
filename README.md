@@ -1,6 +1,18 @@
 # LKO PLAYER para Windows
 Reprodutor para Windows de fontes **autorizadas**. Não fornece canais nem listas.
 
+## Abrir no Windows x64
+
+Na pasta do repositório, execute no PowerShell:
+
+```powershell
+git pull --ff-only; if ($LASTEXITCODE -eq 0) { .\Abrir.cmd }
+```
+
+Também é possível clicar duas vezes em **Abrir.cmd**. Se o SDK ativo for antigo (erro NETSDK1045), o iniciador oferece a instalação do SDK .NET 10 x64 pelo WinGet. Confirme com **S** para instalar. O .NET 8 pode continuar instalado.
+
+Para usar sem compilar, procure uma execução bem-sucedida de **build** na [página de Actions](https://github.com/Kaihub12/LKO-PLAYER/actions/workflows/build.yml). Com uma conta GitHub conectada, baixe o artefato `iptv-…`, extraia o ZIP inteiro e abra **Desktop.App.exe**. Esse pacote inclui o runtime do .NET. A disponibilidade depende da conclusão e retenção dos artefatos.
+
 ## Início
 
 A tela inicial mostra a lista ativa, o número de canais exibidos e as categorias disponíveis. Selecione **Canais** para limpar os filtros, **Favoritos** para ver os canais marcados ou **Recentes** para consultar o histórico. Dê dois cliques em um canal para assistir. **Parar** retorna ao início.
