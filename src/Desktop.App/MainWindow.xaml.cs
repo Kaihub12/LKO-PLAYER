@@ -34,6 +34,7 @@ public partial class MainWindow : Window
         var numbers = _library.Numbers();
         _active = numbers[0];
         _store = _library.Open(_active);
+        _posterScan.Tick += (_, _) => ScanPosterViewport();
         InitializeComponent();
         ApplyPerformanceMode();
         _sleep.Tick += (_, _) =>

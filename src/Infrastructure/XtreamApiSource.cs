@@ -228,6 +228,8 @@ public static class XtreamApiSource
         response.EnsureSuccessStatusCode();
         if (response.Content.Headers.ContentLength > ListLimit) throw new FormatException("Resposta Xtream muito grande.");
         await using var raw = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
+        // O tempo de consulta de cada série e a gravação no SQLite não contam como inatividade de rede.
+        timeout.CancelAfter(Timeout.InfiniteTimeSpan);
         using var input = new LimitedStream(raw,ListLimit);
         await foreach (var element in JsonSerializer.DeserializeAsyncEnumerable<JsonElement>(input,cancellationToken:timeout.Token).ConfigureAwait(false))
             yield return element;
@@ -247,8 +249,12 @@ public static class XtreamApiSource
         public override long Length => throw new NotSupportedException();
         public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
         public override int Read(byte[] buffer,int offset,int count) => Count(source.Read(buffer,offset,count));
-        public override async ValueTask<int> ReadAsync(Memory<byte> buffer,CancellationToken ct = default) =>
-            Count(await source.ReadAsync(buffer,ct).ConfigureAwait(false));
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer,CancellationToken ct = default)
+        {
+            using var idle = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            idle.CancelAfter(TimeSpan.FromMinutes(2));
+            return Count(await source.ReadAsync(buffer,idle.Token).ConfigureAwait(false));
+        }
         public override Task<int> ReadAsync(byte[] buffer,int offset,int count,CancellationToken ct) =>
             ReadAsync(buffer.AsMemory(offset,count),ct).AsTask();
         public override void Flush() => throw new NotSupportedException();

@@ -18,6 +18,8 @@ static class PosterLoader
     public static string Diagnostics => $"Nesta sessão: {Interlocked.Read(ref _loaded)} downloads; {Interlocked.Read(ref _missing)} sem endereço; {Interlocked.Read(ref _blocked)} bloqueadas; {Interlocked.Read(ref _network)} falhas de rede; {Interlocked.Read(ref _invalid)} imagens inválidas. Contagem de tentativas, não de títulos únicos.";
     static readonly BoundedLruCache<ImageSource> Cache = new(new PerformanceMode(false).ArtworkCacheBytes);
     static readonly SemaphoreSlim Slots = new(3, 3);
+    // Faixas fixas: a mesma chave não faz dois downloads simultâneos, sem dicionário crescente.
+    static readonly SemaphoreSlim[] KeySlots = Enumerable.Range(0,64).Select(_=>new SemaphoreSlim(1,1)).ToArray();
     static readonly object CacheGate = new();
     static ArtworkDiskCache? Disk;
     public static long CacheBytes => Cache.Used;
@@ -60,11 +62,13 @@ static class PosterLoader
         string key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(url + "\n" + dimension)));
         token.ThrowIfCancellationRequested();
         if (Cache.TryGet(key, out var cached)) return cached;
-        bool eco = Economy;
-        if (eco) await EcoSlot.WaitAsync(token).ConfigureAwait(false);
-        bool slot = false;
+        var keySlot = KeySlots[Convert.ToInt32(key[..2],16) % KeySlots.Length];
+        await keySlot.WaitAsync(token).ConfigureAwait(false);
+        bool slot = false, ecoSlot = false;
         try
         {
+            if (Cache.TryGet(key,out cached)) return cached;
+            if (Economy) { await EcoSlot.WaitAsync(token).ConfigureAwait(false); ecoSlot = true; }
             await Slots.WaitAsync(token).ConfigureAwait(false);
             slot = true;
             if (Cache.TryGet(key, out cached)) return cached;
@@ -108,7 +112,7 @@ static class PosterLoader
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
         catch (Exception) { Interlocked.Increment(ref _network); return null; } // Não exibir URL nem mensagens de transporte.
-        finally { if (slot) Slots.Release(); if (eco) EcoSlot.Release(); }
+        finally { if (slot) Slots.Release(); if (ecoSlot) EcoSlot.Release(); keySlot.Release(); }
     }
 
     static async Task<HttpResponseMessage?> GetImage(Uri address,bool allowHttp,CancellationToken token)

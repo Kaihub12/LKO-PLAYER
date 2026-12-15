@@ -74,7 +74,7 @@
             </Grid>
           </DockPanel>
           <Grid>
-            <ScrollViewer x:Name="Home" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <ScrollViewer x:Name="Home" ScrollChanged="OnArtworkScrollChanged" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
               <StackPanel MaxWidth="1420">
                 <Border CornerRadius="18" Background="{StaticResource Horizon}" Padding="32,30" MinHeight="292">
                   <Grid>
@@ -152,7 +152,7 @@
                                             <TextBlock Text="▷" FontSize="32" Foreground="{StaticResource ThemeHighlight}" HorizontalAlignment="Center"/>
                                             <TextBlock Text="{Binding KindLabel}" FontSize="10" Foreground="{StaticResource ThemeMuted}"/>
                                           </StackPanel>
-                                          <Image Source="{Binding Artwork}" Stretch="Uniform"/>
+                                          <Image Source="{Binding Artwork}" Stretch="Uniform" Loaded="OnPosterArtworkLoaded" Unloaded="OnPosterArtworkUnloaded" DataContextChanged="OnPosterArtworkChanged" IsVisibleChanged="OnPosterArtworkVisible"/>
                                         </Grid>
                                       </Border>
                                       <TextBlock Text="{Binding Title}" FontSize="13" Foreground="{StaticResource ThemeInk}" TextTrimming="CharacterEllipsis" Margin="0,8,0,0" ToolTip="{Binding Title}"/>
@@ -227,7 +227,7 @@
                            ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
                            ScrollViewer.CanContentScroll="True" VirtualizingPanel.IsVirtualizing="True"
                            VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel"
-                           SizeChanged="OnPosterGallerySizeChanged" AutomationProperties.Name="Galeria de conteúdos">
+                           SizeChanged="OnPosterGallerySizeChanged" ScrollViewer.ScrollChanged="OnArtworkScrollChanged" AutomationProperties.Name="Galeria de conteúdos">
                     <ListBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate></ListBox.ItemsPanel>
                     <ListBox.ItemContainerStyle>
                       <Style TargetType="ListBoxItem">

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0 — Viewport e desempenho (15/12/2026)
+
+- Capas da home e galeria consultadas apenas quando intersectam as áreas visíveis, com cancelamento e fila limitada; destaque prioritário.
+- Faixas de exclusão de download por chave, reutilizando o cache existente; progresso por fase Xtream e timeout de inatividade de leitura separado do processamento.
+- Sete casos de geometria de viewport. CI pendente; sem benchmark visual ou teste real de provedor.
+
 ## 0.6.0 — Xtream Native experimental (15/12/2026)
 
 - Modo JSON opcional com autenticação, categorias, TV, filmes e episódios; mantém exportação M3U Plus.

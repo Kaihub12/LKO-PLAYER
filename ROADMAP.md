@@ -57,3 +57,5 @@ Validar todos os itens P0 aplicáveis, inclusive execução e reprodução real 
 - 0.5.0: entrada Xtream via exportação M3U Plus, importação transacional existente e capas da galeria por contêiner realizado. Cache em disco reutiliza a miniatura PNG sanitizada. Validar CI, fontes autorizadas e inspeção WPF. API JSON nativa, metadados detalhados, carregamento por viewport na home e medições comparáveis continuam pendentes.
 
 - 0.6.0: modo Xtream JSON experimental com autenticação, categorias, TV, filmes e episódios por série. M3U mantido. Validação real, atualização incremental, detalhes VOD completos, formatos alternativos de servidor e latência de séries pendentes. Próximos: viewport na home, cache e interface.
+
+- 0.7.0: viewport real na home e galeria, cancelamento de capas fora da tela, exclusão por chave e progresso por fase Xtream. Validar WPF, desempenho e redes reais; não confundir limite do cache com RAM total da UI.

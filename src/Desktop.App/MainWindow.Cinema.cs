@@ -60,40 +60,30 @@ public partial class MainWindow
             else if (last is null) HeroBody.Text = featured.Group;
         }
 
+        // A capa do destaque tem prioridade; prateleiras usam apenas o viewport.
+        if (_heroCard is not { } hero) return;
         using var cancellation = new CancellationTokenSource();
         _homeArtworkCancellation = cancellation;
         var mode = _performance;
         try
         {
-            var cards = data.Shelves.SelectMany(s => s.Cards).ToList();
-            if (_heroCard is { } hero) cards.Insert(0, hero);
-            // Prateleiras limitadas: até 72 cartões e destaque, incluindo TV.
-            foreach (var batch in cards.Chunk(mode.ArtworkConcurrency))
+            var image = await Task.Run(async () =>
             {
-                var images = await Task.WhenAll(batch.Select(card => Task.Run(async () =>
-                {
-                    try
-                    {
-                        var address = card.Movie is { } movie ? store.ArtworkFor(movie) :
-                            card.Series is { } series ? store.ArtworkFor(series) : null;
-                        return await PosterLoader.LoadAsync(address, cancellation.Token,
-                            mode.ArtworkMaxDimension, mode.AutomaticArtwork).ConfigureAwait(false);
-                    }
-                    catch (OperationCanceledException) { throw; }
-                    catch (Exception) { return null; }
-                }, cancellation.Token)));
-                if (cancellation.IsCancellationRequested || !HomeCurrent(store, seq)) return;
-                for (int i = 0; i < batch.Length; i++)
-                {
-                    batch[i].Artwork = images[i];
-                    if (ReferenceEquals(batch[i], _heroCard)) HeroArtwork.Source = images[i];
-                }
+                var address = hero.Movie is { } movie ? store.ArtworkFor(movie) : null;
+                return await PosterLoader.LoadAsync(address,cancellation.Token,mode.ArtworkMaxDimension,
+                    mode.AutomaticArtwork).ConfigureAwait(false);
+            },cancellation.Token);
+            if (!cancellation.IsCancellationRequested && HomeCurrent(store,seq) && ReferenceEquals(_heroCard,hero))
+            {
+                hero.Artwork = image;
+                HeroArtwork.Source = image;
             }
         }
         catch (OperationCanceledException) { }
+        catch (Exception) { }
         finally
         {
-            if (ReferenceEquals(_homeArtworkCancellation, cancellation)) _homeArtworkCancellation = null;
+            if (ReferenceEquals(_homeArtworkCancellation,cancellation)) _homeArtworkCancellation = null;
         }
     }
 

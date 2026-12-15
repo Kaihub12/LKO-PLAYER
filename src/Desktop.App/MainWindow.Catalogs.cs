@@ -387,7 +387,15 @@ public partial class MainWindow
                 ImportBar.IsIndeterminate = true;
                 ImportDetail.Text = "Conferindo posições salvas e confirmando a transação.";
             });
-            var count = await Task.Run(() => store.ReplaceAsync(SourceLoader.StreamAsync(source, cancellation.Token, bytes),
+            var phase = new Progress<string>(message =>
+            {
+                if (!IsCurrent() || finalizing) return;
+                ImportPhase.Text = message;
+                ImportDetail.Text = "Consultando a API Xtream e organizando os conteúdos.";
+            });
+            var count = await Task.Run(() => store.ReplaceAsync(
+                XtreamApiSource.IsLocation(source) ? XtreamApiSource.StreamAsync(source,cancellation.Token,phase:phase) :
+                    SourceLoader.StreamAsync(source, cancellation.Token, bytes),
                 cancellation.Token, progress, finish, remember ? source : null), cancellation.Token);
             if (!IsLoaded) return;
             CloseEditor();

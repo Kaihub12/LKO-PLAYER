@@ -208,6 +208,7 @@ public partial class MainWindow
     void CancelArtwork()
     {
         CancelHomeArtwork();
+        CancelViewportArtwork();
         _artworkCancellation?.Cancel();
         _artworkCancellation = null;
     }
@@ -267,6 +268,7 @@ public partial class MainWindow
             {
                 _artworkCancellation = null;
                 LoadArtwork.IsEnabled = true;
+                SchedulePosterScan();
             }
         }
     }
