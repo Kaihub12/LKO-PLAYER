@@ -1,9 +1,11 @@
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Threading;
 using Core.Domain;
 using Infrastructure;
@@ -26,6 +28,8 @@ public partial class MainWindow : Window
     readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(250) };
     int _limit = 200, _seq;
     bool _ready, _full;
+    bool IsWatching => PlayerPane.Visibility == Visibility.Visible;
+    ChannelRow? _lastPlayed;
 
     public MainWindow()
     {
@@ -42,290 +46,191 @@ public partial class MainWindow : Window
             Status.Text = "Temporizador encerrado.";
         };
         _timer.Tick += (_, _) => { _timer.Stop(); _limit = 200; Refresh(); };
-        _engine.StateChanged += s => Status.Text = s switch
-        {
-            PlaybackState.Opening => "Abrindo…",
-            PlaybackState.Playing => "Reproduzindo",
-            PlaybackState.Paused => "Pausado",
-            PlaybackState.Reconnecting => "Conexão interrompida. Reconectando…",
-            PlaybackState.Error => "Não foi possível reproduzir (servidor, acesso ou formato).",
-            _ => ""
-        };
+        _engine.StateChanged += OnPlaybackState;
         Loaded += (_, _) => Video.MediaPlayer = _engine.Player;
-        Closed += (_, _) => { _sleep.Stop(); Video.MediaPlayer = null; _engine.Dispose(); };
+        Closed += (_, _) =>
+        {
+            ++_seq;
+            _timer.Stop();
+            _sleep.Stop();
+            _engine.StateChanged -= OnPlaybackState;
+            Video.MediaPlayer = null;
+            _engine.Dispose();
+        };
         PreviewKeyDown += OnKey;
         foreach (var n in _library.Numbers()) AddCatalog(n);
         Catalogs.SelectedIndex = 0;
         LoadGroups();
     }
 
-    void AddCatalog(int number) =>
-        Catalogs.Items.Add(new ComboBoxItem { Content = _library.Label(number), Tag = number });
+    [DllImport("dwmapi.dll")]
+    static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
 
-    void OnRename(object sender, RoutedEventArgs e)
+    protected override void OnSourceInitialized(EventArgs e)
     {
-        var name = Microsoft.VisualBasic.Interaction.InputBox(
-            "Nome local de até 40 caracteres. Não inclua dados de acesso.", $"Renomear lista {_active}");
-        if (name.Length == 0) return;
-        try
-        {
-            _library.Rename(_active, name);
-            ((ComboBoxItem)Catalogs.SelectedItem).Content = _library.Label(_active);
-            HomeTitle.Text = _library.Label(_active);
-        }
-        catch (ArgumentException) { Status.Text = "Informe um nome de até 40 caracteres, sem endereço."; }
-        catch (Exception) { Status.Text = "Não foi possível salvar o nome."; }
-    }
-
-    void OnNewCatalog(object sender, RoutedEventArgs e)
-    {
-        var number = _library.Numbers().Max() + 1;
-        AddCatalog(number);
-        Catalogs.SelectedIndex = Catalogs.Items.Count - 1;
-        if (_active != number) Catalogs.Items.RemoveAt(Catalogs.Items.Count - 1);
-    }
-
-    void OnCatalog(object sender, SelectionChangedEventArgs e)
-    {
-        if (Catalogs.SelectedItem is not ComboBoxItem { Tag: int number } || number == _active) return;
-        ChannelStore next;
-        List<string> groups;
-        try
-        {
-            next = _library.Open(number);
-            groups = next.Groups();
-        }
-        catch (Exception)
-        {
-            Catalogs.SelectedItem = Catalogs.Items.Cast<ComboBoxItem>().First(i => (int)i.Tag == _active);
-            Status.Text = "Não foi possível abrir a lista selecionada.";
-            return;
-        }
-        ShowHome();
-        _store = next;
-        _active = number;
-        Source.Clear();
-        Query.Clear();
-        _timer.Stop();
-        OnlyRecent.IsChecked = OnlyFavorites.IsChecked = false;
-        Status.Text = $"Lista {number} selecionada.";
-        LoadGroups(groups);
+        base.OnSourceInitialized(e);
+        if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041) || SystemParameters.HighContrast) return;
+        int dark = 1;
+        const int immersiveDarkMode = 20;
+        DwmSetWindowAttribute(new WindowInteropHelper(this).Handle, immersiveDarkMode, ref dark, sizeof(int));
     }
 
     void LoadGroups(List<string>? groups = null)
     {
         _ready = false;
         List.ItemsSource = null;
-        _limit = 200;
         Groups.ItemsSource = (groups ?? _store.Groups()).Prepend(AllGroups).ToList();
+        ShowHome();
+    }
+
+    void ResetFilters(string filter = "all")
+    {
+        _ready = false;
+        Query.Clear();
+        _timer.Stop();
         Groups.SelectedIndex = 0;
-        HomeTitle.Text = _library.Label(_active);
+        OnlyRecent.IsChecked = filter == "recent";
+        OnlyFavorites.IsChecked = filter == "favorites";
+        _limit = 200;
         _ready = true;
+    }
+
+    void Highlight(Button selected, string title)
+    {
+        PageTitle.Text = title;
+        foreach (var button in new[] { HomeNav, ChannelsNav, FavoritesNav, RecentNav })
+            button.Style = (Style)FindResource(button == selected ? "ActiveNav" : "Nav");
+    }
+
+    void OnHome(object sender, RoutedEventArgs e) => ShowHome();
+
+    async void ShowHome()
+    {
+        if (IsWatching)
+        {
+            FullScreen(false);
+            _engine.Stop();
+            SetPlayerLayout(false);
+        }
+        ResetFilters();
+        Highlight(HomeNav, "Início");
+        Browser.Visibility = Visibility.Collapsed;
+        Home.Visibility = Visibility.Visible;
+        Home.ScrollToTop();
+        Status.Text = "";
+        _lastPlayed = null;
+        WatchLast.Visibility = Visibility.Collapsed;
+        var seq = ++_seq;
+        var store = _store;
+        try
+        {
+            var summary = await Task.Run(store.Summary);
+            if (seq != _seq) return;
+            RenderHome(summary);
+        }
+        catch (Exception)
+        {
+            if (seq == _seq) Status.Text = "Não foi possível carregar o resumo da lista.";
+        }
+    }
+
+    static string CountLabel(long n, string singular, string plural) => $"{n:N0} {(n == 1 ? singular : plural)}";
+
+    void RenderHome(LibrarySummary summary)
+    {
+        _lastPlayed = summary.LastPlayed;
+        bool empty = summary.Channels == 0;
+        FirstSteps.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
+        WatchActions.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
+        WatchLast.Visibility = _lastPlayed is null ? Visibility.Collapsed : Visibility.Visible;
+        ViewAll.Style = (Style)FindResource(_lastPlayed is null ? (object)"Primary" : typeof(Button));
+        HeroLabel.Text = empty ? "PRIMEIROS PASSOS" : _lastPlayed is null ? "LISTA ATIVA" : "ÚLTIMO CANAL";
+        HeroTitle.Text = empty ? "Adicione sua lista" : _lastPlayed?.Name ?? _library.Label(_active);
+        HeroBody.Text = empty
+            ? "Escolha um arquivo M3U ou use o link do seu provedor para começar a assistir."
+            : _lastPlayed is null ? "Escolha um canal na sua biblioteca para começar a assistir."
+            : "Abra o último canal que você acessou ou explore outros canais da lista.";
+        HomeInfo.Text = empty ? "" : CountLabel(summary.Groups, "categoria", "categorias");
+        ChannelCount.Text = empty ? "Explorar a lista" : CountLabel(summary.Channels, "canal", "canais");
+        FavoriteCount.Text = empty ? "Canais salvos" : CountLabel(summary.Favorites, "canal salvo", "canais salvos");
+        RecentCount.Text = empty ? "Últimos acessos" : CountLabel(summary.Recent, "canal acessado", "canais acessados");
+    }
+
+    void OnShortcut(object sender, RoutedEventArgs e)
+    {
+        ResetFilters(((Button)sender).Tag as string ?? "all");
         Refresh();
     }
 
-    // A consulta roda fora da thread da interface; só o resultado mais recente é exibido.
+    // A consulta roda fora da thread da interface. Só o resultado mais recente é exibido.
     async void Refresh()
     {
         if (!_ready) return;
         var seq = ++_seq;
         var store = _store;
         var (text, limit) = (Query.Text, _limit);
-        var group = Groups.SelectedItem as string is { } g && g != AllGroups ? g : "";
+        var group = Groups.SelectedIndex > 0 ? Groups.SelectedItem as string ?? "" : "";
         var alphabetical = Alphabetical.IsChecked == true;
         var (fav, recent) = (OnlyFavorites.IsChecked == true, OnlyRecent.IsChecked == true);
-        try
-        {
-            var rows = await Task.Run(() => store.Search(text, group, fav, limit, recent, alphabetical));
-            if (seq != _seq) return;
-            List.ItemsSource = rows;
-            var filter = recent && fav ? "Favoritos recentes" : recent ? "Recentes" : fav ? "Favoritos" : "Canais";
-            HomeInfo.Text = $"{filter}  ·  {rows.Count} exibidos  ·  {Groups.Items.Count - 1} categorias na lista";
-            HomeHint.Text = rows.Count > 0
-                ? "Dê dois cliques em um canal à esquerda para assistir. Use Ctrl+K para pesquisar."
-                : fav || recent || group.Length > 0 || text.Length > 0
-                    ? "Nenhum resultado. Selecione Canais para limpar os filtros."
-                    : "Escolha um arquivo ou cole a URL à esquerda e confirme a importação.";
-        }
-        catch (Exception ex) { if (seq == _seq) Status.Text = $"Falha na pesquisa ({ex.GetType().Name})."; }
-    }
-
-    async void OnDiagnose(object sender, RoutedEventArgs e)
-    {
-        var button = (Button)sender;
-        var number = _active;
-        var store = _store;
-        button.IsEnabled = false;
-        try
-        {
-            var result = await Task.Run(store.Diagnose);
-            if (!IsLoaded) return;
-            var health = result.Healthy ? "OK" : "Falha na verificação";
-            MessageBox.Show(this, $"""
-                Canais: {result.Channels}
-                Categorias: {result.Groups}
-                Integridade do banco SQLite: {health}
-                .NET: {Environment.Version}
-                Sistema: {Environment.OSVersion.VersionString}
-                """, $"Diagnóstico da Lista {number}", MessageBoxButton.OK,
-                result.Healthy ? MessageBoxImage.Information : MessageBoxImage.Warning);
-        }
-        catch (Exception) { Status.Text = $"Não foi possível verificar a Lista {number}."; }
-        finally { button.IsEnabled = true; }
-    }
-
-    void OnClearHistory(object sender, RoutedEventArgs e)
-    {
-        if (MessageBox.Show(this, $"Apagar o histórico da Lista {_active}? Os favoritos serão mantidos.",
-            "Limpar histórico", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
-        try
-        {
-            var count = _store.ClearHistory();
-            Status.Text = count == 0 ? "Histórico já vazio." : "Histórico apagado.";
-            Refresh();
-        }
-        catch (Exception) { Status.Text = "Não foi possível limpar o histórico."; }
-    }
-
-    void OnBrowse(object sender, RoutedEventArgs e)
-    {
-        var dialog = new Microsoft.Win32.OpenFileDialog
-        {
-            Title = "Selecionar lista de canais",
-            Filter = "Listas M3U e M3U8 (*.m3u, *.m3u8)|*.m3u;*.m3u8|Todos os arquivos (*.*)|*.*",
-            CheckFileExists = true
-        };
-        if (dialog.ShowDialog(this) == true) Source.Text = dialog.FileName;
-    }
-
-    async void OnImport(object sender, RoutedEventArgs e)
-    {
-        Home.IsEnabled = Browse.IsEnabled = Import.IsEnabled = Catalogs.IsEnabled = NewCatalog.IsEnabled = Source.IsEnabled = List.IsEnabled = false;
-        Status.Text = "Importando…";
-        try
-        {
-            var channels = await SourceLoader.LoadAsync(Source.Text.Trim());
-            await Task.Run(() => _store.Replace(channels));
-            Source.Clear();
-            LoadGroups();
-            Status.Text = $"{channels.Count} itens importados.";
-        }
-        // A mensagem não repete a URL, que pode conter credenciais.
-        catch (FormatException ex) { Status.Text = ex.Message; }
-        catch (Exception ex) { Status.Text = ImportError.Describe(ex); }
-        finally { Home.IsEnabled = Browse.IsEnabled = Import.IsEnabled = Catalogs.IsEnabled = NewCatalog.IsEnabled = Source.IsEnabled = List.IsEnabled = true; }
-    }
-
-    void OnShortcut(object sender, RoutedEventArgs e)
-    {
-        var tag = ((Button)sender).Tag as string;
-        _ready = false;
-        Query.Clear();
-        _timer.Stop();
-        Groups.SelectedIndex = 0;
-        OnlyRecent.IsChecked = tag == "recent";
-        OnlyFavorites.IsChecked = tag == "favorites";
-        _limit = 200;
-        _ready = true;
-        Refresh();
-        List.Focus();
-    }
-
-    void ShowHome()
-    {
-        _engine.Stop();
-        if (_full) FullScreen(false);
-        Video.Visibility = Visibility.Hidden;
-        ControlsBar.Visibility = Visibility.Collapsed;
-        Home.Visibility = Visibility.Visible;
-        Refresh();
-    }
-
-    void Play()
-    {
-        if (List.SelectedItem is not ChannelRow row) return;
-        var source = new Uri(_store.Url(row.Id));
         Home.Visibility = Visibility.Collapsed;
-        Video.Visibility = Visibility.Visible;
-        if (!_full) ControlsBar.Visibility = Visibility.Visible;
-        _engine.Open(source);
-        _store.RecordPlayed(row.Key);
+        Browser.Visibility = Visibility.Visible;
+        Highlight(recent ? RecentNav : fav ? FavoritesNav : ChannelsNav,
+            recent && fav ? "Favoritos recentes" : recent ? "Recentes" : fav ? "Favoritos" : "Canais");
+        ClearHistory.Visibility = recent ? Visibility.Visible : Visibility.Collapsed;
+        if (!IsWatching) Status.Text = "";
+        try
+        {
+            var rows = await Task.Run(() => store.Search(text, group, fav, limit + 1, recent, alphabetical));
+            if (seq != _seq) return;
+            bool hasMore = rows.Count > limit;
+            if (hasMore) rows.RemoveAt(limit);
+            List.ItemsSource = rows;
+            if (IsWatching && _playingId is long playing)
+            {
+                List.SelectedValue = playing;
+                if (_scrollToPlaying && List.SelectedItem is ChannelRow selected)
+                    List.ScrollIntoView(selected);
+                _scrollToPlaying = false;
+            }
+            More.Visibility = hasMore ? Visibility.Visible : Visibility.Collapsed;
+            Empty.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            Results.Text = hasMore ? $"{limit:N0} canais exibidos" : CountLabel(rows.Count, "canal", "canais");
+            if (rows.Count != 0) return;
+
+            var searching = group.Length > 0 || !string.IsNullOrWhiteSpace(text) || (fav && recent);
+            var import = !searching && !fav && !recent && !IsWatching;
+            EmptyTitle.Text = searching ? "Nenhum resultado" : fav ? "Sem favoritos" : recent ? "Sem canais recentes" : "Sua lista está vazia";
+            EmptyBody.Text = searching ? "Tente outra busca ou remova os filtros."
+                : fav ? "Use a estrela ao lado de um canal para salvá-lo aqui."
+                : recent ? "Os canais que você abrir aparecerão aqui."
+                : "Importe uma lista M3U para ver os canais.";
+            EmptyAction.Content = import ? "Importar lista" : "Ver todos os canais";
+            EmptyAction.Tag = import ? "import" : "all";
+        }
+        catch (Exception) { if (seq == _seq) Status.Text = "Não foi possível buscar os canais."; }
     }
 
-    void OnPlay(object s, MouseButtonEventArgs e) => Play();
-    void OnListKey(object s, KeyEventArgs e) { if (e.Key == Key.Enter) Play(); }
+    void OnEmptyAction(object sender, RoutedEventArgs e)
+    {
+        if (EmptyAction.Tag as string == "import") OnImportPanel(sender, e);
+        else OnShortcut(sender, e);
+    }
+
     void OnFilter(object s, RoutedEventArgs e)
     {
-        if (s == Query) { _timer.Stop(); _timer.Start(); return; }
-        _limit = 200; Refresh();
+        if (!_ready) return;
+        if (s == Query) { ++_seq; _timer.Stop(); _timer.Start(); return; }
+        _timer.Stop();
+        _limit = 200;
+        Refresh();
     }
+
     void OnMore(object s, RoutedEventArgs e) { _limit += 200; Refresh(); }
+
     void OnFavorite(object s, RoutedEventArgs e)
     {
-        if (List.SelectedItem is ChannelRow row) { _store.ToggleFavorite(row.Key); Refresh(); }
-    }
-
-    readonly DispatcherTimer _sleep = new();
-
-    void OnSleep(object sender, SelectionChangedEventArgs e)
-    {
-        _sleep.Stop();
-        if (((ComboBox)sender).SelectedItem is ComboBoxItem item &&
-            int.TryParse(item.Tag as string, out var minutes) && minutes > 0)
-        {
-            _sleep.Interval = TimeSpan.FromMinutes(minutes);
-            _sleep.Start();
-        }
-    }
-
-    void OnRewind(object sender, RoutedEventArgs e) => Seek(-10000);
-    void OnForward(object sender, RoutedEventArgs e) => Seek(10000);
-
-    void Seek(int offset)
-    {
-        var player = _engine.Player;
-        var length = player.Length;
-        var current = player.Time;
-        if (!player.IsSeekable || length <= 0 || current < 0)
-        {
-            Status.Text = "Este conteúdo não permite saltos neste momento.";
-            return;
-        }
-        var target = Math.Clamp(current + offset, 0L, length - 1);
-        player.Time = target;
-        Status.Text = $"Posição solicitada: {TimeSpan.FromMilliseconds(target):g}";
-    }
-
-    void OnPause(object sender, RoutedEventArgs e) => _engine.TogglePause();
-    void OnStop(object sender, RoutedEventArgs e) => ShowHome();
-    void OnMute(object sender, RoutedEventArgs e) => _engine.Mute = !_engine.Mute;
-    void OnQuieter(object sender, RoutedEventArgs e) => _engine.Volume -= 5;
-    void OnLouder(object sender, RoutedEventArgs e) => _engine.Volume += 5;
-    void OnFull(object sender, RoutedEventArgs e) => FullScreen(true);
-
-    void FullScreen(bool on)
-    {
-        if (Home.Visibility == Visibility.Visible || on == _full) return;
-        _full = on;
-        ControlsBar.Visibility = Side.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
-        SideColumn.Width = new GridLength(on ? 0 : 340);
-        WindowState = WindowState.Normal;
-        WindowStyle = on ? WindowStyle.None : WindowStyle.SingleBorderWindow;
-        if (on) WindowState = WindowState.Maximized;
-    }
-
-    void OnKey(object s, KeyEventArgs e)
-    {
-        var key = e.Key == Key.System ? e.SystemKey : e.Key;
-        if (key == Key.K && Keyboard.Modifiers == ModifierKeys.Control) { FullScreen(false); Query.Focus(); }
-        else if (key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Alt) FullScreen(!_full);
-        else if (key == Key.Escape && _full) FullScreen(false);
-        else if (Keyboard.FocusedElement is TextBox or ComboBox or ComboBoxItem or Button or CheckBox) return;
-        else if (key == Key.Space) _engine.TogglePause();
-        else if (key == Key.F) FullScreen(!_full);
-        else if (key == Key.M) _engine.Mute = !_engine.Mute;
-        else if (key is Key.Up or Key.Down && Keyboard.FocusedElement is not ListBoxItem) _engine.Volume += key == Key.Up ? 5 : -5;
-        else return;
-        e.Handled = true;
+        if (s is not Button { DataContext: ChannelRow row }) return;
+        try { _store.ToggleFavorite(row.Key); Refresh(); }
+        catch (Exception) { Status.Text = "Não foi possível atualizar o favorito."; }
     }
 }

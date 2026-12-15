@@ -1,0 +1,177 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Threading;
+using Core.Domain;
+using Infrastructure;
+
+namespace Desktop.App;
+
+public partial class MainWindow
+{
+    WindowState _previousState;
+    long? _playingId;
+    bool _scrollToPlaying;
+
+    void OnPlaybackState(PlaybackState state)
+    {
+        if (!IsWatching) return;
+        Pause.Content = state == PlaybackState.Paused ? "\uE768" : "\uE769";
+        Status.Text = state switch
+        {
+            PlaybackState.Opening => "Abrindo…",
+            PlaybackState.Paused => "Pausado",
+            PlaybackState.Reconnecting => "Conexão interrompida. Reconectando…",
+            PlaybackState.Error => "Não foi possível reproduzir. Verifique o servidor, o acesso e o formato.",
+            _ => ""
+        };
+    }
+
+    void OnPlay(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: ChannelRow row }) Play(row);
+    }
+
+    void OnListKey(object s, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && List.SelectedItem is ChannelRow row && Keyboard.FocusedElement is ListBoxItem)
+        {
+            e.Handled = true;
+            Play(row);
+        }
+    }
+
+    void OnWatchLast(object sender, RoutedEventArgs e)
+    {
+        if (_lastPlayed is { } row) Play(row);
+    }
+
+    void Play(ChannelRow row)
+    {
+        try
+        {
+            var source = new Uri(_store.Url(row.Id));
+            bool fromHome = Home.Visibility == Visibility.Visible;
+            SetPlayerLayout(true);
+            PlayingTitle.Text = row.Name;
+            _engine.Open(source);
+            _playingId = row.Id;
+            try { _store.RecordPlayed(row.Key); }
+            catch (Exception) { Status.Text = "Não foi possível salvar o histórico."; }
+            if (fromHome || OnlyRecent.IsChecked == true)
+            {
+                _scrollToPlaying = true;
+                Refresh();
+            }
+            else List.SelectedValue = row.Id;
+            List.Focus();
+        }
+        catch (Exception)
+        {
+            if (Browser.Visibility != Visibility.Visible) ShowHome();
+            Status.Text = "Falha ao abrir o canal. Tente atualizar a lista.";
+        }
+    }
+
+    void SetPlayerLayout(bool watching)
+    {
+        if (!watching)
+        {
+            _playingId = null;
+            _scrollToPlaying = false;
+        }
+        Rail.Visibility = PageTitle.Visibility = watching ? Visibility.Collapsed : Visibility.Visible;
+        PlayerPane.Visibility = Back.Visibility = watching ? Visibility.Visible : Visibility.Collapsed;
+        LibraryColumn.Width = watching ? new GridLength(306) : new GridLength(1, GridUnitType.Star);
+        VideoColumn.Width = watching ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+        Library.Margin = watching ? new Thickness(12, 16, 12, 10) : new Thickness(32, 24, 32, 24);
+        SearchBox.Width = watching ? 236 : 300;
+        Groups.Width = watching ? 260 : 222;
+    }
+
+    readonly DispatcherTimer _sleep = new();
+
+    void OnSleep(object sender, SelectionChangedEventArgs e)
+    {
+        _sleep.Stop();
+        if (((ComboBox)sender).SelectedItem is ComboBoxItem item &&
+            int.TryParse(item.Tag as string, out var minutes) && minutes > 0)
+        {
+            _sleep.Interval = TimeSpan.FromMinutes(minutes);
+            _sleep.Start();
+        }
+    }
+
+    void OnRewind(object sender, RoutedEventArgs e) => Seek(-10000);
+    void OnForward(object sender, RoutedEventArgs e) => Seek(10000);
+
+    void Seek(int offset)
+    {
+        var player = _engine.Player;
+        var length = player.Length;
+        var current = player.Time;
+        if (!player.IsSeekable || length <= 0 || current < 0)
+        {
+            Status.Text = "Este conteúdo não permite saltos neste momento.";
+            return;
+        }
+        var target = Math.Clamp(current + offset, 0L, length - 1);
+        player.Time = target;
+        Status.Text = $"Posição solicitada: {TimeSpan.FromMilliseconds(target):g}";
+    }
+
+    void OnPause(object sender, RoutedEventArgs e) => _engine.TogglePause();
+    void OnStop(object sender, RoutedEventArgs e) => ShowHome();
+    void OnMute(object sender, RoutedEventArgs e)
+    {
+        _engine.Mute = !_engine.Mute;
+        Sound.Content = _engine.Mute ? "\uE74F" : "\uE767";
+    }
+    void OnQuieter(object sender, RoutedEventArgs e) => _engine.Volume -= 5;
+    void OnLouder(object sender, RoutedEventArgs e) => _engine.Volume += 5;
+    void OnFull(object sender, RoutedEventArgs e) => FullScreen(true);
+
+    void FullScreen(bool on)
+    {
+        if (!IsWatching || on == _full) return;
+        _full = on;
+        ControlsBar.Visibility = Library.Visibility = PlayingTitle.Visibility =
+            on ? Visibility.Collapsed : Visibility.Visible;
+        LibraryColumn.Width = new GridLength(on ? 0 : 306);
+        if (on) _previousState = WindowState;
+        WindowState = WindowState.Normal;
+        WindowStyle = on ? WindowStyle.None : WindowStyle.SingleBorderWindow;
+        WindowState = on ? WindowState.Maximized : _previousState;
+    }
+
+    void OnKey(object s, KeyEventArgs e)
+    {
+        var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (Editor.Visibility == Visibility.Visible)
+        {
+            if (key == Key.Escape && !_saving) { CloseEditor(); e.Handled = true; }
+            else if (key == Key.Enter && Source.IsKeyboardFocused)
+            {
+                OnConfirmEdit(s, e);
+                e.Handled = true;
+            }
+            return;
+        }
+        if (key == Key.K && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            FullScreen(false);
+            Query.Focus();
+            Query.SelectAll();
+        }
+        else if (!IsWatching) return;
+        else if (key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Alt) FullScreen(!_full);
+        else if (key == Key.Escape && _full) FullScreen(false);
+        else if (Keyboard.FocusedElement is TextBox or ComboBox or ComboBoxItem) return;
+        else if (key == Key.Space && Keyboard.FocusedElement is not (Button or CheckBox)) _engine.TogglePause();
+        else if (key == Key.F) FullScreen(!_full);
+        else if (key == Key.M) OnMute(s, e);
+        else if (key is Key.Up or Key.Down && Keyboard.FocusedElement is not ListBoxItem) _engine.Volume += key == Key.Up ? 5 : -5;
+        else return;
+        e.Handled = true;
+    }
+}

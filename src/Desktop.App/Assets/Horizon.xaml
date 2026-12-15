@@ -1,0 +1,166 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <DrawingBrush x:Key="Horizon" Stretch="UniformToFill" Viewbox="0,0,1000,330" ViewboxUnits="Absolute">
+        <DrawingBrush.Drawing>
+            <DrawingGroup ClipGeometry="M0 0H1000V330H0Z">
+                <!-- Céu e luz difusa atrás das montanhas -->
+                <GeometryDrawing Geometry="M0 0H1000V330H0Z">
+                    <GeometryDrawing.Brush>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Color="#15213D" Offset="0"/>
+                            <GradientStop Color="#604272" Offset="0.29"/>
+                            <GradientStop Color="#C86778" Offset="0.49"/>
+                            <GradientStop Color="#FFB275" Offset="0.73"/>
+                            <GradientStop Color="#C17882" Offset="1"/>
+                        </LinearGradientBrush>
+                    </GeometryDrawing.Brush>
+                </GeometryDrawing>
+                <GeometryDrawing Geometry="M0 0H1000V330H0Z">
+                    <GeometryDrawing.Brush>
+                        <RadialGradientBrush Center="0.76,0.48" GradientOrigin="0.76,0.48" RadiusX="0.33" RadiusY="0.58">
+                            <GradientStop Color="#FFFFE19E" Offset="0"/>
+                            <GradientStop Color="#FFFF9A54" Offset="0.31"/>
+                            <GradientStop Color="#AFFF7758" Offset="0.55"/>
+                            <GradientStop Color="#00FA8060" Offset="1"/>
+                        </RadialGradientBrush>
+                    </GeometryDrawing.Brush>
+                </GeometryDrawing>
+                <GeometryDrawing Brush="#89FFF7EB" Geometry="
+                    M538 51h1v1h-1z M560 97h1v1h-1z M598 37h1.6v1.6h-1.6z M608 61h1v1h-1z M642 21h1v1h-1z
+                    M661 53h1v1h-1z M677 12h1v1h-1z M713 33h1v1h-1z M765 22h1.5v1.5h-1.5z M815 52h1v1h-1z
+                    M826 37h1v1h-1z M859 23h1v1h-1z M879 48h1.5v1.5h-1.5z M899 38h1v1h-1z M923 13h1v1h-1z
+                    M941 67h1v1h-1z M951 53h1v1h-1z M977 16h1v1h-1z"/>
+                <GeometryDrawing Brush="#50FFAA86" Geometry="
+                    M480 72 Q585 74 639 87 L591 85 L665 92 Q551 88 480 82Z
+                    M611 70 L692 79 Q654 77 611 70Z
+                    M841 85 Q905 69 972 71 L914 75 L942 76Z
+                    M886 61 Q949 51 1000 53 L1000 60 L953 57Z"/>
+                <GeometryDrawing Geometry="M710 145 A50 50 0 1 1 810 145 A50 50 0 1 1 710 145Z">
+                    <GeometryDrawing.Brush>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Color="#FFF4BC" Offset="0"/>
+                            <GradientStop Color="#FFCC78" Offset="0.49"/>
+                            <GradientStop Color="#FF9056" Offset="1"/>
+                        </LinearGradientBrush>
+                    </GeometryDrawing.Brush>
+                </GeometryDrawing>
+                <GeometryDrawing Brush="#80FFD99C" Geometry="
+                    M583 130 L663 130 L683 127 L741 132 L663 132Z
+                    M784 149 L830 145 L859 146 L905 142 L862 149Z
+                    M608 140 H675 L708 142Z M784 111 L849 106 L882 107Z M830 114 L925 110 L895 113Z"/>
+                <GeometryDrawing Brush="#A53E2947" Geometry="
+                    M847 91Q851 91 853 93Q856 89 861 90Q856 91 853 95Q850 92 847 91Z
+                    M864 83Q867 83 869 84Q871 81 875 81Q871 82 869 86Q866 84 864 83Z
+                    M860 99Q862 99 864 100Q866 98 869 98Q866 99 864 101.5Q862 100 860 99Z"/>
+
+                <!-- Cristas distantes iluminadas pelo pôr do sol -->
+                <GeometryDrawing Brush="#C8BF6164" Geometry="
+                    M455 154L541 132 575 142 610 122 649 148 665 146 694 158 707 155 726 168 739 166
+                    758 176 782 168 792 169 820 151 825 154 849 141 866 143 909 119 930 135 1000 111V240H455Z"/>
+                <GeometryDrawing Geometry="
+                    M425 112L469 122 499 103 524 98 543 109 560 114 583 140 606 132 628 153 650 150
+                    679 164 692 163 713 176 745 181 780 191 810 187 833 165 849 163 886 134 904 132
+                    936 95 948 99 958 92 983 104 1000 89V246H425Z">
+                    <GeometryDrawing.Brush>
+                        <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                            <GradientStop Color="#57355C" Offset="0"/>
+                            <GradientStop Color="#97506A" Offset="0.52"/>
+                            <GradientStop Color="#FFAF7A" Offset="0.93"/>
+                        </LinearGradientBrush>
+                    </GeometryDrawing.Brush>
+                </GeometryDrawing>
+                <GeometryDrawing Brush="#76FF9274" Geometry="
+                    M524 98L543 109 560 114 583 140 551 120 553 126 540 115Z
+                    M606 132L628 153 613 144 616 148Z M650 150L679 164 659 158Z
+                    M886 134L873 149 857 157Z M904 132L936 95 931 113 925 114 919 124Z M958 92L948 109 935 115 948 99Z"/>
+                <GeometryDrawing Geometry="
+                    M284 161L481 116 522 159 561 157 593 173 620 170 659 192 683 196 701 204 742 210 777 218
+                    837 191 868 176 881 169 911 167 941 143 966 137 1000 119V252H284Z">
+                    <GeometryDrawing.Brush>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Color="#25264B" Offset="0"/>
+                            <GradientStop Color="#563759" Offset="0.52"/>
+                            <GradientStop Color="#9C5569" Offset="0.85"/>
+                            <GradientStop Color="#E28978" Offset="1"/>
+                        </LinearGradientBrush>
+                    </GeometryDrawing.Brush>
+                </GeometryDrawing>
+                <GeometryDrawing Geometry="M430 163H1000V240H430Z">
+                    <GeometryDrawing.Brush>
+                        <RadialGradientBrush Center="0.575,0.56" GradientOrigin="0.575,0.56" RadiusX="0.38" RadiusY="0.67">
+                            <GradientStop Color="#AAFFB578" Offset="0"/>
+                            <GradientStop Color="#00FF9B78" Offset="1"/>
+                        </RadialGradientBrush>
+                    </GeometryDrawing.Brush>
+                </GeometryDrawing>
+
+                <!-- Lago e reflexo -->
+                <GeometryDrawing Geometry="M395 226H1000V330H395Z">
+                    <GeometryDrawing.Brush>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Color="#FFAA76" Offset="0"/>
+                            <GradientStop Color="#AB5E78" Offset="0.26"/>
+                            <GradientStop Color="#483656" Offset="0.71"/>
+                            <GradientStop Color="#1A233F" Offset="1"/>
+                        </LinearGradientBrush>
+                    </GeometryDrawing.Brush>
+                </GeometryDrawing>
+                <GeometryDrawing Geometry="M400 226H1000V330H400Z">
+                    <GeometryDrawing.Brush>
+                        <RadialGradientBrush Center="0.60,0" GradientOrigin="0.60,0" RadiusX="0.15" RadiusY="1.05">
+                            <GradientStop Color="#FFFFEA93" Offset="0"/>
+                            <GradientStop Color="#96FF9B5B" Offset="0.55"/>
+                            <GradientStop Color="#00FD895F" Offset="1"/>
+                        </RadialGradientBrush>
+                    </GeometryDrawing.Brush>
+                </GeometryDrawing>
+                <GeometryDrawing Brush="#B5FFE398" Geometry="
+                    M694 228H797L741 229.5Z M717 232L808 231 796 232.5Z M733 235H789L760 236.5Z
+                    M757 239H801L755 240Z M720 241L774 242 751 243Z M748 246H787L770 247Z
+                    M725 249H757L753 250Z M751 252L779 251 781 252Z M744 255H767L740 256Z
+                    M761 258H794L771 259Z M753 263H774L763 264Z M738 267H756L750 268Z"/>
+                <GeometryDrawing Brush="#79E78A88" Geometry="
+                    M597 238L712 237 692 239Z M676 247H721L692 248Z M816 241L877 240 865 242Z
+                    M675 257H723L703 258Z M697 262L734 261 719 263Z M779 266L833 265 800 267Z
+                    M741 275L787 274 766 276Z M709 281H755L749 282Z M769 289H823L791 290Z"/>
+
+                <!-- Encostas e pinheiros em contraluz -->
+                <GeometryDrawing Brush="#493251" Geometry="
+                    M389 138L481 135 508 154 541 167 568 173 593 190 609 192 648 211 706 224 720 227H389Z
+                    M792 230L830 219 861 207 889 189 903 188 942 155 973 151 1000 140V230Z"/>
+                <GeometryDrawing Brush="#282442" Geometry="
+                    M280 117L456 120 469 136 493 143 524 174 546 181 568 201 589 208 637 233 677 238 703 244H280Z
+                    M793 248L840 236 866 228 897 206 915 202 955 169 970 169 1000 149V248Z"/>
+                <GeometryDrawing Brush="#171C34" Geometry="
+                    M288 140L467 163 511 202 553 215 584 236 609 241 649 260 684 264 693 268H288Z
+                    M822 266L851 252 874 246 903 227 935 219 963 192 1000 170V266Z"/>
+                <GeometryDrawing Brush="#0E1427" Geometry="F1
+                    M275 165L480 198 513 229 544 237 569 255 605 264 633 283 676 291 695 301 730 307 769 330H275Z
+                    M694 330L731 310 777 303 807 283 836 279 860 263 901 251 933 226 969 218 1000 198V330Z"/>
+                <GeometryDrawing Brush="#0E1427" Geometry="F1
+                    M962 112L957 137 960 135 952 150 958 148 949 165 956 163 945 183 953 180 942 198 953 194 939 215 958 210V235H964V211L983 215 971 196 980 199 970 180 978 184 968 162 975 165 966 147 971 150 965 135 967 137Z
+                    M991 65L984 97 987 95 977 119 984 116 974 135 982 133 969 157 979 153 966 178 979 172 962 199 975 194 960 221 990 212 1000 220V103Z
+                    M926 164L921 184 924 182 917 196 922 194 914 211 919 209 912 224 918 222 909 238 924 234V246H928V233L944 236 934 220 940 221 932 206 937 208 930 193 935 196 928 182 931 184Z
+                    M895 205L892 216 894 215 889 224 892 223 886 233 890 231 883 245 887 244 883 255 906 255 902 244 907 245 900 231 904 233 898 222 901 224 896 215 898 216Z
+                    M877 221L872 235 875 234 869 246 873 244 865 259H888L882 244 885 246 880 234 882 235Z
+                    M838 250L834 264 836 262 830 276 833 275 829 283H847L843 274 846 275 840 263 842 264Z
+                    M614 221L609 236 612 235 605 248 609 247 601 269 628 275 619 247 624 248 616 235 619 236Z
+                    M583 188L579 203 581 202 574 218 578 216 571 231 576 228 565 248 572 245 561 263H602L591 245 599 248 589 228 594 231 587 216 592 218 584 202 587 203Z
+                    M550 155L545 176 548 174 541 190 546 188 537 206 543 203 533 221 540 219 530 241 568 245 559 220 566 222 556 203 562 207 553 189 558 191 552 174 555 176Z"/>
+                <GeometryDrawing Geometry="M0 0H1000V330H0Z">
+                    <GeometryDrawing.Brush>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                            <GradientStop Color="#141925" Offset="0"/>
+                            <GradientStop Color="#141925" Offset="0.29"/>
+                            <GradientStop Color="#F4141925" Offset="0.38"/>
+                            <GradientStop Color="#CC141925" Offset="0.46"/>
+                            <GradientStop Color="#56141925" Offset="0.57"/>
+                            <GradientStop Color="#00141925" Offset="0.70"/>
+                        </LinearGradientBrush>
+                    </GeometryDrawing.Brush>
+                </GeometryDrawing>
+            </DrawingGroup>
+        </DrawingBrush.Drawing>
+    </DrawingBrush>
+</ResourceDictionary>

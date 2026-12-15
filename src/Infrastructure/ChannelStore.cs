@@ -7,8 +7,12 @@ public record ChannelRow(long Id, string Key, string Name, string Group, bool Fa
     public string Label => (Favorite ? "★ " : "") + Name;
 }
 
+public record LibrarySummary(long Channels, long Groups, long Favorites, long Recent, ChannelRow? LastPlayed);
+
 public class ChannelStore
 {
+    // Dois canais podem ser abertos no mesmo milissegundo. O último registro vence.
+    const string RecentOrder = " ORDER BY h.played_at DESC, h.rowid DESC, c.id";
     readonly string _cs;
     readonly ISecretProtector _secret;
 
@@ -63,11 +67,37 @@ public class ChannelStore
         using var db = Open();
         db.CreateCollation("PTBR", (a, b) => string.Compare(a, b, true, System.Globalization.CultureInfo.GetCultureInfo("pt-BR")));
         var order = alphabetical ? " ORDER BY c.name COLLATE PTBR, c.id" :
-            recents ? " ORDER BY h.played_at DESC" : " ORDER BY c.id";
+            recents ? RecentOrder : " ORDER BY c.id";
         using var r = Cmd(db, sql + order + " LIMIT $p2", match, group, limit).ExecuteReader();
         var rows = new List<ChannelRow>();
         while (r.Read()) rows.Add(new(r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetBoolean(4)));
         return rows;
+    }
+
+    // Uma única consulta mantém os totais e o último canal na mesma versão do catálogo.
+    public LibrarySummary Summary()
+    {
+        using var db = Open();
+        using var cmd = Cmd(db, $"""
+            WITH totals AS (
+                SELECT COUNT(*), COUNT(DISTINCT NULLIF(c.grp, '')), COUNT(f.key), COUNT(h.key)
+                FROM channels c
+                LEFT JOIN favorites f ON f.key = c.key
+                LEFT JOIN history h ON h.key = c.key
+            ), latest AS (
+                SELECT c.id, c.key, c.name, c.grp, f.key IS NOT NULL
+                FROM channels c
+                JOIN history h ON h.key = c.key
+                LEFT JOIN favorites f ON f.key = c.key
+                {RecentOrder} LIMIT 1
+            )
+            SELECT * FROM totals LEFT JOIN latest ON 1
+            """);
+        using var r = cmd.ExecuteReader();
+        r.Read();
+        ChannelRow? latest = r.IsDBNull(4) ? null :
+            new(r.GetInt64(4), r.GetString(5), r.GetString(6), r.GetString(7), r.GetBoolean(8));
+        return new(r.GetInt64(0), r.GetInt64(1), r.GetInt64(2), r.GetInt64(3), latest);
     }
 
     public List<string> Groups()

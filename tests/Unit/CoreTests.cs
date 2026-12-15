@@ -56,6 +56,48 @@ public class CoreTests
     }
 
     [Fact]
+    public void Resumo_do_inicio_vazio_e_acompanha_favoritos_e_historico()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var store = new CatalogLibrary(folder.FullName, new Plain()).Open(1);
+            Assert.Equal(new LibrarySummary(0, 0, 0, 0, null), store.Summary());
+            store.Replace([new("a", "A", "TV", "https://example.test/a"),
+                           new("b", "B", "TV", "https://example.test/b"),
+                           new("c", "C", "", "https://example.test/c")]);
+            store.ToggleFavorite("b");
+            store.RecordPlayed("a");
+            store.RecordPlayed("b");
+            Assert.Equal(new LibrarySummary(3, 1, 1, 2, new(2, "b", "B", "TV", true)), store.Summary());
+            store.ClearHistory();
+            Assert.Equal(new LibrarySummary(3, 1, 1, 0, null), store.Summary());
+        }
+        finally { folder.Delete(true); }
+    }
+
+    [Fact]
+    public void Resumo_ignora_canais_removidos_e_usa_os_dados_da_nova_importacao()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var store = new CatalogLibrary(folder.FullName, new Plain()).Open(1);
+            store.Replace([new("a", "A", "TV", "https://example.test/a"),
+                           new("b", "B", "TV", "https://example.test/b")]);
+            store.RecordPlayed("b");
+            store.RecordPlayed("a");
+            store.ToggleFavorite("a");
+            store.Replace([new("b", "B", "TV", "https://example.test/b")]);
+
+            var last = Assert.Single(store.Search("", "", false, 1, recents: true));
+            Assert.Equal(new LibrarySummary(1, 1, 0, 1, last), store.Summary());
+            Assert.Equal(new ChannelRow(1, "b", "B", "TV", false), last);
+        }
+        finally { folder.Delete(true); }
+    }
+
+    [Fact]
     public void Diagnostico_conta_categorias_distintas_nao_vazias()
     {
         var folder = Directory.CreateTempSubdirectory();

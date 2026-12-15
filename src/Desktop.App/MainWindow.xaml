@@ -1,96 +1,284 @@
-<Window x:Class="Desktop.App.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+<Window x:Class="Desktop.App.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vlc="clr-namespace:LibVLCSharp.WPF;assembly=LibVLCSharp.WPF"
-        Title="LKO PLAYER" Width="1200" Height="720" MinWidth="900" MinHeight="560" Background="#12141A">
+        Title="LKO PLAYER" Icon="{StaticResource Logo}" Width="1200" Height="740" MinWidth="900" MinHeight="560"
+        Background="#101219" Foreground="#F6F7FA" FontFamily="Segoe UI" FontSize="14" Language="pt-BR"
+        WindowStartupLocation="CenterScreen" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
   <Grid>
-    <Grid.ColumnDefinitions><ColumnDefinition x:Name="SideColumn" Width="340" MinWidth="0"/><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
-    <DockPanel x:Name="Side" Margin="10">
-      <StackPanel DockPanel.Dock="Top">
-        <DockPanel Margin="0,0,0,8">
-          <Button DockPanel.Dock="Right" x:Name="NewCatalog" Content="+ Nova lista" Click="OnNewCatalog" Padding="8,2" Margin="6,0,0,0"/>
-          <Button DockPanel.Dock="Right" Content="Renomear" Click="OnRename" Padding="5,2" Margin="5,0,0,0"/>
-          <ComboBox x:Name="Catalogs" SelectionChanged="OnCatalog" AutomationProperties.Name="Lista ativa"/>
-        </DockPanel>
-        <TextBlock Text="Fonte autorizada (URL ou arquivo M3U)" Foreground="White"/>
-        <DockPanel Margin="0,4">
-          <Button DockPanel.Dock="Right" x:Name="Browse" Content="Arquivo…" Click="OnBrowse" Padding="6,2" Margin="6,0,0,0"/>
-          <TextBox x:Name="Source" AutomationProperties.Name="URL ou caminho da lista"/>
-        </DockPanel>
-        <Button x:Name="Import" Content="Substituir conteúdo da lista ativa" Click="OnImport"/>
-        <TextBlock Text="Pesquisar (Ctrl+K)" Foreground="White" Margin="0,10,0,0"/>
-        <TextBox x:Name="Query" TextChanged="OnFilter" Margin="0,4"/>
-        <ComboBox x:Name="Groups" SelectionChanged="OnFilter"/>
-        <CheckBox x:Name="Alphabetical" Content="Ordenar de A a Z" Foreground="White" Margin="0,5,0,0" Click="OnFilter"/>
-        <CheckBox x:Name="OnlyFavorites" Content="Somente favoritos" Foreground="White" Margin="0,6,0,0" Click="OnFilter"/>
-        <CheckBox x:Name="OnlyRecent" Content="Assistidos recentemente" Foreground="White" Margin="0,4,0,6" Click="OnFilter"/>
-      </StackPanel>
-      <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,5,0,0">
-        <Button Content="Diagnóstico" Click="OnDiagnose" Padding="8,2" Margin="0,0,6,0"/>
-        <Button Content="Limpar histórico" Click="OnClearHistory" Padding="8,2"/>
-      </StackPanel>
-      <Button DockPanel.Dock="Bottom" Content="Favoritar / desfavoritar" Click="OnFavorite"/>
-      <Button DockPanel.Dock="Bottom" Content="Mostrar mais" Click="OnMore" Margin="0,4"/>
-      <ListBox x:Name="List" DisplayMemberPath="Label" VirtualizingPanel.VirtualizationMode="Recycling" MouseDoubleClick="OnPlay" KeyDown="OnListKey"/>
-    </DockPanel>
-    <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch"/>
-    <DockPanel Grid.Column="2">
-      <TextBlock x:Name="Status" DockPanel.Dock="Bottom" Foreground="White" Margin="10" TextWrapping="Wrap"/>
-      <WrapPanel DockPanel.Dock="Bottom" x:Name="ControlsBar" Visibility="Collapsed" Margin="8,4">
-        <WrapPanel.Resources>
-          <Style TargetType="Button">
-            <Setter Property="Padding" Value="7,4"/>
-            <Setter Property="Margin" Value="2"/>
-            <Setter Property="Focusable" Value="False"/>
-          </Style>
-        </WrapPanel.Resources>
-        <Button Content="Pausar / retomar" Click="OnPause"/>
-        <Button Content="−10 s" Click="OnRewind"/>
-        <Button Content="+10 s" Click="OnForward"/>
-        <Button Content="Parar" Click="OnStop"/>
-        <Button Content="Mudo" Click="OnMute"/>
-        <Button Content="Vol −" Click="OnQuieter"/>
-        <Button Content="Vol +" Click="OnLouder"/>
-        <ComboBox x:Name="SleepMenu" SelectedIndex="0" Margin="3" VerticalContentAlignment="Center"
-                  SelectionChanged="OnSleep" AutomationProperties.Name="Temporizador de reprodução">
-          <ComboBoxItem Content="Sem temporizador" Tag="0"/>
-          <ComboBoxItem Content="Parar em 15 min" Tag="15"/>
-          <ComboBoxItem Content="Parar em 30 min" Tag="30"/>
-          <ComboBoxItem Content="Parar em 60 min" Tag="60"/>
-        </ComboBox>
-        <Button Content="Tela cheia" Click="OnFull"/>
-      </WrapPanel>
-      <Grid>
-        <vlc:VideoView x:Name="Video" Visibility="Hidden" Background="Black"/>
-        <Border x:Name="Home" CornerRadius="18" Margin="14" Padding="30">
-          <Border.Background>
-            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-              <GradientStop Color="#203956" Offset="0"/>
-              <GradientStop Color="#101826" Offset="0.72"/>
-            </LinearGradientBrush>
-          </Border.Background>
-          <StackPanel VerticalAlignment="Center" MaxWidth="660">
-            <TextBlock Text="▶   LKO PLAYER     /     INÍCIO" FontWeight="Bold" Foreground="#64E7CF" FontSize="15"/>
-            <TextBlock x:Name="HomeTitle" FontSize="34" Foreground="White" FontWeight="SemiBold" Margin="0,18,0,6" TextTrimming="CharacterEllipsis"/>
-            <TextBlock x:Name="HomeInfo" FontSize="17" Foreground="#C5D5EE" TextWrapping="Wrap"/>
-            <UniformGrid Columns="3" Margin="0,24,0,18">
-              <UniformGrid.Resources>
-                <Style TargetType="Button">
-                  <Setter Property="FontSize" Value="15"/>
-                  <Setter Property="FontWeight" Value="SemiBold"/>
-                  <Setter Property="Margin" Value="0,0,8,0"/>
-                  <Setter Property="Height" Value="60"/>
-                  <Setter Property="Background" Value="#DAE8FF"/>
-                  <Setter Property="BorderThickness" Value="0"/>
-                </Style>
-              </UniformGrid.Resources>
-              <Button Content="Canais" Tag="all" Click="OnShortcut" Background="#64E7CF"/>
-              <Button Content="★ Favoritos" Tag="favorites" Click="OnShortcut"/>
-              <Button Content="Recentes" Tag="recent" Click="OnShortcut"/>
-            </UniformGrid>
-            <TextBlock x:Name="HomeHint" Foreground="#C5D5EE" FontSize="14" TextWrapping="Wrap"/>
-            <Button Content="Escolher arquivo M3U…" Click="OnBrowse" HorizontalAlignment="Left" Padding="14,7" Margin="0,18,0,0"/>
+    <DockPanel x:Name="Shell">
+      <Border x:Name="Rail" DockPanel.Dock="Left" Width="222" Background="#151820" BorderBrush="#282C37" BorderThickness="0,0,1,0" Padding="15,20,15,14">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="10,2,0,28">
+            <Image Source="{StaticResource Logo}" Width="34" Height="34"/>
+            <TextBlock Margin="10,0,0,1" VerticalAlignment="Center" FontSize="20" FontWeight="Bold">LKO <Run Foreground="#FF865B">PLAYER</Run></TextBlock>
           </StackPanel>
-        </Border>
+          <StackPanel DockPanel.Dock="Bottom">
+            <Button Style="{StaticResource Nav}" Click="OnImportPanel" AutomationProperties.Name="Importar lista">
+              <StackPanel Orientation="Horizontal">
+                <Path Style="{StaticResource Icon}" Data="M12,2 V16 M6,10 L12,16 18,10 M2,15 V21 H22 V15"/>
+                <TextBlock Text="Importar lista"/>
+              </StackPanel>
+            </Button>
+            <Button Style="{StaticResource Nav}" Click="OnDiagnose" AutomationProperties.Name="Diagnóstico">
+              <StackPanel Orientation="Horizontal">
+                <Path Style="{StaticResource Icon}" Data="M1,12 H6 L9,3 15,21 18,12 H23"/>
+                <TextBlock Text="Diagnóstico"/>
+              </StackPanel>
+            </Button>
+          </StackPanel>
+          <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel>
+              <Button x:Name="HomeNav" Style="{StaticResource ActiveNav}" Click="OnHome" AutomationProperties.Name="Início">
+                <StackPanel Orientation="Horizontal">
+                  <Path Style="{StaticResource Icon}" Data="M2,10 L12,2 22,10 V21 H15 V14 H9 V21 H2 Z"/>
+                  <TextBlock Text="Início"/>
+                </StackPanel>
+              </Button>
+              <Button x:Name="ChannelsNav" Style="{StaticResource Nav}" Tag="all" Click="OnShortcut" AutomationProperties.Name="Canais">
+                <StackPanel Orientation="Horizontal">
+                  <Path Style="{StaticResource Icon}" Data="{StaticResource TvIcon}"/>
+                  <TextBlock Text="Canais"/>
+                </StackPanel>
+              </Button>
+              <Button x:Name="FavoritesNav" Style="{StaticResource Nav}" Tag="favorites" Click="OnShortcut" AutomationProperties.Name="Favoritos">
+                <StackPanel Orientation="Horizontal">
+                  <Path Style="{StaticResource Icon}" Data="{StaticResource StarIcon}"/>
+                  <TextBlock Text="Favoritos"/>
+                </StackPanel>
+              </Button>
+              <Button x:Name="RecentNav" Style="{StaticResource Nav}" Tag="recent" Click="OnShortcut" AutomationProperties.Name="Recentes">
+                <StackPanel Orientation="Horizontal">
+                  <Path Style="{StaticResource Icon}" Data="{StaticResource TimeIcon}"/>
+                  <TextBlock Text="Recentes"/>
+                </StackPanel>
+              </Button>
+              <Border Height="1" Background="#2B303B" Margin="8,18"/>
+              <TextBlock Text="LISTA ATIVA" Style="{StaticResource Caption}" Margin="9,0,0,10"/>
+              <DockPanel Margin="3,0">
+                <Button DockPanel.Dock="Right" Style="{StaticResource Ghost}" Click="OnRename" Width="35" Padding="6"
+                        ToolTip="Renomear lista" AutomationProperties.Name="Renomear lista">
+                  <Path Style="{StaticResource Icon}" Margin="0" Width="15" Height="15" Data="M3,16 L17,2 22,7 8,21 2,22 Z M14,5 L19,10"/>
+                </Button>
+                <ComboBox x:Name="Catalogs" SelectionChanged="OnCatalog" AutomationProperties.Name="Lista ativa"/>
+              </DockPanel>
+              <Button Style="{StaticResource Nav}" Click="OnNewCatalog" AutomationProperties.Name="Nova lista">
+                <StackPanel Orientation="Horizontal">
+                  <Path Style="{StaticResource Icon}" Data="M3,12 H21 M12,3 V21"/>
+                  <TextBlock Text="Nova lista"/>
+                </StackPanel>
+              </Button>
+            </StackPanel>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+      <TextBlock DockPanel.Dock="Bottom" x:Name="Status" Foreground="#FFC1A3" TextWrapping="Wrap"
+                 AutomationProperties.LiveSetting="Polite" HorizontalAlignment="Center" MaxWidth="620"/>
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition x:Name="LibraryColumn"/>
+          <ColumnDefinition x:Name="VideoColumn" Width="0"/>
+        </Grid.ColumnDefinitions>
+        <DockPanel x:Name="Library" Margin="32,24,32,24">
+          <DockPanel DockPanel.Dock="Top" Margin="0,0,0,20">
+            <TextBlock x:Name="PageTitle" Text="Início" FontSize="27" FontWeight="SemiBold" VerticalAlignment="Center"/>
+            <Button x:Name="Back" Visibility="Collapsed" Style="{StaticResource Ghost}" Click="OnHome"
+                    ToolTip="Parar e voltar ao início" AutomationProperties.Name="Voltar ao início" Margin="0,0,6,0" Padding="8">
+              <Path Style="{StaticResource Icon}" Data="M21,12 H3 M11,4 L3,12 11,20" Margin="0"/>
+            </Button>
+            <Grid MaxWidth="310" HorizontalAlignment="Right" x:Name="SearchBox" Width="300">
+              <TextBox x:Name="Query" Height="40" Padding="36,5,58,5" TextChanged="OnFilter" AutomationProperties.Name="Buscar canais"/>
+              <Path Data="M16,9 A7,7 0 1 1 2,9 A7,7 0 1 1 16,9 M14,14 L21,21" Stroke="#B0BACB"
+                    StrokeThickness="1.7" Width="23" Height="23" HorizontalAlignment="Left" Margin="11,0" IsHitTestVisible="False"/>
+              <TextBlock Foreground="#AAB3C4" Text="Buscar canais" VerticalAlignment="Center" Margin="39,0,0,0" IsHitTestVisible="False">
+                <TextBlock.Style>
+                  <Style TargetType="TextBlock">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding Text, ElementName=Query}" Value="">
+                        <Setter Property="Visibility" Value="Visible"/>
+                      </DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </TextBlock.Style>
+              </TextBlock>
+              <TextBlock Foreground="#9DA8BB" Text="Ctrl+K" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center"
+                         Margin="0,0,13,0" IsHitTestVisible="False"/>
+            </Grid>
+          </DockPanel>
+          <Grid>
+            <ScrollViewer x:Name="Home" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+              <StackPanel MaxWidth="1420">
+                <Border CornerRadius="18" Background="{StaticResource Horizon}" Padding="32,30" MinHeight="292">
+                  <Grid>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="58*"/><ColumnDefinition Width="42*"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                      <TextBlock x:Name="HeroLabel" Foreground="#FF996C" FontSize="12" FontWeight="Bold" Margin="0,0,0,10" Text="PRIMEIROS PASSOS"/>
+                      <TextBlock x:Name="HeroTitle" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" FontSize="34" FontWeight="SemiBold" Text="Adicione sua lista" TextTrimming="CharacterEllipsis"/>
+                      <TextBlock x:Name="HeroBody" Text="Escolha um arquivo M3U ou use o link do seu provedor para começar a assistir."
+                                 Foreground="#DFE3EE" Margin="0,10,0,23" MaxWidth="362" HorizontalAlignment="Left" TextWrapping="Wrap" FontSize="16" LineHeight="23"/>
+                      <WrapPanel x:Name="FirstSteps">
+                        <Button Style="{StaticResource Primary}" Click="OnBrowse" Margin="0,0,10,4" Height="44" Padding="15,0" AutomationProperties.Name="Abrir arquivo">
+                          <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource Icon}" Data="{StaticResource FileIcon}" Margin="0,0,8,0"/>
+                            <TextBlock Text="Abrir arquivo"/>
+                          </StackPanel>
+                        </Button>
+                        <Button Click="OnImportPanel" Height="44" Padding="15,0" AutomationProperties.Name="Usar link">
+                          <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource Icon}" Data="{StaticResource LinkIcon}" Margin="0,0,8,0"/>
+                            <TextBlock Text="Usar link"/>
+                          </StackPanel>
+                        </Button>
+                      </WrapPanel>
+                      <WrapPanel x:Name="WatchActions" Visibility="Collapsed">
+                        <Button x:Name="WatchLast" Click="OnWatchLast" Style="{StaticResource Primary}" Content="▶  Assistir" Height="44" Margin="0,0,10,4"/>
+                        <Button x:Name="ViewAll" Content="Ver canais" Tag="all" Click="OnShortcut" Height="44"/>
+                      </WrapPanel>
+                    </StackPanel>
+                  </Grid>
+                </Border>
+                <DockPanel Margin="0,26,0,15">
+                  <TextBlock Text="Sua biblioteca" FontSize="20" FontWeight="SemiBold"/>
+                  <TextBlock x:Name="HomeInfo" Foreground="#AAB3C4" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                </DockPanel>
+                <UniformGrid Columns="3">
+                  <Button Style="{StaticResource Tile}" Click="OnShortcut" Tag="all" Margin="0,0,10,0" AutomationProperties.Name="Ver canais">
+                    <StackPanel>
+                      <Path Style="{StaticResource TileIcon}" Data="{StaticResource TvIcon}" Stroke="#FF8A5E"/>
+                      <TextBlock FontSize="17" Text="Canais"/>
+                      <TextBlock x:Name="ChannelCount" Style="{StaticResource TileInfo}" Text="Explorar a lista"/>
+                    </StackPanel>
+                  </Button>
+                  <Button Style="{StaticResource Tile}" Click="OnShortcut" Tag="favorites" Margin="5,0" AutomationProperties.Name="Ver favoritos">
+                    <StackPanel>
+                      <Path Style="{StaticResource TileIcon}" Data="{StaticResource StarIcon}" Stroke="#FBC670"/>
+                      <TextBlock FontSize="17" Text="Favoritos"/>
+                      <TextBlock x:Name="FavoriteCount" Style="{StaticResource TileInfo}" Text="Canais salvos"/>
+                    </StackPanel>
+                  </Button>
+                  <Button Style="{StaticResource Tile}" Click="OnShortcut" Tag="recent" Margin="10,0,0,0" AutomationProperties.Name="Ver recentes">
+                    <StackPanel>
+                      <Path Style="{StaticResource TileIcon}" Data="{StaticResource TimeIcon}" Stroke="#AD9CF9"/>
+                      <TextBlock FontSize="17" Text="Recentes"/>
+                      <TextBlock x:Name="RecentCount" Style="{StaticResource TileInfo}" Text="Últimos acessos"/>
+                    </StackPanel>
+                  </Button>
+                </UniformGrid>
+              </StackPanel>
+            </ScrollViewer>
+            <DockPanel x:Name="Browser" Visibility="Collapsed">
+              <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                <ComboBox x:Name="Groups" Width="222" Margin="0,0,16,8" SelectionChanged="OnFilter" AutomationProperties.Name="Categoria"/>
+                <CheckBox x:Name="Alphabetical" Content="A–Z" ToolTip="Ordenar de A a Z" Click="OnFilter" Margin="0,0,14,8" VerticalAlignment="Center"/>
+                <CheckBox x:Name="OnlyFavorites" Content="Favoritos" Click="OnFilter" Margin="0,0,14,8" VerticalAlignment="Center"/>
+                <CheckBox x:Name="OnlyRecent" Content="Recentes" Click="OnFilter" Margin="0,0,0,8" VerticalAlignment="Center"/>
+              </WrapPanel>
+              <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                <Button x:Name="ClearHistory" Style="{StaticResource Ghost}" Visibility="Collapsed" Content="Limpar histórico" Click="OnClearHistory" DockPanel.Dock="Right" FontSize="12" Padding="6,0"/>
+                <TextBlock x:Name="Results" Style="{StaticResource Caption}" VerticalAlignment="Center"/>
+              </DockPanel>
+              <Button x:Name="More" DockPanel.Dock="Bottom" Visibility="Collapsed" Content="Mostrar mais" Click="OnMore" Margin="0,8,0,0"/>
+              <Grid>
+                <ListBox x:Name="List" Background="Transparent" SelectedValuePath="Id" BorderThickness="0" ItemContainerStyle="{StaticResource ChannelItem}"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                         VirtualizingPanel.VirtualizationMode="Recycling" AutomationProperties.Name="Canais" KeyDown="OnListKey">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate>
+                      <DockPanel>
+                        <Button DockPanel.Dock="Right" ToolTip="Adicionar ou remover dos favoritos" Click="OnFavorite"
+                                AutomationProperties.Name="Alternar favorito" Style="{StaticResource Ghost}" Width="36" Padding="7">
+                          <Path Data="{StaticResource StarIcon}">
+                            <Path.Style>
+                              <Style TargetType="Path" BasedOn="{StaticResource Icon}">
+                                <Setter Property="Margin" Value="0"/>
+                                <Style.Triggers>
+                                  <DataTrigger Binding="{Binding Favorite}" Value="True">
+                                    <Setter Property="Fill" Value="#FBC670"/>
+                                    <Setter Property="Stroke" Value="#FBC670"/>
+                                  </DataTrigger>
+                                </Style.Triggers>
+                              </Style>
+                            </Path.Style>
+                          </Path>
+                        </Button>
+                        <Button Click="OnPlay" Style="{StaticResource Ghost}" HorizontalContentAlignment="Stretch"
+                                AutomationProperties.Name="{Binding Name}" Padding="4,0" MinHeight="42" Focusable="False">
+                          <DockPanel>
+                            <Border Background="#292F3B" Width="32" Height="32" CornerRadius="16" Margin="0,0,12,0">
+                              <Path Data="M0,0 L10,6 0,12 Z" Fill="#FF956D" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="3,0,0,0"/>
+                            </Border>
+                            <StackPanel VerticalAlignment="Center">
+                              <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" Foreground="#F6F7FA" TextTrimming="CharacterEllipsis"/>
+                              <TextBlock Text="{Binding Group}" Foreground="#A6B1C5" FontSize="12" FontWeight="Normal" TextTrimming="CharacterEllipsis">
+                                <TextBlock.Style>
+                                  <Style TargetType="TextBlock">
+                                    <Style.Triggers>
+                                      <DataTrigger Binding="{Binding Group}" Value="">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                      </DataTrigger>
+                                    </Style.Triggers>
+                                  </Style>
+                                </TextBlock.Style>
+                              </TextBlock>
+                            </StackPanel>
+                          </DockPanel>
+                        </Button>
+                      </DockPanel>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+                <StackPanel x:Name="Empty" Visibility="Collapsed" VerticalAlignment="Center" Margin="8,0">
+                  <TextBlock x:Name="EmptyTitle" FontSize="18" TextAlignment="Center" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                  <TextBlock x:Name="EmptyBody" Foreground="#B2BBCC" Margin="0,8,0,17" TextAlignment="Center" TextWrapping="Wrap"/>
+                  <Button x:Name="EmptyAction" HorizontalAlignment="Center" Click="OnEmptyAction"/>
+                </StackPanel>
+              </Grid>
+            </DockPanel>
+          </Grid>
+        </DockPanel>
+        <DockPanel Grid.Column="1" x:Name="PlayerPane" Visibility="Collapsed" Background="#090A0F">
+          <TextBlock x:Name="PlayingTitle" DockPanel.Dock="Top" TextTrimming="CharacterEllipsis" FontSize="18" FontWeight="SemiBold" Margin="20,14"/>
+          <WrapPanel DockPanel.Dock="Bottom" x:Name="ControlsBar" HorizontalAlignment="Center" Margin="6,10">
+            <Button Style="{StaticResource MediaButton}" ToolTip="Pausar ou retomar" x:Name="Pause" Content="&#xE769;" Click="OnPause" Foreground="#FF9164"/>
+            <Button Style="{StaticResource MediaButton}" ToolTip="Parar" Content="&#xE71A;" Click="OnStop"/>
+            <Button Style="{StaticResource MediaButton}" ToolTip="Voltar 10 segundos" FontFamily="Segoe UI" FontSize="13" Content="−10 s" Click="OnRewind"/>
+            <Button Style="{StaticResource MediaButton}" ToolTip="Avançar 10 segundos" FontFamily="Segoe UI" FontSize="13" Content="+10 s" Click="OnForward"/>
+            <Button Style="{StaticResource MediaButton}" ToolTip="Ativar ou desativar som" x:Name="Sound" Content="&#xE767;" Click="OnMute"/>
+            <Button Style="{StaticResource MediaButton}" ToolTip="Diminuir volume" Content="&#xE738;" Click="OnQuieter"/>
+            <Button Style="{StaticResource MediaButton}" ToolTip="Aumentar volume" Content="&#xE710;" Click="OnLouder"/>
+            <ComboBox x:Name="SleepMenu" SelectedIndex="0" Width="157" VerticalAlignment="Center" FontSize="13" Margin="6,0"
+                      SelectionChanged="OnSleep" AutomationProperties.Name="Temporizador de reprodução">
+              <ComboBoxItem Content="Sem temporizador" Tag="0"/>
+              <ComboBoxItem Content="Parar em 15 min" Tag="15"/>
+              <ComboBoxItem Content="Parar em 30 min" Tag="30"/>
+              <ComboBoxItem Content="Parar em 60 min" Tag="60"/>
+            </ComboBox>
+            <Button Style="{StaticResource MediaButton}" ToolTip="Tela cheia" Content="&#xE740;" Click="OnFull"/>
+          </WrapPanel>
+          <vlc:VideoView x:Name="Video" Background="Black"/>
+        </DockPanel>
       </Grid>
     </DockPanel>
+
+    <!-- O editor fica disponível na biblioteca, fora da superfície nativa do VLC. -->
+    <Grid x:Name="Editor" Visibility="Collapsed" Background="#B5090A10" KeyboardNavigation.TabNavigation="Cycle">
+      <Border Background="#1B1F29" CornerRadius="18" BorderThickness="1" BorderBrush="#393F50" Width="506" Padding="28" VerticalAlignment="Center">
+        <StackPanel>
+          <TextBlock x:Name="EditorTitle" FontWeight="SemiBold" FontSize="23"/>
+          <TextBlock x:Name="EditorHelp" Foreground="#BCC6D7" TextWrapping="Wrap" Margin="0,10,0,20" LineHeight="21"/>
+          <DockPanel>
+            <Button DockPanel.Dock="Right" x:Name="Browse" Content="Arquivo…" Click="OnBrowse" Margin="8,0,0,0"/>
+            <TextBox x:Name="Source" IsUndoEnabled="False" Height="40" AutomationProperties.Name="Origem ou nome da lista"/>
+          </DockPanel>
+          <TextBlock x:Name="EditorFeedback" Margin="0,10,0,0" Foreground="#FFB492" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+            <Button x:Name="CancelEdit" Style="{StaticResource Ghost}" Content="Cancelar" Click="OnCancelEdit" Margin="0,0,10,0"/>
+            <Button x:Name="ConfirmEdit" Style="{StaticResource Primary}" Height="40" Click="OnConfirmEdit"/>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Grid>
   </Grid>
 </Window>
