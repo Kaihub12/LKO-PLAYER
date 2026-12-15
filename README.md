@@ -34,20 +34,13 @@ Quando o último vídeo tem uma posição salva, clique em **Continuar** no iní
 - A posição acompanha o identificador, nome e categoria na reimportação da lista. Itens removidos ou duplicados perdem a posição. Se a duração mudar em mais de dois segundos, o vídeo começa do início.
 - **Limpar histórico** também apaga as posições da lista. Se houver um vídeo em reprodução, o salvamento volta a funcionar quando você abrir outra mídia ou reabrir o vídeo.
 
-## Progresso estimado
+## Escopo e progresso
 
-**MVP local em desenvolvimento; biblioteca e modo gerenciado ainda incompletos.** A especificação original v1.0 foi localizada e inclui requisitos adicionais de reprodução, EPG, desempenho, gestão, segurança e distribuição. A antiga estimativa de 67% cobria apenas uma lista reduzida de marcos, não o escopo total. Consulte o [estado do projeto](PROJECT_STATE.md).
+**Player pessoal/local**, sem ativação, conta obrigatória, painel de revenda ou servidor de licenciamento. O próprio usuário adiciona fontes autorizadas. A autenticação de um provedor, quando necessária, não é ativação do aplicativo. Preferências, favoritos e histórico ficam no computador.
 
-| Implementados | Pendentes ou parciais |
-|---|---|
-| Importação M3U | Guia de programação (EPG) |
-| Catálogo e pesquisa | Filmes e séries |
-| Reprodução e controles | Painel e instalador |
-| Início e atalhos | Validação no Windows com mídia real |
-| Favoritos e histórico | |
-| Diagnóstico local | |
-| Progresso e retomada de vídeos sob demanda | |
-| Criação, seleção, edição e exclusão de listas | |
+O núcleo já inclui importação M3U, múltiplas listas, pesquisa, EPG, biblioteca de filmes e séries, player e retomada, áudio e legendas, modo econômico e cache em memória. Ainda há pendências de refinamento visual, cache em disco, configurações de reprodução, instalação e validação real no Windows. Nenhum percentual de conclusão foi atribuído sem evidência.
+
+Consulte o [roadmap revisado](ROADMAP.md) e o [estado do projeto](PROJECT_STATE.md). O roadmap local substitui os requisitos gerenciados da especificação original v1.0.
 
 ## Compilação
 

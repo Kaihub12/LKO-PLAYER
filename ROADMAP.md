@@ -1,0 +1,35 @@
+# Roadmap — LKO PLAYER pessoal/local
+
+Revisão de escopo aprovada pelo usuário em 15/12/2026. Substitui os requisitos de operação gerenciada da especificação Especificacao_Tecnica_IPTV_Windows.docx v1.0; o documento original permanece referência técnica histórica, não meta integral. O produto é um player Windows de uso próprio e local, sem fornecimento de conteúdo. A internet pode ser necessária para consumir fontes autorizadas, programação, imagens e atualização opcional; o aplicativo e o catálogo local não exigem cadastro ou servidor de ativação.
+
+## Fora do escopo
+- RF-05 integral: ativação por código, licença gerenciada, revogação remota, marca branca sincronizada.
+- Painel web, ASP.NET Core/PostgreSQL para revenda, clientes, organizações, multiempresa, papéis administrativos, tokens de ativação, cobrança, nuvem obrigatória e testes exclusivamente associados.
+- A autenticação exigida pelo provedor da fonte continua permitida. Não contornar DRM ou direitos de acesso.
+- Recursos opcionais locais não são condição de conclusão do núcleo.
+
+## Próximas entregas — ordem proposta
+
+| Prioridade | Entrega | Critério de aceite |
+|---|---|---|
+| P0 | Corrigir e validar CI vigente | Testes, build/publish win-x64, smoke; nenhuma regressão aberta |
+| P0 | Biblioteca e navegação | Capas fornecidas pela fonte, cache limitado, galerias responsivas, filtros por tipo/categoria, detalhes reais quando disponíveis, favoritos de filmes/séries, temporadas, próximo episódio e progresso; pesquisa/paginação sem travar |
+| P0 | Reprodução | HLS/TS/MP4 autorizados, áudio/legendas, volume, seek, tela cheia, retomada, reconexão limitada, erros claros, configurações de buffer e aceleração/decodificação, fallback controlado; testar no Windows |
+| P0 | Fontes e EPG | Importação/atualização M3U local ou remota com cancelamento, listas grandes e rollback, fonte protegida opcionalmente lembrada, programação atual/próxima e grade, XMLTV seguro, sincronização e separação TV/VOD |
+| P0 | Desempenho e armazenamento | Modo econômico persistente, cache de capas limitado em RAM/disco com descarte e limpeza, diagnóstico sanitizado, ausência de travamentos, benchmark com 50 mil itens e listas grandes; medir CPU/RAM/GPU e latência |
+| P0 | Privacidade e confiabilidade | Proteção DPAPI nativa, não registrar segredos, backup/restauração local e exclusão controlada, preservar dados na migração e na atualização |
+| P0 | Distribuição local | Executável x64 autônomo, instalador por usuário, atualização manual ou opcional segura com assinatura/verificação, rollback e preservação dos dados. Nenhuma ativação ou conta do aplicativo |
+| P0 | Aceite real | Windows 10 legado/11 suportado conforme hardware, DPI 100–200%, teclado, 1366×768, testes de vídeo real autorizado, estabilidade de 8 h e trocas repetidas; registrar resultados e lacunas |
+| P1 opcional | Personalização local | Perfis exclusivamente locais e controle parental opcional, atalhos editáveis, mini-player, segundo monitor, importador de API autorizada quando documentada |
+| P2 opcional | Multiview | Só se necessário e suportado pelo hardware; não bloqueia conclusão P0 |
+
+## Matriz de rastreabilidade
+- RF-01 a RF-04: mantidos no núcleo local.
+- RF-05: excluído, não contar como pendência.
+- RF-06: mantido, atualização sem licenciamento remoto.
+- RF-07: múltiplas listas mantidas; perfis, PIN parental e atalhos editáveis são melhorias locais P1, não obrigatórias para concluir P0.
+- RF-08: melhorias locais P1/P2, sem painel.
+- T01–T07, T09–T11: manter critérios aplicáveis ao player local; T08 restrito a privacidade e proteção local, sem testes de tenants ou tokens gerenciados. Metas da especificação são alvos de medição, não resultados garantidos.
+
+## Conclusão
+Validar todos os itens P0 aplicáveis, inclusive execução e reprodução real no Windows, segurança local e instalação/atualização. Compilação e smoke isolados não substituem aceite. P1/P2 podem permanecer no backlog após o núcleo estar validado. Se faltar hardware, certificado de assinatura ou mídia autorizada de teste, documentar o bloqueio sem inventar resultados; não declarar 100% nem pausar a automação por falsa conclusão. Atualizar PROJECT_STATE.md a cada entrega.

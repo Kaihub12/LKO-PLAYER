@@ -1,4 +1,7 @@
 # Estado do projeto (15/12/2026)
+
+> **Escopo vigente:** player pessoal/local, sem ativação, painel ou revenda. RF-05 foi retirado por decisão do usuário. O [ROADMAP.md](ROADMAP.md) prevalece sobre o escopo gerenciado da especificação original e sobre as pendências históricas deste arquivo.
+
 **Implementado:** retomada de vídeos sob demanda, tela inicial com atalhos e contagens filtradas, gestão de listas com exclusão confirmada, ordem alfabética, barra de reprodução, temporizador, saltos de 10 segundos, seletor de arquivos, limpeza de histórico por lista, diagnóstico local do SQLite, listas independentes com preservação do catálogo original, importação M3U (URL/arquivo, limites, validação da fonte e mensagens específicas para HTTP 401, 403 e 404), catálogo SQLite com FTS5, troca transacional,
 categorias, pesquisa assíncrona com atraso de 250 ms, favoritos, histórico (filtro "Assistidos recentemente"), URLs cifradas com DPAPI, player LibVLC com 3 reconexões, tela cheia, atalhos, CI.
 
@@ -8,8 +11,7 @@ categorias, pesquisa assíncrona com atraso de 250 ms, favoritos, histórico (fi
 
 **Limitações:** a camada Application ainda não foi separada.
 
-**Próximas tarefas:** 1) verificar publicação pelo CI Windows; 2) testar reprodução e retomada no Windows; 3) validar os diálogos de importação e exclusão no Windows;
-4) EPG, filmes e séries; 5) painel e instalador.
+**Próximas tarefas vigentes:** consultar [ROADMAP.md](ROADMAP.md), priorizando estabilidade, biblioteca, reprodução, desempenho e distribuição local. Os registros históricos abaixo não redefinem o escopo.
 
 ## Inicialização no Windows
 
@@ -136,3 +138,8 @@ categorias, pesquisa assíncrona com atraso de 250 ms, favoritos, histórico (fi
 - CI Windows 49609927679 da correção de séries concluída com sucesso. CI 49610369600 da galeria tinha testes unitários aprovados e publicação em andamento ao consultar: https://github.com/Kaihub12/LKO-PLAYER/actions/runs/49610369600. Especificação v1.0 consultada novamente, seções 6.3, 10.1, 10.2 e 11.
 - RF-06: janela Desempenho com escolha persistente Normal/Econômico e limpeza manual. Modo econômico: barra de importação estática (incluindo espera indeterminada), miniaturas com maior dimensão limitada a 160 px vs 340, 1 download por lote vs 3, cache LRU em memória de 6 MiB vs 24 MiB estimados. Cache thread-safe com hash SHA-256 da URL e dimensão, não guarda endereço em texto na chave. Libera referências dos cartões ao sair da galeria. Cancelamento de lotes em navegação e mudança de modo; sem prévias de vídeo e sem alteração do decoder/resolução. Limite global de 3 downloads; solicitações antigas canceladas podem ainda estar encerrando. Cache em disco de 300 MB, benchmark, configuração de decoder e atualização assinada continuam pendentes.
 - Quatro novos testes de política, descarte LRU, substituição/cota e persistência/fallback. Revisão estática e CI nova pendente; ambiente local sem .NET e sem resolução DNS do GitHub. Não há medição real de CPU/RAM nem validação visual do modo econômico no Windows; T06 e T07 ainda abertos. Sem dados de provedores.
+
+## Revisão de escopo (15/12/2026)
+
+- Decisão do usuário: aplicativo próprio/local, sem ativação. Removidos do backlog obrigatório painel, revenda, licenças/ativação remotas, marca gerenciada, multiempresa, servidor de contas, cobrança e validações exclusivas dessas funções. Manter apenas recursos locais e conectividade necessária às fontes autorizadas. Original v1.0 não alterada; roadmap revisado prevalece.
+- P0: CI e correções, experiência de streaming, biblioteca e EPG, desempenho/cache, player, privacidade local, instalador e atualização segura, testes reais Windows. P1/P2 locais opcionais, sem bloquear a conclusão do núcleo. Não há novo código ou teste de execução nesta revisão documental.
