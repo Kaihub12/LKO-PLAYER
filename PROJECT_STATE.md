@@ -297,3 +297,7 @@ categorias, pesquisa assíncrona com atraso de 250 ms, favoritos, histórico (fi
 
 - CI 0.10.0 49666108258 aprovada integralmente, inclusive instalação inicial. Artefato 16938763911 (184.050.973 bytes, SHA-256 e61cf8d4353646476c547d3a6af93fce8bbac68d6016a8fabe00b967454d0bdf) disponível. README aponta ao ZIP compilado e à área de releases.
 - Workflow de pré-release verifica build, digest e manifesto, publica ZIP original e checksum, sem sobrescrever release existente. Execução pendente no momento deste commit. Sem assinatura digital nem aceite P0 completo.
+
+## 0.10.1 — Correção de galeria (15/12/2026)
+
+- Usuário relatou encerramento ao abrir Filmes na 0.10.0. CI anterior 49666108258 aprovada, mas smoke só abria janela inicial. Encontrado RangeBase.Value ligado a VodCard.ProgressFraction sem Mode=OneWay; WPF usa binding bidirecional por padrão (https://learn.microsoft.com/en-us/dotnet/api/system.windows.controls.primitives.rangebase.value). Causa plausível, não confirmada por log do PC. Binding explícito e reconstrução de linhas deferida fora do SizeChanged. Novo GallerySmoke usa pasta temporária, dados sintéticos e navegação real WPF com filmes, séries, paginação e resize; sem rede real, sem desabilitar testes. CI pendente; SDK local indisponível. Preservar catálogos e consentimento de capas. Não declarar reprodução do erro do usuário sem evidência.

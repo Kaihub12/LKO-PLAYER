@@ -39,6 +39,9 @@ jobs:
           } finally {
             if (!$app.HasExited) { $app.Kill() }
           }
+      - name: Testar galeria WPF com catálogo preenchido
+        timeout-minutes: 4
+        run: dotnet run --project tests/GallerySmoke -c Release
       - name: Gerar manifesto e testar instalação por usuário
         shell: pwsh
         timeout-minutes: 3

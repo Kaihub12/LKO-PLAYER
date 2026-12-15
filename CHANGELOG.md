@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.1 — Correção de galeria (15/12/2026)
+
+- Binding unidirecional explícito na barra de progresso dos pôsteres, evitando escrita em propriedade calculada somente de leitura.
+- Reagrupamento de pôsteres agendado após layout, sem ScrollIntoView durante SizeChanged.
+- Smoke WPF com catálogo sintético preenchido, navegação Filmes/Séries, paginação e redimensionamento. CI pendente.
+
 ## 0.10.0 — Backup e distribuição local (15/12/2026)
 
 - Backup consistente de lista ativa via SQLite, com credenciais ainda protegidas e marcador vinculado ao usuário. Restauração como lista nova, sem sobrescrever listas existentes.

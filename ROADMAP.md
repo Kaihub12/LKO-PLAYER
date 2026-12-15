@@ -65,3 +65,5 @@ Validar todos os itens P0 aplicáveis, inclusive execução e reprodução real 
 - 0.9.0: seek interativo, indicador de buffering, próximo episódio configurável e EPG no cabeçalho da TV. Validar controles WPF, áudio e vídeo em hardware real; backup, distribuição e aceite continuam P0.
 
 - 0.10.0: backup/restauração por lista e distribuição manual versionada. Ainda faltam backup global/configurações, assinatura confiável, atualização automática segura (opcional), inspeção Windows em hardware real e aceite de 8 h. Não declarar 1.0.0 estável.
+
+- 0.10.1: priorizar falha relatada ao abrir Filmes. Corrigir binding de progresso e reagrupamento durante layout; validar galeria populada na CI e com catálogo real. Capas continuam pendentes.

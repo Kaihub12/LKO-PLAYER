@@ -11,6 +11,7 @@ public partial class MainWindow
 {
     bool _flatSeries, _galleryMore;
     int _galleryOffset, _posterColumns;
+    bool _posterRebuildQueued;
     List<VodCard>? _galleryCards;
 
     void ClearPosterGallery()
@@ -23,12 +24,23 @@ public partial class MainWindow
     {
         _galleryCards = cards;
         _posterColumns = 0;
-        RebuildPosterRows();
+        QueuePosterRebuild();
     }
 
     void OnPosterGallerySizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (e.WidthChanged) RebuildPosterRows();
+        if (e.WidthChanged) QueuePosterRebuild();
+    }
+
+    void QueuePosterRebuild()
+    {
+        if (_posterRebuildQueued || _galleryCards is null) return;
+        _posterRebuildQueued = true;
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, new Action(() =>
+        {
+            _posterRebuildQueued = false;
+            if (IsLoaded && SeriesGallery.Visibility == Visibility.Visible) RebuildPosterRows();
+        }));
     }
 
     void RebuildPosterRows()
@@ -38,7 +50,7 @@ public partial class MainWindow
         if (columns == _posterColumns) return;
         _posterColumns = columns;
         SeriesCards.ItemsSource = cards.Chunk(columns).ToArray();
-        if (SeriesCards.Items.Count > 0) SeriesCards.ScrollIntoView(SeriesCards.Items[0]);
+        SchedulePosterScan();
     }
 
     void OnToggleSeriesView(object sender, RoutedEventArgs e)

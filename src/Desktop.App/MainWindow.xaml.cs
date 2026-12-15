@@ -24,9 +24,10 @@ public partial class MainWindow : Window
     bool IsWatching => PlayerPane.Visibility == Visibility.Visible;
     ChannelRow? _lastPlayed;
 
-    public MainWindow()
+    public MainWindow() : this(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "IptvDesktop")) { }
+
+    internal MainWindow(string folder)
     {
-        var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "IptvDesktop");
         Directory.CreateDirectory(folder);
         _settingsFolder = folder;
         _performance = PerformanceSettings.Load(folder);

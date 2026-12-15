@@ -281,7 +281,7 @@
                                       </Border>
                                       <TextBlock Text="{Binding Title}" Foreground="{StaticResource ThemeInk}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" MaxHeight="42"
                                                  TextTrimming="CharacterEllipsis" VerticalAlignment="Bottom" Margin="10,0,10,14"/>
-                                      <ProgressBar Value="{Binding ProgressFraction}" Maximum="1" VerticalAlignment="Bottom" Margin="8,0,8,5">
+                                      <ProgressBar Value="{Binding ProgressFraction, Mode=OneWay}" Maximum="1" VerticalAlignment="Bottom" Margin="8,0,8,5">
                                         <ProgressBar.Style>
                                           <Style TargetType="ProgressBar" BasedOn="{StaticResource WatchProgress}">
                                             <Style.Triggers><DataTrigger Binding="{Binding ProgressFraction}" Value="0"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
