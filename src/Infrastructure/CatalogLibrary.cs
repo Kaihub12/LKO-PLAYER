@@ -3,7 +3,7 @@ using Microsoft.Data.Sqlite;
 
 namespace Infrastructure;
 
-public sealed class CatalogLibrary(string folder, ISecretProtector protector)
+public sealed partial class CatalogLibrary(string folder, ISecretProtector protector)
 {
     // A primeira lista mantém o banco das instalações anteriores.
     string DatabasePath(int number)

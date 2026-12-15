@@ -250,6 +250,7 @@ public partial class MainWindow
             }
             return;
         }
+        if (_saving) return;
         if (DetailsPage.Visibility == Visibility.Visible && key == Key.Escape)
         {
             OnDetailBack(s, e); e.Handled = true; return;

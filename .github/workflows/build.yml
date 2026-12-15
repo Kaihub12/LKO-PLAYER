@@ -39,5 +39,22 @@ jobs:
           } finally {
             if (!$app.HasExited) { $app.Kill() }
           }
+      - name: Gerar manifesto e testar instalação por usuário
+        shell: pwsh
+        timeout-minutes: 3
+        run: |
+          Copy-Item Instalar.ps1 out/
+          $root = (Resolve-Path out).Path
+          $version = ([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version
+          $files = @(Get-ChildItem -LiteralPath $root -Recurse -File | ForEach-Object {
+            @{ path = [IO.Path]::GetRelativePath($root,$_.FullName); sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash }
+          })
+          @{ version = [string]$version; commit = $env:GITHUB_SHA; files = $files } | ConvertTo-Json -Depth 5 | Set-Content out/package-manifest.json -Encoding utf8
+          $testRoot = Join-Path $env:RUNNER_TEMP 'lko-install-test'
+          & out/Instalar.ps1 -InstallRoot $testRoot -NoShortcut
+          $state = Get-Content (Join-Path $testRoot 'install-state.json') -Raw | ConvertFrom-Json
+          $installed = Join-Path (Join-Path $testRoot 'versions') $state.current
+          if (!(Test-Path (Join-Path $installed 'Desktop.App.exe'))) { throw 'Instalacao incompleta.' }
+          & out/Instalar.ps1 -InstallRoot $testRoot -NoShortcut
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: "iptv-${{ github.sha }}", path: out }

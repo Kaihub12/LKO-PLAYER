@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.0 — Backup e distribuição local (15/12/2026)
+
+- Backup consistente de lista ativa via SQLite, com credenciais ainda protegidas e marcador vinculado ao usuário. Restauração como lista nova, sem sobrescrever listas existentes.
+- Instalação manual por usuário, pacote com manifesto SHA-256, diretórios versionados e retorno à instalação anterior. Sem atualização remota ou assinatura de distribuição.
+- Três testes de backup e etapa de instalação no CI; validação pendente.
+
 ## 0.9.0 — Player & TV (15/12/2026)
 
 - Barra de posição interativa em VOD, estado de buffering no cabeçalho, próximo episódio automático optativo e persistente.

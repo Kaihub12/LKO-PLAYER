@@ -63,3 +63,5 @@ Validar todos os itens P0 aplicáveis, inclusive execução e reprodução real 
 - 0.8.0: detalhes de filmes e séries dentro da janela principal, temporadas/episódios paginados, atalhos de categorias e Minha lista combinada na home com filtros rápidos. Aceite WPF e navegação em hardware real pendentes; demais P0 mantidos.
 
 - 0.9.0: seek interativo, indicador de buffering, próximo episódio configurável e EPG no cabeçalho da TV. Validar controles WPF, áudio e vídeo em hardware real; backup, distribuição e aceite continuam P0.
+
+- 0.10.0: backup/restauração por lista e distribuição manual versionada. Ainda faltam backup global/configurações, assinatura confiável, atualização automática segura (opcional), inspeção Windows em hardware real e aceite de 8 h. Não declarar 1.0.0 estável.

@@ -150,3 +150,9 @@ A interface passa a usar uma identidade roxa escura. Configurações reúne ferr
 A home oferece prateleiras de filmes, séries, favoritos, TV e recentes quando houver itens reais. Em Configurações > Desempenho, habilite opcionalmente o carregamento automático de capas HTTPS da lista; a opção inicia desativada e pode ser revogada. A carga inicial é limitada para preservar o desempenho.
 
 Na 0.3.0, o menu superior e os pôsteres com gradiente foram adaptados da proposta Purple Cinema; Configurações e ferramentas permanecem acessíveis em Mais e configurações. A galeria virtualiza linhas com reciclagem, mantendo paginação de 50 e o cache existente.
+
+## Backup e instalação local (0.10.0)
+
+Em **Mais e configurações > Backup da lista**, salve um arquivo novo `.lkobak` fora da pasta de dados. **Restaurar lista** cria uma nova lista sem sobrescrever as anteriores. O arquivo inclui o catálogo, favoritos, histórico, progresso, guia e fontes lembradas protegidas. Use apenas backups próprios confiáveis e o mesmo usuário Windows (DPAPI); não compartilhe o arquivo. Nome da lista e preferências globais não são incluídos.
+
+Após baixar o artefato oficial de uma CI aprovada e extrair todo o ZIP, execute `pwsh -File .\\Instalar.ps1` para instalar por usuário. O script confere o manifesto SHA-256, conserva a instalação anterior e cria um atalho. Para retornar, use `pwsh -File .\\Instalar.ps1 -Rollback` com o instalador do pacote. Feche o player antes de instalar ou voltar. O catálogo continua em `%LOCALAPPDATA%\\IptvDesktop`. Os hashes não substituem assinatura digital; obtenha o pacote diretamente do GitHub confiável. Não há atualização remota automática.
