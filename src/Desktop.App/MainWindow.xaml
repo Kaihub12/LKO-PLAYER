@@ -230,6 +230,9 @@
                               </StackPanel>
                             </Border>
                             </Button>
+                            <Button Click="OnGalleryDetails" Content="Detalhes" AutomationProperties.Name="Ver detalhes do conteúdo"
+                                    HorizontalAlignment="Left" VerticalAlignment="Top" Margin="16,16,0,0"
+                                    Height="34" Padding="8,0" FontSize="12" Background="#202632"/>
                             <Button Click="OnGalleryFavorite" Content="{Binding FavoriteGlyph}"
                                     AutomationProperties.Name="{Binding FavoriteAction}" ToolTip="{Binding FavoriteAction}"
                                     HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,16,16,0"

@@ -132,3 +132,7 @@ Durante a reprodução de uma série, **Próximo ▶** aparece se houver um pró
 ### Buffer e decodificação
 
 Em **Desempenho > Reprodução**, selecione buffer de rede de 500, 1.500 ou 3.000 ms e decodificação automática (permite aceleração) ou software. A escolha fica salva e vale na próxima mídia. O modo automático pode testar software uma vez após a primeira falha de abertura, dentro das três tentativas existentes; não identifica a causa do erro como GPU. A dica do título do player mostra a configuração solicitada, não o decoder efetivamente utilizado. A latência e compatibilidade dependem da mídia, rede e hardware. API oficial: https://docs.videolan.me/libvlcsharp/api/LibVLCSharp.Shared.MediaPlayer.html.
+
+### Detalhes da biblioteca
+
+O botão **Detalhes** no cartão de filme abre capa já carregada, título, categoria, ano informado, sinopse e posição salva. O cartão principal continua reproduzindo em um clique. Na janela de séries, selecionar episódio mostra os detalhes daquele episódio, sem atribuir sua sinopse à série toda. Metadados opcionais `tvg-description`/`description` e `tvg-year`/`year` são reconhecidos na reimportação M3U; não há inferência de ano pelo título nem pesquisa externa. Sinopses ficam protegidas localmente, limitadas a 2.000 caracteres. Listas sem esses campos exibem ausência de dados.

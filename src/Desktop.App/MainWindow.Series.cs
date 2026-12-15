@@ -121,6 +121,35 @@ public partial class MainWindow
         finally { button.IsEnabled = true; }
     }
 
+    async void OnGalleryDetails(object sender, RoutedEventArgs e)
+    {
+        if (_saving || IsWatching || sender is not Button { DataContext: VodCard card } button) return;
+        if (card.Series is not null) { OnOpenSeries(sender, e); return; }
+        if (card.Movie is not { } movie) return;
+        var store = _store;
+        var seq = _seq;
+        button.IsEnabled = false;
+        try
+        {
+            var details = await Task.Run(() => store.ReadDetails(movie));
+            if (!IsLoaded || IsWatching || _saving || seq != _seq || !ReferenceEquals(store, _store)) return;
+            if (details is null) { Status.Text = "Conteúdo não está mais disponível."; return; }
+            _epgDialog = true;
+            try
+            {
+                var dialog = new ContentDetailsWindow(details, card.Artwork) { Owner = this };
+                if (dialog.ShowDialog() == true && ReferenceEquals(store, _store) && seq == _seq)
+                {
+                    Play(details.Channel);
+                    Refresh();
+                }
+            }
+            finally { _epgDialog = false; }
+        }
+        catch (Exception) { if (seq == _seq) Status.Text = "Não foi possível consultar os detalhes."; }
+        finally { button.IsEnabled = true; }
+    }
+
     void OnOpenSeries(object sender, RoutedEventArgs e)
     {
         if (IsWatching || _saving || sender is not Button { DataContext: VodCard card }) return;

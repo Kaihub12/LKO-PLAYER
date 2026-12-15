@@ -11,7 +11,7 @@ public partial class SeriesWindow : Window
     readonly string _group;
     string _text;
     SeriesTitle? _initial;
-    int _seriesOffset, _episodeOffset, _seriesSequence, _detailSequence;
+    int _seriesOffset, _episodeOffset, _seriesSequence, _detailSequence, _metadataSequence;
     bool _closed, _seriesBusy, _detailBusy, _moreSeries, _moreEpisodes;
     public ChannelRow? SelectedEpisode { get; private set; }
 
@@ -141,8 +141,30 @@ public partial class SeriesWindow : Window
             }
         }
     }
-    void OnEpisode(object sender, SelectionChangedEventArgs e)
-    { if (Watch is not null) Watch.IsEnabled = Episodes.SelectedItem is EpisodeRow; }
+    async void OnEpisode(object sender, SelectionChangedEventArgs e)
+    {
+        int seq = ++_metadataSequence;
+        if (Watch is null || EpisodeInfo is null || EpisodeSynopsis is null) return;
+        Watch.IsEnabled = Episodes.SelectedItem is EpisodeRow;
+        Watch.Content = "Assistir episódio";
+        EpisodeInfo.Text = EpisodeSynopsis.Text = "";
+        if (Episodes.SelectedItem is not EpisodeRow row) return;
+        try
+        {
+            var details = await Task.Run(() => _store.ReadDetails(row.Channel));
+            if (_closed || seq != _metadataSequence || !ReferenceEquals(row, Episodes.SelectedItem)) return;
+            if (details is null) { Watch.IsEnabled = false; EpisodeInfo.Text = "Episódio indisponível."; return; }
+            EpisodeInfo.Text = details.Metadata.Year is int year ? $"Ano informado: {year}" : "";
+            if (details.Channel.Progress is { } progress)
+            {
+                EpisodeInfo.Text += (EpisodeInfo.Text.Length > 0 ? " · " : "") + "Posição salva: " + progress.TimeLabel;
+                Watch.Content = "Continuar episódio";
+            }
+            EpisodeSynopsis.Text = details.Metadata.Synopsis.Length == 0
+                ? "Sinopse do episódio não fornecida." : details.Metadata.Synopsis;
+        }
+        catch (Exception) { if (!_closed && seq == _metadataSequence) EpisodeSynopsis.Text = "Detalhes indisponíveis."; }
+    }
     void OnDoubleClick(object sender, MouseButtonEventArgs e) => OnWatch(sender, e);
     void OnWatch(object sender, RoutedEventArgs e)
     {

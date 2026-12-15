@@ -49,6 +49,7 @@ public partial class ChannelStore
         MigrateMediaKind(db);
         MigrateSeries(db);
         MigrateArtwork(db);
+        MigrateMetadata(db);
     }
 
     SqliteConnection Open() { var c = new SqliteConnection(_cs); c.Open(); return c; }
@@ -112,8 +113,8 @@ public partial class ChannelStore
 
     static SqliteCommand PrepareChannelInsert(SqliteConnection db)
     {
-        var cmd = Cmd(db, "INSERT INTO channels(id,key,name,grp,url,tvg_id,media_kind,artwork) VALUES($p0,$p1,$p2,$p3,$p4,$p5,$p6,$p7); INSERT INTO search(rowid,name,grp) VALUES($p0,$p2,$p3)",
-            0L, "", "", "", Array.Empty<byte>(), "", 0, DBNull.Value);
+        var cmd = Cmd(db, "INSERT INTO channels(id,key,name,grp,url,tvg_id,media_kind,artwork,synopsis,release_year) VALUES($p0,$p1,$p2,$p3,$p4,$p5,$p6,$p7,$p8,$p9); INSERT INTO search(rowid,name,grp) VALUES($p0,$p2,$p3)",
+            0L, "", "", "", Array.Empty<byte>(), "", 0, DBNull.Value, DBNull.Value, DBNull.Value);
         cmd.Prepare();
         return cmd;
     }
@@ -137,6 +138,11 @@ public partial class ChannelStore
         insert.Parameters[6].Value = (int)kind;
         var artwork = ArtworkAddress.Accept(ch.Artwork);
         insert.Parameters[7].Value = artwork is null ? DBNull.Value : (object)_secret.Protect(artwork);
+        var metadata = kind is MediaKind.Movie or MediaKind.Series
+            ? ContentMetadata.FromSource(ch.Metadata?.Synopsis, ch.Metadata?.Year?.ToString(System.Globalization.CultureInfo.InvariantCulture))
+            : new ContentMetadata();
+        insert.Parameters[8].Value = metadata.Synopsis.Length == 0 ? DBNull.Value : (object)_secret.Protect(metadata.Synopsis);
+        insert.Parameters[9].Value = metadata.Year is int year ? (object)year : DBNull.Value;
         insert.ExecuteNonQuery();
         if (kind == MediaKind.Series && SeriesEpisode.Parse(ch.Name) is { } item)
         {

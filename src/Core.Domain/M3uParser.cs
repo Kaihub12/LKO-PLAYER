@@ -41,6 +41,7 @@ public static partial class M3uParser
     {
         int count;
         string? name; string group = "", id = "", type = "", artwork = "";
+        ContentMetadata? metadata;
 
         public Channel? Add(string raw)
         {
@@ -59,6 +60,9 @@ public static partial class M3uParser
                 id = attrs.GetValueOrDefault("tvg-id", "");
                 type = attrs.GetValueOrDefault("tvg-type", attrs.GetValueOrDefault("type", ""));
                 artwork = ArtworkAddress.Accept(attrs.GetValueOrDefault("tvg-logo", "")) ?? "";
+                metadata = ContentMetadata.FromSource(attrs.GetValueOrDefault("tvg-description",
+                    attrs.GetValueOrDefault("description", "")), attrs.GetValueOrDefault("tvg-year", attrs.GetValueOrDefault("year", "")));
+                if (metadata.Synopsis.Length == 0 && metadata.Year is null) metadata = null;
             }
             else if (line.StartsWith("#EXTGRP:")) group = line[8..].Trim();
             else if (line.Length > 0 && line[0] != '#' && name != null)
@@ -68,9 +72,9 @@ public static partial class M3uParser
                 {
                     if (count >= MaxItems) throw new FormatException("A lista excede 2 milhões de itens.");
                     count++;
-                    item = new($"{id}|{name}|{group}", name, group, line, id.Trim(), MediaClassifier.Classify(group, line, type), artwork);
+                    item = new($"{id}|{name}|{group}", name, group, line, id.Trim(), MediaClassifier.Classify(group, line, type), artwork, metadata);
                 }
-                name = null; group = id = type = artwork = "";
+                name = null; group = id = type = artwork = ""; metadata = null;
                 return item;
             }
             return null;

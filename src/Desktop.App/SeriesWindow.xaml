@@ -27,10 +27,16 @@
           <TextBlock Text="Temporada" DockPanel.Dock="Left" VerticalAlignment="Center" Margin="0,0,8,0"/>
           <ComboBox x:Name="Seasons" SelectionChanged="OnSeason" AutomationProperties.Name="Temporada"/>
         </DockPanel>
-        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
+        <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+          <TextBlock x:Name="EpisodeInfo" TextWrapping="Wrap" Foreground="#FFC1A3" Margin="0,0,0,5"/>
+          <ScrollViewer MaxHeight="78" VerticalScrollBarVisibility="Auto" Margin="0,0,0,6">
+            <TextBlock x:Name="EpisodeSynopsis" TextWrapping="Wrap" Foreground="#B2BBCC"/>
+          </ScrollViewer>
+          <StackPanel Orientation="Horizontal">
           <Button x:Name="PrevEpisode" Content="Anterior" Click="OnPrevEpisode" Margin="0,0,6,0"/>
           <Button x:Name="NextEpisode" Content="Mais episódios" Click="OnNextEpisode" Margin="0,0,6,0"/>
           <Button x:Name="Watch" Content="Assistir episódio" Click="OnWatch" Style="{StaticResource Primary}" IsEnabled="False"/>
+          </StackPanel>
         </StackPanel>
         <ListBox x:Name="Episodes" Background="#191D26" Foreground="#F6F7FA" BorderBrush="#333946"
                  DisplayMemberPath="Label" SelectionChanged="OnEpisode" MouseDoubleClick="OnDoubleClick"
