@@ -305,3 +305,7 @@ categorias, pesquisa assíncrona com atraso de 250 ms, favoritos, histórico (fi
 ## 0.11.0 — Smart Artwork (15/12/2026)
 
 - Base b6aec31; hotfix 0.10.1 em validação na CI 49667500345. Release ZIP 0.10.0 publicada pelo workflow 49666901414. AGENTS, ROADMAP, CHANGELOG e PROJECT_STATE consultados. Implementação independente do binding WPF: aliases M3U e Xtream, resolução de caminhos de imagem da API, sem copiar credenciais, sem downgrade por redirect. Consentimento HTTPS/HTTP preservado; atalho visível na home. API de referência comunitária: https://github.com/worldofiptvcom/xtream-codes-api/blob/master/docs/player-api/vod-info.md . Seis testes novos e cenário Xtream ampliado; SDK local ausente, CI pendente, sem fonte real. Ainda falta get_vod_info sob demanda e fallback de metadados. Roadmap registra dez entregas subsequentes; validar hotfix e CI antes de disponibilizar ZIP novo.
+
+## Distribuição contínua (15/12/2026)
+
+- CI 0.10.1 49667500345 aprovada, incluindo galeria populada, paginação, redimensionamento e instalação inicial. Artefato validado disponível. Workflow publish-zip dispara em builds bem-sucedidos da main, confere origem, SHA, versão, digest e manifesto sem executar conteúdo do ZIP, publica pré-release sem substituir a existente. Bootstrap do hotfix aprovado e da 0.11.0 se aprovada. Publicação ainda não confirmada no momento do commit; sem assinatura digital. Não é aceite em hardware real.

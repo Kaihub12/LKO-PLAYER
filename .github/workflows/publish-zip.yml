@@ -1,0 +1,73 @@
+name: Publicar ZIP Windows validado
+on:
+  workflow_run:
+    workflows: [build]
+    types: [completed]
+    branches: [main]
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/publish-zip.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: publish-validated-zip
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+    steps:
+      - name: Verificar e publicar ZIP da CI
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Somente metadados da API e leitura de ZIP; nunca executar conteúdo de artefato.
+          publish_run() {
+            local run="$1" sha artifact digest file version tag target
+            [[ "$run" =~ ^[0-9]+$ ]]
+            gh api "repos/$REPO/actions/runs/$run" > run.json
+            jq -e --arg repo "$REPO" '.status=="completed" and .conclusion=="success" and .event=="push" and .head_branch=="main" and .head_repository.full_name==$repo and .name=="build"' run.json >/dev/null
+            sha="$(jq -er '.head_sha' run.json)"
+            [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+            # Obtém a versão do código do mesmo commit, não do branch atual.
+            version="$(gh api "repos/$REPO/contents/Directory.Build.props?ref=$sha" --jq .content | base64 -d | python3 -c 'import sys,xml.etree.ElementTree as E; print(E.parse(sys.stdin).findtext("./PropertyGroup/Version"))')"
+            [[ "$version" =~ ^0\.[0-9]+\.[0-9]+$ ]] || { echo 'Somente versões pré-estáveis nesta rotina.'; return 0; }
+            tag="v$version"
+            if gh release view "$tag" --repo "$REPO" >/dev/null 2>&1; then
+              echo "$tag já publicada; não substituir."
+              return 0
+            fi
+            gh api "repos/$REPO/actions/runs/$run/artifacts?per_page=100" > artifacts.json
+            artifact="$(jq -er --arg name "iptv-$sha" '[.artifacts[] | select(.name==$name and .expired==false)] | if length==1 then .[0].id else error("Artefato ausente ou ambíguo") end' artifacts.json)"
+            digest="$(jq -er --argjson id "$artifact" '.artifacts[] | select(.id==$id) | .digest' artifacts.json)"
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+            file="LKO-PLAYER-$version-win-x64.zip"
+            gh api "repos/$REPO/actions/artifacts/$artifact/zip" > "$file"
+            echo "${digest#sha256:}  $file" | sha256sum -c -
+            unzip -tq "$file" >/dev/null
+            unzip -p "$file" package-manifest.json | jq -e --arg version "$version" --arg sha "$sha" '.version==$version and .commit==$sha' >/dev/null
+            unzip -Z1 "$file" | grep -Fx 'Desktop.App.exe' >/dev/null
+            unzip -Z1 "$file" | grep -Fx 'Instalar.ps1' >/dev/null
+            sha256sum "$file" > "$file.sha256"
+            printf '%s\n' "Pré-release oficial Windows x64. Extraia todo o ZIP e abra Desktop.App.exe." "CI: https://github.com/$REPO/actions/runs/$run" "Inclui instalador e manifesto; sem assinatura digital e sem aceite integral 1.0." > notes.md
+            gh release create "$tag" "$file" "$file.sha256" --repo "$REPO" --target "$sha" --title "LKO PLAYER $version — Windows x64" --notes-file notes.md --prerelease --latest=false
+            rm -f "$file" "$file.sha256"
+          }
+          if [[ -n "$RUN_ID" ]]; then
+            publish_run "$RUN_ID"
+          else
+            # Publicação inicial do hotfix já aprovado. Builds futuros disparam workflow_run.
+            publish_run 49667500345
+            # Se a CI da 0.11.0 já terminou, publicar também; caso contrário o evento futuro fará isso.
+            if gh api "repos/$REPO/actions/runs/49667935510" --jq .conclusion | grep -Fx success >/dev/null; then
+              publish_run 49667935510
+            fi
+          fi
