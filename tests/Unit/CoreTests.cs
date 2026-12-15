@@ -58,7 +58,7 @@ public class CoreTests
             Assert.Equal(new[] { kept }, reopened.Numbers());
             Assert.Equal($"Lista {removed}", reopened.Label(removed));
             Assert.Equal($"{kept} · Esportes", reopened.Label(kept));
-            Assert.Equal(new LibrarySummary(1, 1, 1, 1, new(1, "a", "B", "TV", true)),
+            Assert.Equal(new LibrarySummary(1, 1, 1, 1, new(1, "a", "B", "TV", true, Kind: MediaKind.Live)),
                          reopened.Open(kept).Summary());
         }
         finally { folder.Delete(true); }
@@ -210,7 +210,7 @@ public class CoreTests
             store.ToggleFavorite("b");
             store.RecordPlayed("a");
             store.RecordPlayed("b");
-            Assert.Equal(new LibrarySummary(3, 1, 1, 2, new(2, "b", "B", "TV", true)), store.Summary());
+            Assert.Equal(new LibrarySummary(3, 1, 1, 2, new(2, "b", "B", "TV", true, Kind: MediaKind.Live)), store.Summary());
             store.ClearHistory();
             Assert.Equal(new LibrarySummary(3, 1, 1, 0, null), store.Summary());
         }
@@ -233,7 +233,7 @@ public class CoreTests
 
             var last = Assert.Single(store.Search("", "", false, 1, recents: true));
             Assert.Equal(new LibrarySummary(1, 1, 0, 1, last), store.Summary());
-            Assert.Equal(new ChannelRow(1, "b", "B", "TV", false), last);
+            Assert.Equal(new ChannelRow(1, "b", "B", "TV", false, Kind: MediaKind.Live), last);
         }
         finally { folder.Delete(true); }
     }
