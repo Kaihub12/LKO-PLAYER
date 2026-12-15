@@ -11,7 +11,7 @@ public partial class MainWindow
 
     void ApplyPerformanceMode()
     {
-        PosterLoader.SetBudget(_performance.ArtworkCacheBytes);
+        PosterLoader.Configure(_settingsFolder, _performance);
         PerformanceNav.Content = _performance.Economy ? "Desempenho · Eco" : "Desempenho";
         ImportBar.BeginAnimation(System.Windows.Controls.Primitives.RangeBase.ValueProperty, null);
         ImportBar.Style = (Style)FindResource(_performance.Animate ? "ImportProgressBar" : "EconomyImportProgressBar");
@@ -20,7 +20,7 @@ public partial class MainWindow
     void OnPerformanceSettings(object sender, RoutedEventArgs e)
     {
         if (_saving) return;
-        var dialog = new PerformanceWindow(_performance, PosterLoader.CacheBytes) { Owner = this };
+        var dialog = new PerformanceWindow(_performance, PosterLoader.CacheBytes, PosterLoader.DiskBytes) { Owner = this };
         if (dialog.ShowDialog() != true) return;
         var next = dialog.SelectedMode;
         try
@@ -34,16 +34,18 @@ public partial class MainWindow
         }
 
         bool changed = next != _performance;
+        bool cleared = true;
         if (changed || dialog.ClearCache)
         {
             CancelArtwork();
-            PosterLoader.ClearCache();
+            cleared = PosterLoader.ClearCache(dialog.ClearCache);
             SeriesCards.ItemsSource = null;
         }
         _performance = next;
         ApplyPerformanceMode();
         if ((changed || dialog.ClearCache) && Browser.Visibility == Visibility.Visible)
             Refresh();
-        Status.Text = _performance.Economy ? "Modo econômico ativado." : "Modo normal ativado.";
+        Status.Text = !cleared ? "Preferência salva, mas não foi possível limpar todo o cache." :
+            _performance.Economy ? "Modo econômico ativado." : "Modo normal ativado.";
     }
 }

@@ -77,6 +77,8 @@ public partial class MainWindow
             SeriesHint.Text = (cards.Count == 0 ? "Tente outra busca ou consulte episódios avulsos." :
                 movies ? "Escolha um filme para assistir." : "Escolha uma série para acessar suas temporadas.") +
                 (ungrouped > 0 ? $" {ungrouped:N0} itens sem numeração reconhecida estão disponíveis em Ver episódios avulsos." : "");
+            // Reaproveitar capas já autorizadas sem iniciar solicitações de rede.
+            if (cards.Count > 0) await LoadGalleryArtwork(cards, store, seq, allowNetwork: false);
         }
         catch (Exception)
         {
@@ -128,15 +130,21 @@ public partial class MainWindow
     async void OnLoadArtwork(object sender, RoutedEventArgs e)
     {
         if (_artworkCancellation is not null || SeriesCards.ItemsSource is not List<VodCard> cards) return;
-        if (MessageBox.Show(this, "As imagens HTTPS fornecidas pela lista serão solicitadas aos respectivos servidores. Nenhum serviço externo de busca será usado. Continuar?",
+        int seq = _seq;
+        var store = _store;
+        if (MessageBox.Show(this, "As imagens HTTPS fornecidas pela lista serão solicitadas aos respectivos servidores e as miniaturas ficarão no cache local. Nenhum serviço externo de busca será usado. Continuar?",
             "Carregar capas", MessageBoxButton.YesNo, MessageBoxImage.Information, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        if (seq != _seq || !ReferenceEquals(cards, SeriesCards.ItemsSource)) return;
+        await LoadGalleryArtwork(cards, store, seq, allowNetwork: true);
+    }
+
+    async Task LoadGalleryArtwork(List<VodCard> cards, ChannelStore store, int seq, bool allowNetwork)
+    {
         CancelArtwork();
         using var cancellation = new CancellationTokenSource();
         _artworkCancellation = cancellation;
-        var store = _store;
-        int seq = _seq;
         LoadArtwork.IsEnabled = false;
-        LoadArtwork.Content = "Carregando…";
+        LoadArtwork.Content = allowNetwork ? "Carregando…" : "Consultando cache…";
         try
         {
             var mode = _performance;
@@ -149,7 +157,7 @@ public partial class MainWindow
                 {
                     var address = card.Movie is { } movie ? store.ArtworkFor(movie) :
                         card.Series is { } series ? store.ArtworkFor(series) : null;
-                    return await PosterLoader.LoadAsync(address, cancellation.Token, mode.ArtworkMaxDimension).ConfigureAwait(false);
+                    return await PosterLoader.LoadAsync(address, cancellation.Token, mode.ArtworkMaxDimension, allowNetwork).ConfigureAwait(false);
                 }, cancellation.Token)));
                 if (seq != _seq || cancellation.IsCancellationRequested) return;
                 for (int j = 0; j < batch.Length; j++)
@@ -159,7 +167,9 @@ public partial class MainWindow
                 }
                 LoadArtwork.Content = $"{Math.Min(i + batch.Length, cards.Count)}/{cards.Count} consultadas";
             }
-            LoadArtwork.Content = loaded == 0 ? "Nenhuma capa disponível" : $"{loaded}/{cards.Count} capas";
+            LoadArtwork.Content = loaded == cards.Count ? "Capas carregadas" :
+                allowNetwork && loaded == 0 ? "Nenhuma capa disponível · tentar" :
+                $"Carregar capas ({loaded}/{cards.Count})";
         }
         catch (OperationCanceledException) { }
         catch (Exception)

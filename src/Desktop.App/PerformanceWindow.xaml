@@ -12,14 +12,14 @@
       <StackPanel>
         <RadioButton x:Name="Normal" GroupName="Mode" Content="Normal" Foreground="#F6F7FA" FontWeight="SemiBold"/>
         <TextBlock TextWrapping="Wrap" Foreground="#BCC6D7" Margin="22,6,0,0"
-                   Text="Animações de importação, até 3 capas simultâneas, miniaturas de até 340 px e cache de 24 MiB."/>
+                   Text="Animações de importação, até 3 capas simultâneas, miniaturas de até 340 px e cache de 24 MiB em RAM e 300 MB em disco."/>
       </StackPanel>
     </Border>
     <Border Background="#131720" BorderBrush="#343A49" BorderThickness="1" CornerRadius="10" Padding="14">
       <StackPanel>
         <RadioButton x:Name="Economy" GroupName="Mode" Content="Econômico" Foreground="#F6F7FA" FontWeight="SemiBold"/>
         <TextBlock TextWrapping="Wrap" Foreground="#BCC6D7" Margin="22,6,0,0"
-                   Text="Sem animações na importação, 1 capa por vez, miniaturas de até 160 px e cache de 6 MiB. A qualidade do vídeo não é alterada."/>
+                   Text="Sem animações na importação, 1 capa por vez, miniaturas de até 160 px e cache de 6 MiB em RAM e 60 MB em disco. A qualidade do vídeo não é alterada."/>
       </StackPanel>
     </Border>
     <TextBlock x:Name="CacheInfo" Foreground="#BCC6D7" Margin="0,18,0,8"/>
