@@ -177,6 +177,25 @@ static void Play(ChannelStore store, ChannelRow row, Uri uri, string nextAddress
             engine.Stop();
             Console.WriteLine($"Fim natural OK em {file}, {decoded} quadros, sem novas reconexões.");
         }
+
+        // Trocar enquanto a sessão anterior ainda reproduz, como na seleção de outro canal.
+        var inputs = new[] { uri, new Uri(uri, "/pattern.ts") };
+        var elapsed = new double[20];
+        var retriesBefore = retries;
+        var endsBefore = ends;
+        for (int i = 0; i <= elapsed.Length; i++)
+        {
+            var start = Stopwatch.GetTimestamp();
+            state = PlaybackState.Idle;
+            engine.Open(inputs[i % inputs.Length], options, MediaKind.Live);
+            int prior = Volatile.Read(ref frames);
+            WaitFor("troca de canal", () => state == PlaybackState.Playing && Volatile.Read(ref frames) > prior);
+            if (retries != retriesBefore || ends != endsBefore) throw new InvalidDataException();
+            if (i > 0) elapsed[i - 1] = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        }
+        engine.Stop();
+        Array.Sort(elapsed);
+        Console.WriteLine($"20 trocas com vídeo sem reconexão. Até Playing e quadro novo: p50 {elapsed[9]:F0} ms, p95 {elapsed[18]:F0} ms.");
     }
     finally
     {
