@@ -94,6 +94,8 @@ public partial class MainWindow : Window
     void ResetFilters(string filter = "all")
     {
         _ready = false;
+        _flatSeries = false;
+        _galleryOffset = 0;
         _mediaKind = filter switch { "live" => MediaKind.Live, "movies" => MediaKind.Movie, "series" => MediaKind.Series, "unknown" => MediaKind.Unknown, _ => null };
         Query.Clear();
         _timer.Stop();
@@ -199,7 +201,18 @@ public partial class MainWindow : Window
         };
         Highlight(kind is not null ? section : recent ? RecentNav : fav ? FavoritesNav : ChannelsNav,
             kind is not null ? sectionTitle : recent && fav ? "Favoritos recentes" : recent ? "Recentes" : fav ? "Favoritos" : sectionTitle);
-        SeriesBrowser.Visibility = kind == MediaKind.Series && !IsWatching ? Visibility.Visible : Visibility.Collapsed;
+        bool seriesSection = kind == MediaKind.Series && !IsWatching;
+        bool grouped = seriesSection && !_flatSeries && !fav && !recent;
+        SeriesBrowser.Visibility = seriesSection && !fav && !recent ? Visibility.Visible : Visibility.Collapsed;
+        SeriesBrowser.Content = _flatSeries ? "Ver séries agrupadas" : "Ver episódios avulsos";
+        SeriesGallery.Visibility = grouped ? Visibility.Visible : Visibility.Collapsed;
+        List.Visibility = grouped ? Visibility.Collapsed : Visibility.Visible;
+        if (grouped)
+        {
+            More.Visibility = Empty.Visibility = ClearHistory.Visibility = Visibility.Collapsed;
+            await LoadGallery(store, text, group, seq);
+            return;
+        }
         ClearHistory.Visibility = recent ? Visibility.Visible : Visibility.Collapsed;
         if (!IsWatching) Status.Text = "";
         try
@@ -243,6 +256,7 @@ public partial class MainWindow : Window
     void OnFilter(object s, RoutedEventArgs e)
     {
         if (!_ready) return;
+        _galleryOffset = 0;
         if (s == Query) { ++_seq; _timer.Stop(); _timer.Start(); return; }
         _timer.Stop();
         _limit = 200;

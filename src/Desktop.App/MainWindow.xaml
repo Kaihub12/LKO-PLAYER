@@ -6,9 +6,9 @@
         WindowStartupLocation="CenterScreen" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
   <Grid>
     <DockPanel x:Name="Shell">
-      <Border x:Name="Rail" DockPanel.Dock="Left" Width="222" Background="#151820" BorderBrush="#282C37" BorderThickness="0,0,1,0" Padding="15,20,15,14">
+      <Border x:Name="Rail" DockPanel.Dock="Left" Width="242" Background="#151820" BorderBrush="#282C37" BorderThickness="0,0,1,0" Padding="12,12,12,8">
         <DockPanel>
-          <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="10,2,0,28">
+          <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="10,2,0,16">
             <Image Source="{StaticResource Logo}" Width="34" Height="34"/>
             <TextBlock Margin="10,0,0,1" VerticalAlignment="Center" FontSize="20" FontWeight="Bold">LKO <Run Foreground="#FF865B">PLAYER</Run></TextBlock>
           </StackPanel>
@@ -38,7 +38,7 @@
               <Button x:Name="ChannelsNav" Style="{StaticResource Nav}" Tag="all" Click="OnShortcut" AutomationProperties.Name="Todos os conteúdos">
                 <StackPanel Orientation="Horizontal">
                   <Path Style="{StaticResource Icon}" Data="{StaticResource TvIcon}"/>
-                  <TextBlock Text="Todos os conteúdos"/>
+                  <TextBlock Text="Biblioteca"/>
                 </StackPanel>
               </Button>
               <Button x:Name="LiveNav" Style="{StaticResource Nav}" Tag="live" Click="OnShortcut" Content="TV ao vivo"/>
@@ -95,7 +95,7 @@
               <TextBox x:Name="Query" Height="40" Padding="36,5,58,5" TextChanged="OnFilter" AutomationProperties.Name="Buscar canais"/>
               <Path Data="M16,9 A7,7 0 1 1 2,9 A7,7 0 1 1 16,9 M14,14 L21,21" Stroke="#B0BACB"
                     StrokeThickness="1.7" Width="23" Height="23" HorizontalAlignment="Left" Margin="11,0" IsHitTestVisible="False"/>
-              <TextBlock Foreground="#AAB3C4" Text="Buscar canais" VerticalAlignment="Center" Margin="39,0,0,0" IsHitTestVisible="False">
+              <TextBlock Foreground="#AAB3C4" Text="Buscar conteúdos" VerticalAlignment="Center" Margin="39,0,0,0" IsHitTestVisible="False">
                 <TextBlock.Style>
                   <Style TargetType="TextBlock">
                     <Setter Property="Visibility" Value="Collapsed"/>
@@ -184,13 +184,46 @@
                 <CheckBox x:Name="OnlyRecent" Content="Recentes" Click="OnFilter" Margin="0,0,0,8" VerticalAlignment="Center"/>
               </WrapPanel>
               <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-                <Button x:Name="SeriesBrowser" Content="Temporadas e episódios" Click="OnBrowseSeries"
+                <Button x:Name="SeriesBrowser" Content="Ver episódios avulsos" Click="OnToggleSeriesView"
                         DockPanel.Dock="Right" Visibility="Collapsed" Margin="5,0" Padding="8,4"/>
                 <Button x:Name="ClearHistory" Style="{StaticResource Ghost}" Visibility="Collapsed" Content="Limpar histórico" Click="OnClearHistory" DockPanel.Dock="Right" FontSize="12" Padding="6,0"/>
                 <TextBlock x:Name="Results" Style="{StaticResource Caption}" VerticalAlignment="Center"/>
               </DockPanel>
               <Button x:Name="More" DockPanel.Dock="Bottom" Visibility="Collapsed" Content="Mostrar mais" Click="OnMore" Margin="0,8,0,0"/>
               <Grid>
+                <DockPanel x:Name="SeriesGallery" Visibility="Collapsed">
+                  <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                    <Button x:Name="SeriesNext" Content="Próxima página" DockPanel.Dock="Right" Click="OnNextGallery" Margin="8,0,0,0"/>
+                    <Button x:Name="SeriesPrev" Content="Anterior" DockPanel.Dock="Right" Click="OnPrevGallery"/>
+                    <TextBlock x:Name="SeriesPageLabel" VerticalAlignment="Center" Foreground="#A6B1C5"/>
+                  </DockPanel>
+                  <TextBlock x:Name="SeriesHint" DockPanel.Dock="Top" Margin="0,0,0,12" Foreground="#A6B1C5" TextWrapping="Wrap"/>
+                  <ScrollViewer x:Name="SeriesScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <ItemsControl x:Name="SeriesCards">
+                      <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <Button Click="OnOpenSeries" Style="{StaticResource Ghost}" Padding="0" Margin="0,0,10,12"
+                                  HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding Title}">
+                            <Border Background="#1B202B" BorderBrush="#303747" BorderThickness="1" CornerRadius="12" Padding="14" MinHeight="128">
+                              <StackPanel>
+                                <Border Background="#382B29" CornerRadius="7" Width="40" Height="34" HorizontalAlignment="Left" Margin="0,0,0,12">
+                                  <TextBlock Text="SÉRIE" Foreground="#FFB28A" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <TextBlock Text="{Binding Title}" Foreground="#F6F7FA" FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap"
+                                           MaxHeight="44" ToolTip="{Binding Title}"/>
+                                <TextBlock Foreground="#B2BBCC" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap">
+                                  <Run Text="{Binding Seasons}"/><Run Text=" temp.  ·  "/><Run Text="{Binding Episodes}"/><Run Text=" ep."/>
+                                </TextBlock>
+                                <TextBlock Text="{Binding Group}" Foreground="#818DA2" FontSize="11" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"/>
+                              </StackPanel>
+                            </Border>
+                          </Button>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </ScrollViewer>
+                </DockPanel>
                 <ListBox x:Name="List" Background="Transparent" SelectedValuePath="Id" BorderThickness="0" ItemContainerStyle="{StaticResource ChannelItem}"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
                          VirtualizingPanel.VirtualizationMode="Recycling" AutomationProperties.Name="Canais" KeyDown="OnListKey">
@@ -198,7 +231,15 @@
                     <DataTemplate>
                       <DockPanel>
                         <Button DockPanel.Dock="Right" ToolTip="Abrir grade de programação" Click="OnEpgInfo"
-                                AutomationProperties.Name="Ver programação" Style="{StaticResource Ghost}" Content="EPG" FontSize="10" Padding="4,0"/>
+                                AutomationProperties.Name="Ver programação" Content="EPG" FontSize="10" Padding="4,0">
+                          <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource Ghost}">
+                              <Style.Triggers><DataTrigger Binding="{Binding CanShowEpg}" Value="False">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                              </DataTrigger></Style.Triggers>
+                            </Style>
+                          </Button.Style>
+                        </Button>
                         <Button DockPanel.Dock="Right" ToolTip="Adicionar ou remover dos favoritos" Click="OnFavorite"
                                 AutomationProperties.Name="Alternar favorito" Style="{StaticResource Ghost}" Width="36" Padding="7">
                           <Path Data="{StaticResource StarIcon}">

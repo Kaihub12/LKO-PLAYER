@@ -10,13 +10,14 @@ public partial class SeriesWindow : Window
     readonly ChannelStore _store;
     readonly string _group;
     string _text;
+    SeriesTitle? _initial;
     int _seriesOffset, _episodeOffset, _seriesSequence, _detailSequence;
     bool _closed, _seriesBusy, _detailBusy, _moreSeries, _moreEpisodes;
     public ChannelRow? SelectedEpisode { get; private set; }
 
-    public SeriesWindow(ChannelStore store, string text, string group)
+    public SeriesWindow(ChannelStore store, string text, string group, SeriesTitle? initial = null)
     {
-        _store = store; _group = group; _text = text;
+        _store = store; _group = group; _text = text; _initial = initial;
         InitializeComponent();
         SearchTitle.Text = text;
         Loaded += (_, _) => LoadSeries();
@@ -56,6 +57,18 @@ public partial class SeriesWindow : Window
             var page = await Task.Run(() => _store.ReadSeries(text, _group, offset));
             if (_closed || seq != _seriesSequence) return;
             Titles.ItemsSource = page.Titles;
+            if (_initial is { } initial)
+            {
+                _initial = null;
+                // A seleção exata deve aparecer mesmo se a busca por substring retornar mais de 50 títulos.
+                var exact = page.Titles.FirstOrDefault(x => x.Title == initial.Title && x.Group == initial.Group);
+                if (exact is null)
+                {
+                    Titles.ItemsSource = page.Titles.Prepend(initial).ToList();
+                    exact = initial;
+                }
+                Titles.SelectedItem = exact;
+            }
             _moreSeries = page.HasMore;
             Feedback.Text = (page.Titles.Count == 0 ? "Nenhuma série agrupada encontrada." :
                 $"Séries {offset+1}–{offset+page.Titles.Count}. Selecione um título.") +

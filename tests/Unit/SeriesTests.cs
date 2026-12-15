@@ -17,6 +17,7 @@ public sealed class SeriesTests : IDisposable
 
     [Theory]
     [InlineData("Série A S01E02", "Série A", 1, 2)]
+    [InlineData("Título S1 E1", "Título", 1, 1)]
     [InlineData("Série A - 2x10", "Série A", 2, 10)]
     [InlineData("Série A S00 E01 - Especial", "Série A", 0, 1)]
     [InlineData("Série A S02E100", "Série A", 2, 100)]
@@ -86,4 +87,12 @@ public sealed class SeriesTests : IDisposable
         }
         Assert.Equal("A",Assert.Single(Library.Open(1).ReadSeries("","").Titles).Title);
     }
+
+    [Theory]
+    [InlineData(MediaKind.Movie, false)]
+    [InlineData(MediaKind.Series, false)]
+    [InlineData(MediaKind.Live, true)]
+    [InlineData(MediaKind.Unknown, true)]
+    public void Epg_apenas_para_conteudos_compativeis(MediaKind kind, bool expected)
+        => Assert.Equal(expected, new ChannelRow(1,"k","Nome","",false,Kind:kind).CanShowEpg);
 }

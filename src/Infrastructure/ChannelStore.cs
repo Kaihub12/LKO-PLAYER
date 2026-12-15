@@ -5,6 +5,7 @@ namespace Infrastructure;
 public record ChannelRow(long Id, string Key, string Name, string Group, bool Favorite, PlaybackProgress? Progress = null, string TvgId = "", MediaKind Kind = MediaKind.Unknown)
 {
     public string Label => (Favorite ? "★ " : "") + Name;
+    public bool CanShowEpg => Kind is not (MediaKind.Movie or MediaKind.Series);
 }
 
 public record LibrarySummary(long Channels, long Groups, long Favorites, long Recent, ChannelRow? LastPlayed);
