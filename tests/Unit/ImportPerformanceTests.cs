@@ -39,6 +39,45 @@ public sealed class ImportPerformanceTests
     }
 
     [Fact]
+    public void Paginacao_limita_ids_sem_perder_progresso_favoritos_e_busca()
+    {
+        var folder=Directory.CreateTempSubdirectory();
+        try
+        {
+            var store=new ChannelStore(Path.Combine(folder.FullName,"test.db"),new CountingProtector());
+            var rows=Enumerable.Range(1,120).Select(i=>new Channel("k"+i,"Filme "+i,"Drama",
+                "https://example.test/movie/"+i,Kind:MediaKind.Movie)).ToArray();
+            store.Replace(rows);
+            store.ToggleFavorite("k51");
+            store.SaveProgress("k51",new(12000,60000));
+            var page=store.Search("Filme","Drama",false,50,kind:MediaKind.Movie,offset:50);
+            Assert.Equal(50,page.Count);
+            Assert.Equal("k51",page[0].Key);
+            Assert.True(page[0].Favorite);
+            Assert.Equal(new PlaybackProgress(12000,60000),page[0].Progress);
+            store.Replace(rows.Take(10));
+            Assert.Empty(store.Search("Filme 51","Drama",false,50));
+            Assert.Equal(10,store.Search("Filme","Drama",false,50).Count);
+        }
+        finally { folder.Delete(true); }
+    }
+
+    [Fact]
+    public void Indice_fts_em_lotes_inclui_itens_apos_limite()
+    {
+        var folder=Directory.CreateTempSubdirectory();
+        try
+        {
+            var store=new ChannelStore(Path.Combine(folder.FullName,"test.db"),new CountingProtector());
+            store.Replace(Enumerable.Range(1,10002).Select(i=>new Channel("k"+i,"Canal "+i,"TV",
+                "https://example.test/live/"+i,Kind:MediaKind.Live)));
+            Assert.Equal("k10001",Assert.Single(store.Search("Canal 10001","TV",false,10)).Key);
+            Assert.Equal(10002,store.Summary().Channels);
+        }
+        finally { folder.Delete(true); }
+    }
+
+    [Fact]
     public void Consultas_de_historico_e_favoritos_preservam_filtros()
     {
         var folder=Directory.CreateTempSubdirectory();

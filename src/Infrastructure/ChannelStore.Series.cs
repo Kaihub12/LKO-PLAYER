@@ -63,11 +63,15 @@ public partial class ChannelStore
         using var db = Open();
         using var tx = db.BeginTransaction(deferred: true);
         var normalized = EpgGuide.NormalizeName(text);
-        using var count = Cmd(db, """
-            SELECT COUNT(*) FROM channels c LEFT JOIN series_episodes s ON c.id=s.channel_id
-            WHERE c.media_kind=$p0 AND s.channel_id IS NULL AND ($p1='' OR c.grp=$p1)
-            """, (int)MediaKind.Series, group);
-        var ungrouped = favorites ? 0L : Convert.ToInt64(count.ExecuteScalar());
+        long ungrouped = 0;
+        if (!favorites)
+        {
+            using var count = Cmd(db, """
+                SELECT COUNT(*) FROM channels c LEFT JOIN series_episodes s ON c.id=s.channel_id
+                WHERE c.media_kind=$p0 AND s.channel_id IS NULL
+                """ + (group.Length>0 ? " AND c.grp=$p1" : ""), (int)MediaKind.Series, group);
+            ungrouped = Convert.ToInt64(count.ExecuteScalar());
+        }
         var from = favorites
             ? """
                 FROM series_favorites sf CROSS JOIN series_episodes s ON s.series_title=sf.series_title
@@ -80,7 +84,10 @@ public partial class ChannelStore
         using var cmd = Cmd(db, """
             SELECT s.series_title,c.grp,COUNT(*),COUNT(DISTINCT s.season),sf.series_title IS NOT NULL
             """ + "\n" + from + "\n" + """
-            WHERE ($p0='' OR instr(s.normalized_title,$p0)>0) AND ($p1='' OR c.grp=$p1)
+            WHERE 1=1
+            """ + (normalized.Length>0 ? " AND instr(s.normalized_title,$p0)>0" : "") +
+            (group.Length>0 ? " AND c.grp=$p1" : "") + """
+            
             GROUP BY s.series_title,c.grp ORDER BY s.normalized_title,s.series_title,c.grp
             LIMIT $p2 OFFSET $p3
             """, normalized, group, SeriesPageSize+1, offset);

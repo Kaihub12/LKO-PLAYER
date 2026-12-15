@@ -51,6 +51,7 @@ public partial class ChannelStore
         MigrateArtwork(db);
         MigrateMetadata(db);
         MigrateCatalogSource(db);
+        Exec(db, "CREATE INDEX IF NOT EXISTS channels_group_kind ON channels(grp,media_kind,id); CREATE INDEX IF NOT EXISTS channels_group_id ON channels(grp,id)");
     }
 
     SqliteConnection Open()
@@ -137,7 +138,7 @@ public partial class ChannelStore
 
     static SqliteCommand PrepareChannelInsert(SqliteConnection db)
     {
-        var cmd = Cmd(db, "INSERT INTO channels(id,key,name,grp,url,tvg_id,media_kind,artwork,synopsis,release_year) VALUES($p0,$p1,$p2,$p3,$p4,$p5,$p6,$p7,$p8,$p9); INSERT INTO search(rowid,name,grp) VALUES($p0,$p2,$p3)",
+        var cmd = Cmd(db, "INSERT INTO channels(id,key,name,grp,url,tvg_id,media_kind,artwork,synopsis,release_year) VALUES($p0,$p1,$p2,$p3,$p4,$p5,$p6,$p7,$p8,$p9)",
             0L, "", "", "", Array.Empty<byte>(), "", 0, DBNull.Value, DBNull.Value, DBNull.Value);
         cmd.Prepare();
         return cmd;
@@ -182,6 +183,24 @@ public partial class ChannelStore
     static void CompleteCatalog(SqliteConnection db, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
+        // Indexar FTS em lotes nativos, na mesma transação, sem parâmetros por item.
+        // O limite de lote mantém cancelamento responsivo mesmo em catálogos grandes.
+        long maxId = Convert.ToInt64(Scalar(db,"SELECT COALESCE(MAX(id),0) FROM channels"));
+        using (var index = Cmd(db,"""
+            INSERT INTO search(rowid,name,grp)
+            SELECT id,name,grp FROM channels WHERE id>$p0 AND id<=$p1 ORDER BY id
+            """,0L,0L))
+        {
+            index.Prepare();
+            for (long start=0;start<maxId;start+=10000)
+            {
+                token.ThrowIfCancellationRequested();
+                index.Parameters[0].Value=start;
+                index.Parameters[1].Value=start+10000;
+                index.ExecuteNonQuery();
+            }
+        }
+        token.ThrowIfCancellationRequested();
         // Os IDs mudam a cada importação. Só é seguro retomar uma chave ainda única.
         using var cmd = Cmd(db, "DELETE FROM progress WHERE (SELECT COUNT(*) FROM channels WHERE key=progress.key) <> 1");
         cmd.ExecuteNonQuery();
@@ -200,6 +219,25 @@ public partial class ChannelStore
         if (offset < 0) throw new ArgumentOutOfRangeException(nameof(offset));
         var match = string.Join(" ", text.Split(' ', StringSplitOptions.RemoveEmptyEntries)
             .Select(w => $"\"{w.Replace("\"", "\"\"")}\"*"));
+        // Paginação padrão: selecione IDs primeiro, antes de consultar histórico/progresso.
+        // A seleção externa é limitada a uma página, inclusive para offsets grandes.
+        if (!favorites && !recents && !alphabetical)
+        {
+            var where = " WHERE 1=1";
+            if (match.Length>0) where += " AND id IN (SELECT rowid FROM search WHERE search MATCH $p0)";
+            if (group.Length>0) where += " AND grp=$p1";
+            if (kind is not null) where += " AND media_kind=$p3";
+            using var pageDb = Open();
+            var pageSql = "WITH page AS MATERIALIZED (SELECT id FROM channels"+where+
+                " ORDER BY id LIMIT $p2 OFFSET $p4)\n"+
+                ChannelSelect.Replace("FROM channels c","FROM page CROSS JOIN channels c ON c.id=page.id")+
+                " ORDER BY c.id";
+            using var pageCmd = Cmd(pageDb,pageSql,match,group,limit,(int)(kind ?? MediaKind.Unknown),offset);
+            using var pageReader = pageCmd.ExecuteReader();
+            List<ChannelRow> pageRows = [];
+            while (pageReader.Read()) pageRows.Add(ReadRow(pageReader));
+            return pageRows;
+        }
         // Favoritos e histórico costumam ter muito menos linhas que o catálogo.
         // Forçar a tabela pequena no laço externo evita examinar milhões de itens sem correspondência.
         var select = favorites

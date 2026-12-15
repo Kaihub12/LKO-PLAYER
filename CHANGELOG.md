@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.14.0 — Fast Catalog (15/12/2026)
+
+- Indexação FTS em lotes dentro da transação, com cancelamento entre lotes.
+- Paginação padrão limita IDs antes de junções; índices de categoria e tipo. Consultas de séries simplificadas.
+- Benchmark inclui galeria/busca de séries e dois testes de regressão. CI e medições pendentes; nenhum ganho presumido.
+
 ## 0.13.0 — Artwork Reliability (15/12/2026)
 
 - Cache negativo limitado e temporário para evitar consultas de capas e detalhes que já falharam; não persiste em disco.

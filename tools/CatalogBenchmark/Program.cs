@@ -74,6 +74,8 @@ static async Task RunAsync(DirectoryInfo dir, int count)
     Measure("Recentes vazios", _ => store.Search("", "", false, 12, recents: true).Count == 0);
     Measure("Retomada vazia", _ => store.ReadContinueWatching().Count == 0);
     Measure("Séries favoritas vazias", _ => store.ReadSeries("", "", favorites: true).Titles.Count == 0);
+    Measure("Galeria séries", _ => store.ReadSeries("", "Séries 8").Titles.Count == Math.Min(50,(count+99)/100));
+    Measure("Busca de série", _ => store.ReadSeries("Programa 00000", "Séries 8").Titles.Count == 1);
 
     process.Refresh();
     Console.WriteLine($"CPU acumulada na carga   {(process.TotalProcessorTime - cpuStart).TotalMilliseconds:F1} ms");
