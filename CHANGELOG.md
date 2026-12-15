@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0 — Player & TV (15/12/2026)
+
+- Barra de posição interativa em VOD, estado de buffering no cabeçalho, próximo episódio automático optativo e persistente.
+- Agora/a seguir na TV ao vivo, atualizado a cada 30 segundos, com acesso ao guia do canal.
+- Sete casos de teste de seek e preferência. CI pendente; sem teste visual do player.
+
 ## 0.8.0 — Purple Cinema detalhes (15/12/2026)
 
 - Página integrada de filmes e séries com capa, dados reais, sinopse, progresso, favorito, seletor de temporada e episódios paginados.

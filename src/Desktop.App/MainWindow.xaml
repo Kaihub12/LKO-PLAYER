@@ -441,7 +441,16 @@
           </Grid>
         </DockPanel>
         <DockPanel Grid.Column="1" x:Name="PlayerPane" Visibility="Collapsed" Background="{StaticResource ThemeBackground}">
-          <TextBlock x:Name="PlayingTitle" DockPanel.Dock="Top" TextTrimming="CharacterEllipsis" FontSize="18" FontWeight="SemiBold" Margin="20,14"/>
+          <Border x:Name="PlayerHeader" DockPanel.Dock="Top" Background="{StaticResource ThemeSurface}" Padding="18,12" BorderBrush="{StaticResource ThemeLine}" BorderThickness="0,0,0,1">
+            <StackPanel>
+              <TextBlock x:Name="PlaybackStateLabel" Foreground="{StaticResource ThemeHighlight}" FontWeight="Bold" FontSize="11" Text="ABRINDO"/>
+              <TextBlock x:Name="PlayingTitle" TextTrimming="CharacterEllipsis" FontSize="20" FontWeight="SemiBold" Margin="0,4,0,0"/>
+              <DockPanel x:Name="PlaybackEpgPanel" Visibility="Collapsed" Margin="0,6,0,0">
+                <Button DockPanel.Dock="Right" Content="Guia" Click="OnPlayingEpg" Style="{StaticResource Ghost}" Margin="8,0,0,0"/>
+                <TextBlock x:Name="PlaybackEpgText" TextWrapping="Wrap" Foreground="{StaticResource ThemeMuted}" FontSize="12" VerticalAlignment="Center"/>
+              </DockPanel>
+            </StackPanel>
+          </Border>
           <WrapPanel DockPanel.Dock="Bottom" x:Name="ControlsBar" HorizontalAlignment="Center" Margin="6,10">
             <Button Style="{StaticResource MediaButton}" ToolTip="Pausar ou retomar" x:Name="Pause" Content="&#xE769;" Click="OnPause" Foreground="{StaticResource ThemeAccent}"/>
             <Button Style="{StaticResource MediaButton}" ToolTip="Parar" Content="&#xE71A;" Click="OnStop"/>
@@ -468,7 +477,8 @@
           <DockPanel x:Name="Timeline" DockPanel.Dock="Bottom" Margin="18,8,18,0" Visibility="Collapsed">
             <TextBlock Text="{Binding TimeLabel}" VerticalAlignment="Center" Foreground="#DDD6FE" FontSize="13"/>
             <Button Content="Do início" ToolTip="Recomeçar o vídeo" DockPanel.Dock="Right" Style="{StaticResource Ghost}" Click="OnRestart"/>
-            <ProgressBar Style="{StaticResource WatchProgress}" VerticalAlignment="Center" Height="5" Margin="14,0,8,0" AutomationProperties.Name="Progresso do vídeo"/>
+            <Slider x:Name="SeekBar" Minimum="0" Maximum="1" SmallChange="0.01" LargeChange="0.05" IsMoveToPointEnabled="True"
+                    VerticalAlignment="Center" Margin="14,0,8,0" PreviewMouseLeftButtonUp="OnSeekCommit" KeyUp="OnSeekKey" AutomationProperties.Name="Posição do vídeo"/>
           </DockPanel>
           <vlc:VideoView x:Name="Video" Background="Black"/>
         </DockPanel>

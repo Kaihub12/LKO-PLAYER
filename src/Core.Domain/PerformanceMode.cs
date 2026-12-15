@@ -1,6 +1,6 @@
 namespace Core.Domain;
 
-public sealed record PerformanceMode(bool Economy, int NetworkBufferMs = 1500, bool SoftwareDecoding = false, bool AutomaticArtwork = false, bool AllowHttpArtwork = false)
+public sealed record PerformanceMode(bool Economy, int NetworkBufferMs = 1500, bool SoftwareDecoding = false, bool AutomaticArtwork = false, bool AllowHttpArtwork = false, bool AutoNextEpisode = false)
 {
     public int ArtworkConcurrency => Economy ? 1 : 3;
     public int ArtworkMaxDimension => Economy ? 160 : 340;

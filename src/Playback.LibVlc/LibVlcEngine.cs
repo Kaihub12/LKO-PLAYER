@@ -15,6 +15,7 @@ public sealed class LibVlcEngine : IPlaybackEngine
     DateTime _playingSince;
     PlaybackOptions _options = new();
     bool _everPlayed, _softwareFallback;
+    int _buffering;
     public bool UsingSoftwareFallback => _softwareFallback;
     public string RequestedMode => $"Buffer: {_options.NetworkBufferMs} ms · " +
         (_options.SoftwareDecoding || _softwareFallback ? "Software solicitado" : "Aceleração automática solicitada");
@@ -22,6 +23,7 @@ public sealed class LibVlcEngine : IPlaybackEngine
     public int MediaGeneration => _generation;
     public bool CanSelectTracks => !_disposed && !_retrying && _source is not null && Player.State is VLCState.Playing or VLCState.Paused;
     public event Action<PlaybackState>? StateChanged;
+    public event Action<bool>? BufferingChanged;
 
     public LibVlcEngine()
     {
@@ -29,6 +31,15 @@ public sealed class LibVlcEngine : IPlaybackEngine
         _vlc = new LibVLC("--network-caching=1500", "--quiet", "--no-video-title-show");
         Player = new MediaPlayer(_vlc) { EnableHardwareDecoding = true };
         Player.Opening += (_, _) => Post(PlaybackState.Opening);
+        Player.Buffering += (_, e) =>
+        {
+            int active = e.Cache < 100 ? 1 : 0;
+            if (Interlocked.Exchange(ref _buffering,active) != active)
+            {
+                int generation = _generation;
+                _ui.Post(_ => { if (generation == _generation && _source is not null && !_retrying) BufferingChanged?.Invoke(active == 1); },null);
+            }
+        };
         Player.Paused += (_, _) => Post(PlaybackState.Paused);
         Player.Playing += (_, _) => Post(PlaybackState.Playing);
         Player.EncounteredError += (_, _) => Post(PlaybackState.Error);
@@ -93,6 +104,7 @@ public sealed class LibVlcEngine : IPlaybackEngine
         Player.Stop();
         _generation++;
         _playingSince = default;
+        Interlocked.Exchange(ref _buffering,0);
         _retrying = false;
         _source = source;
         // Configuração por sessão, antes de entregar a mídia ao LibVLC.

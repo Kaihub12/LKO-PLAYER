@@ -13,6 +13,52 @@ public partial class MainWindow
     readonly DispatcherTimer _epgTimer = new() { Interval = TimeSpan.FromMinutes(1) };
     DateTimeOffset _nextEpgCheck = DateTimeOffset.MinValue;
     bool _epgDialog;
+    readonly DispatcherTimer _playbackEpgTimer = new() { Interval = TimeSpan.FromSeconds(30) };
+    int _playbackEpgSequence;
+    bool _playbackEpgBusy;
+
+    void StartPlaybackEpg(ChannelRow row)
+    {
+        StopPlaybackEpg();
+        if (row.Kind != MediaKind.Live) return;
+        PlaybackEpgPanel.Visibility = Visibility.Visible;
+        PlaybackEpgText.Text = "Consultando programação…";
+        _playbackEpgTimer.Start();
+        UpdatePlaybackEpg();
+    }
+    void StopPlaybackEpg()
+    {
+        ++_playbackEpgSequence;
+        _playbackEpgBusy = false;
+        _playbackEpgTimer.Stop();
+        PlaybackEpgPanel.Visibility = Visibility.Collapsed;
+        PlaybackEpgText.Text = "";
+    }
+    async void UpdatePlaybackEpg()
+    {
+        if (_playbackEpgBusy || !IsWatching || _playingRow is not { Kind: MediaKind.Live } row) return;
+        var store = _store; int seq = _playbackEpgSequence;
+        _playbackEpgBusy = true;
+        try
+        {
+            var lookup = await Task.Run(() => store.LookupEpg(row.TvgId,row.Name,DateTimeOffset.UtcNow));
+            if (seq != _playbackEpgSequence || !IsLoaded || !IsWatching || !ReferenceEquals(store,_store)) return;
+            PlaybackEpgText.Text = lookup.Match.Status == EpgMatchStatus.Matched ?
+                "Agora: " + EpgTitles(lookup.Schedule.Current) + "\nA seguir: " + EpgTitles(lookup.Schedule.Next) :
+                lookup.Match.Status == EpgMatchStatus.Ambiguous ? "Associação EPG ambígua." : "Sem programação vinculada.";
+        }
+        catch (Exception) { if (seq == _playbackEpgSequence) PlaybackEpgText.Text = "Programação indisponível."; }
+        finally { if (seq == _playbackEpgSequence) _playbackEpgBusy = false; }
+    }
+    static string EpgTitles(IReadOnlyList<EpgProgramme> programmes) => programmes.Count == 0 ? "Sem informações" :
+        string.Join(" / ",programmes.Take(3).Select(p=>p.Title)) + (programmes.Count > 3 ? " (+ outros)" : "");
+    void OnPlayingEpg(object sender,RoutedEventArgs e)
+    {
+        if (_playingRow is not { Kind: MediaKind.Live } row || _epgCancellation is not null) return;
+        _epgDialog = true;
+        try { new EpgWindow(_store,row) { Owner = this }.ShowDialog(); }
+        finally { _epgDialog = false; }
+    }
 
     void StartEpgTimer()
     {

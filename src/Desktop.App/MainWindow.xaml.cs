@@ -46,12 +46,15 @@ public partial class MainWindow : Window
         };
         _timer.Tick += (_, _) => { _timer.Stop(); _limit = 200; Refresh(); };
         _progressTimer.Tick += (_, _) => SampleVideo();
+        _playbackEpgTimer.Tick += (_, _) => UpdatePlaybackEpg();
         _engine.StateChanged += OnPlaybackState;
+        _engine.BufferingChanged += OnBufferingChanged;
         Loaded += (_, _) => { Video.MediaPlayer = _engine.Player; StartEpgTimer(); };
         Closed += (_, _) =>
         {
             CloseDetailsPage();
             CancelArtwork();
+            StopPlaybackEpg();
             _epgTimer.Stop();
             _epgCancellation?.Cancel();
             _importCancellation?.Cancel();
@@ -60,6 +63,7 @@ public partial class MainWindow : Window
             _sleep.Stop();
             FinishVideo();
             _engine.StateChanged -= OnPlaybackState;
+            _engine.BufferingChanged -= OnBufferingChanged;
             Video.MediaPlayer = null;
             _engine.Dispose();
         };

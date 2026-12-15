@@ -12,12 +12,33 @@ public partial class MainWindow
     WindowState _previousState;
     long? _playingId;
     bool _scrollToPlaying;
+    PlaybackState _lastPlaybackState;
+
+    void OnBufferingChanged(bool buffering)
+    {
+        if (!IsWatching) return;
+        if (buffering) PlaybackStateLabel.Text = "CARREGANDO BUFFER";
+        else if (PlaybackStateLabel.Text == "CARREGANDO BUFFER")
+            PlaybackStateLabel.Text = _lastPlaybackState == PlaybackState.Playing ? (_playingRow?.Kind == MediaKind.Live ? "AO VIVO" : "REPRODUZINDO") : _lastPlaybackState == PlaybackState.Paused ? "PAUSADO" : "AGUARDANDO VÍDEO";
+    }
 
     void OnPlaybackState(PlaybackState state)
     {
         if (!IsWatching) return;
+        _lastPlaybackState = state;
+        PlaybackStateLabel.Text = state switch
+        {
+            PlaybackState.Opening => "ABRINDO",
+            PlaybackState.Buffering => "CARREGANDO BUFFER",
+            PlaybackState.Reconnecting => "RECONECTANDO",
+            PlaybackState.Paused => "PAUSADO",
+            PlaybackState.Error => "FALHA NA REPRODUÇÃO",
+            PlaybackState.Playing => _playingRow?.Kind == MediaKind.Live ? "AO VIVO" : "REPRODUZINDO",
+            _ => ""
+        };
+        if (state != PlaybackState.Buffering) TrackMenu.IsEnabled = state is PlaybackState.Playing or PlaybackState.Paused;
         PlayingTitle.ToolTip = _engine.RequestedMode + " (configuração solicitada, não confirmação do decoder efetivo)";
-        TrackMenu.IsEnabled = state is PlaybackState.Playing or PlaybackState.Paused;
+        if (state == PlaybackState.Buffering) return;
         if (state is not (PlaybackState.Playing or PlaybackState.Paused) && TrackMenu.ContextMenu is { } menu) menu.IsOpen = false;
         if (state == PlaybackState.Ended)
         {
@@ -73,12 +94,15 @@ public partial class MainWindow
             BeginVideo(source, row);
             SetPlayerLayout(true);
             PlayingTitle.Text = row.Name;
+            _lastPlaybackState = PlaybackState.Opening;
+            PlaybackStateLabel.Text = "ABRINDO";
             TrackMenu.IsEnabled = false;
             if (TrackMenu.ContextMenu is { } menu) menu.IsOpen = false;
             _engine.Open(source, _performance.Playback, row.Kind);
             PlayingTitle.ToolTip = _engine.RequestedMode + " (configuração solicitada)";
             _playingId = row.Id;
             _playingRow = row;
+            StartPlaybackEpg(row);
             FindNextEpisode(row, _store, _episodeLookup);
             try { _store.RecordPlayed(row.Key); }
             catch (Exception) { Status.Text = "Não foi possível salvar o histórico."; }
@@ -102,6 +126,7 @@ public partial class MainWindow
         if (!watching)
         {
             _playingId = null;
+            StopPlaybackEpg();
             ResetNextEpisode();
             _scrollToPlaying = false;
             TrackMenu.IsEnabled = false;
@@ -203,7 +228,7 @@ public partial class MainWindow
         if (!IsWatching || on == _full) return;
         _full = on;
         Timeline.Visibility = !on && Timeline.DataContext is PlaybackProgress ? Visibility.Visible : Visibility.Collapsed;
-        ControlsBar.Visibility = Library.Visibility = PlayingTitle.Visibility =
+        ControlsBar.Visibility = Library.Visibility = PlayerHeader.Visibility =
             on ? Visibility.Collapsed : Visibility.Visible;
         LibraryColumn.Width = new GridLength(on ? 0 : 306);
         if (on) _previousState = WindowState;
@@ -239,7 +264,7 @@ public partial class MainWindow
         else if (!IsWatching) return;
         else if (key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Alt) FullScreen(!_full);
         else if (key == Key.Escape && _full) FullScreen(false);
-        else if (Keyboard.FocusedElement is TextBox or ComboBox or ComboBoxItem) return;
+        else if (Keyboard.FocusedElement is TextBox or ComboBox or ComboBoxItem or Slider) return;
         else if (key == Key.Space && Keyboard.FocusedElement is not (Button or CheckBox)) _engine.TogglePause();
         else if (key == Key.F) FullScreen(!_full);
         else if (key == Key.M) OnMute(s, e);

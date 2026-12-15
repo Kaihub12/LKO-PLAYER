@@ -37,6 +37,7 @@
     </ComboBox>
     <TextBlock Foreground="{StaticResource ThemeMuted}" TextWrapping="Wrap" FontSize="12"
                Text="Buffer maior pode reduzir interrupções e aumentar o atraso. O modo automático permite uma tentativa por software em caso de falha inicial. As alterações valem ao abrir a próxima mídia."/>
+    <CheckBox x:Name="AutoNext" Content="Reproduzir próximo episódio automaticamente" Foreground="{StaticResource ThemeInk}" Margin="0,10,0,5"/>
     <CheckBox x:Name="AutoArtwork" Content="Carregar capas da lista automaticamente" Foreground="{StaticResource ThemeInk}" Margin="0,12,0,0"/>
     <TextBlock Text="Autoriza conexões aos servidores de imagens informados nas suas listas. Desative quando quiser. Nenhuma busca externa." TextWrapping="Wrap" Foreground="{StaticResource ThemeMuted}" FontSize="12" Margin="0,4,0,0"/>
     <CheckBox x:Name="HttpArtwork" Content="Permitir capas HTTP (sem criptografia)" Foreground="{StaticResource ThemeInk}" Margin="0,8,0,0"/>

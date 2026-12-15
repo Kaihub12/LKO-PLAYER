@@ -68,9 +68,9 @@ public partial class MainWindow
         {
             var next = await Task.Run(() => store.ReadNextEpisode(ended));
             bool StillOnHome() => IsLoaded && !IsWatching && sequence == _seq &&
-                ReferenceEquals(store, _store) && Editor.Visibility != Visibility.Visible && !_saving;
+                ReferenceEquals(store, _store) && Editor.Visibility != Visibility.Visible && Home.Visibility == Visibility.Visible && !_saving;
             if (next is null || !StillOnHome()) return;
-            // Não iniciar outra conexão sem confirmação, inclusive após fim natural.
+            if (_performance.AutoNextEpisode) { Play(next); return; }
             if (MessageBox.Show(this, $"Episódio concluído.\n\nAssistir agora: {next.Name}?",
                 "Próximo episódio", MessageBoxButton.YesNo, MessageBoxImage.Question,
                 MessageBoxResult.Yes) == MessageBoxResult.Yes && StillOnHome())

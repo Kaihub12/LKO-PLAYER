@@ -61,3 +61,5 @@ Validar todos os itens P0 aplicáveis, inclusive execução e reprodução real 
 - 0.7.0: viewport real na home e galeria, cancelamento de capas fora da tela, exclusão por chave e progresso por fase Xtream. Validar WPF, desempenho e redes reais; não confundir limite do cache com RAM total da UI.
 
 - 0.8.0: detalhes de filmes e séries dentro da janela principal, temporadas/episódios paginados, atalhos de categorias e Minha lista combinada na home com filtros rápidos. Aceite WPF e navegação em hardware real pendentes; demais P0 mantidos.
+
+- 0.9.0: seek interativo, indicador de buffering, próximo episódio configurável e EPG no cabeçalho da TV. Validar controles WPF, áudio e vídeo em hardware real; backup, distribuição e aceite continuam P0.

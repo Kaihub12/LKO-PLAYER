@@ -57,6 +57,7 @@ public partial class MainWindow
         if (target.HasValue) player.Time = target.Value;
         Timeline.DataContext = new PlaybackProgress(position, duration);
         Timeline.Visibility = _full ? Visibility.Collapsed : Visibility.Visible;
+        if (!SeekBar.IsMouseCaptureWithin) SeekBar.Value = (double)position / duration;
         if (Environment.TickCount64 - _lastSave >= 10000) SaveVideo();
     }
 
@@ -83,7 +84,22 @@ public partial class MainWindow
         _progressKey = null;
         _storedProgress = null;
         Timeline.DataContext = null;
+        SeekBar.Value = 0;
         Timeline.Visibility = Visibility.Collapsed;
+    }
+
+    void OnSeekCommit(object sender, System.Windows.Input.MouseButtonEventArgs e) => SeekToFraction();
+    void OnSeekKey(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key is System.Windows.Input.Key.Left or System.Windows.Input.Key.Right or System.Windows.Input.Key.Up or System.Windows.Input.Key.Down or System.Windows.Input.Key.Home or System.Windows.Input.Key.End or System.Windows.Input.Key.PageUp or System.Windows.Input.Key.PageDown)
+            SeekToFraction();
+    }
+    void SeekToFraction()
+    {
+        var player = _engine.Player;
+        if (_session is null || !player.IsSeekable || PlaybackSeek.Target(SeekBar.Value,player.Length) is not long target) return;
+        _session.SeekRequested(target);
+        player.Time = target;
     }
 
     void OnRestart(object sender, RoutedEventArgs e)
