@@ -55,6 +55,22 @@ public class CoreTests
         finally { folder.Delete(true); }
     }
 
+    [Fact]
+    public void Diagnostico_conta_categorias_distintas_nao_vazias()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var store = new CatalogLibrary(folder.FullName, new Plain()).Open(1);
+            Assert.Equal((0L, 0L, true), store.Diagnose());
+            store.Replace([new("a", "A", "TV", "https://example.test/a"),
+                           new("b", "B", "TV", "https://example.test/b"),
+                           new("c", "C", "", "https://example.test/c")]);
+            Assert.Equal((3L, 1L, true), store.Diagnose());
+        }
+        finally { folder.Delete(true); }
+    }
+
     static List<Channel> Parse(string s) => M3uParser.Parse(new StringReader(s));
 
     [Fact]

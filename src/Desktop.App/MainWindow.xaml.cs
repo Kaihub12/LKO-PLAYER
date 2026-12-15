@@ -118,6 +118,30 @@ public partial class MainWindow : Window
         catch (Exception ex) { if (seq == _seq) Status.Text = $"Falha na pesquisa ({ex.GetType().Name})."; }
     }
 
+    async void OnDiagnose(object sender, RoutedEventArgs e)
+    {
+        var button = (Button)sender;
+        var number = _active;
+        var store = _store;
+        button.IsEnabled = false;
+        try
+        {
+            var result = await Task.Run(store.Diagnose);
+            if (!IsLoaded) return;
+            var health = result.Healthy ? "OK" : "Falha na verificação";
+            MessageBox.Show(this, $"""
+                Canais: {result.Channels}
+                Categorias: {result.Groups}
+                Integridade do banco SQLite: {health}
+                .NET: {Environment.Version}
+                Sistema: {Environment.OSVersion.VersionString}
+                """, $"Diagnóstico da Lista {number}", MessageBoxButton.OK,
+                result.Healthy ? MessageBoxImage.Information : MessageBoxImage.Warning);
+        }
+        catch (Exception) { Status.Text = $"Não foi possível verificar a Lista {number}."; }
+        finally { button.IsEnabled = true; }
+    }
+
     void OnClearHistory(object sender, RoutedEventArgs e)
     {
         if (MessageBox.Show(this, $"Apagar o histórico da Lista {_active}? Os favoritos serão mantidos.",

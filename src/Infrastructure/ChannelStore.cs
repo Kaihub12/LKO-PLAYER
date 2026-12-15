@@ -82,6 +82,17 @@ public class ChannelStore
         return _secret.Unprotect((byte[])Cmd(db, "SELECT url FROM channels WHERE id=$p0", id).ExecuteScalar()!);
     }
 
+    public (long Channels, long Groups, bool Healthy) Diagnose()
+    {
+        using var db = Open();
+        using var check = Cmd(db, "PRAGMA quick_check(1)");
+        var healthy = check.ExecuteScalar() as string == "ok";
+        using var counts = Cmd(db, "SELECT COUNT(*), COUNT(DISTINCT NULLIF(grp, '')) FROM channels");
+        using var reader = counts.ExecuteReader();
+        reader.Read();
+        return (reader.GetInt64(0), reader.GetInt64(1), healthy);
+    }
+
     public int ClearHistory()
     {
         using var db = Open();
