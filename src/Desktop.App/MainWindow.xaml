@@ -271,6 +271,9 @@
             <Button Style="{StaticResource MediaButton}" ToolTip="Ativar ou desativar som" x:Name="Sound" Content="&#xE767;" Click="OnMute"/>
             <Button Style="{StaticResource MediaButton}" ToolTip="Diminuir volume" Content="&#xE738;" Click="OnQuieter"/>
             <Button Style="{StaticResource MediaButton}" ToolTip="Aumentar volume" Content="&#xE710;" Click="OnLouder"/>
+            <Button x:Name="TrackMenu" Style="{StaticResource MediaButton}" FontFamily="Segoe UI" FontSize="13"
+                    Content="Áudio / CC" ToolTip="Selecionar áudio e legendas" AutomationProperties.Name="Selecionar áudio e legendas"
+                    Click="OnTracks" IsEnabled="False" Width="92"/>
             <ComboBox x:Name="SleepMenu" SelectedIndex="0" Width="157" VerticalAlignment="Center" FontSize="13" Margin="6,0"
                       SelectionChanged="OnSleep" AutomationProperties.Name="Temporizador de reprodução">
               <ComboBoxItem Content="Sem temporizador" Tag="0"/>

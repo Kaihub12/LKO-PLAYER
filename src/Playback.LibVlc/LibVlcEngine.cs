@@ -13,6 +13,8 @@ public sealed class LibVlcEngine : IPlaybackEngine
     bool _retrying, _disposed;
     DateTime _playingSince;
     public MediaPlayer Player { get; }
+    public int MediaGeneration => _generation;
+    public bool CanSelectTracks => !_disposed && !_retrying && _source is not null && Player.State is VLCState.Playing or VLCState.Paused;
     public event Action<PlaybackState>? StateChanged;
 
     public LibVlcEngine()
@@ -80,6 +82,21 @@ public sealed class LibVlcEngine : IPlaybackEngine
         _source = source;
         using var media = new Media(_vlc, source);
         if (!Player.Play(media)) Post(PlaybackState.Error);
+    }
+
+    public IReadOnlyList<PlaybackTrack> GetTracks(PlaybackTrackKind kind)
+    {
+        if (!CanSelectTracks) return [];
+        var descriptions = kind == PlaybackTrackKind.Audio ? Player.AudioTrackDescription : Player.SpuDescription;
+        var selected = kind == PlaybackTrackKind.Audio ? Player.AudioTrack : Player.Spu;
+        return PlaybackTracks.Options(descriptions.Select(d => (d.Id, (string?)d.Name)), selected, kind);
+    }
+
+    public bool SelectTrack(PlaybackTrackKind kind, int id, int generation)
+    {
+        if (generation != _generation || !CanSelectTracks || !GetTracks(kind).Any(t => t.Id == id))
+            return false;
+        return kind == PlaybackTrackKind.Audio ? Player.SetAudioTrack(id) : Player.SetSpu(id);
     }
 
     public void TogglePause() => Player.Pause();

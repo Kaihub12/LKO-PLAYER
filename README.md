@@ -99,3 +99,7 @@ Abra **Guia de TV** na navegação lateral para comparar canais da lista ativa e
 ### TV, filmes e séries
 
 A navegação lateral separa TV ao vivo, filmes, séries e itens sem classificação. A busca, categoria, favoritos e recentes podem ser combinados com o tipo. A classificação usa metadados explícitos M3U, convenções de caminho e palavras reconhecidas nas categorias; não usa parâmetros da URL. Itens ambíguos permanecem acessíveis em Todos os conteúdos e Sem classificação. Bancos antigos são migrados pelas categorias sem ler URLs; reimporte para aproveitar metadados e caminhos. Episódios ainda são itens individuais: agrupamento por temporada e metadados enriquecidos ficam pendentes.
+
+### Áudio e legendas
+
+Durante a reprodução ou pausa, abra **Áudio / CC** para consultar as faixas disponibilizadas pelo motor VLC e selecionar outra faixa de áudio ou legenda. As legendas podem ser desativadas. Não são inventados idiomas: se a mídia não oferecer faixas, o menu informa a ausência. As escolhas valem para a mídia atual; a interface não reaplica automaticamente IDs após uma reconexão ou troca de mídia. API utilizada: https://docs.videolan.me/libvlcsharp/api/LibVLCSharp.Shared.MediaPlayer.html.

@@ -16,6 +16,8 @@ public partial class MainWindow
     void OnPlaybackState(PlaybackState state)
     {
         if (!IsWatching) return;
+        TrackMenu.IsEnabled = state is PlaybackState.Playing or PlaybackState.Paused;
+        if (state is not (PlaybackState.Playing or PlaybackState.Paused) && TrackMenu.ContextMenu is { } menu) menu.IsOpen = false;
         if (state == PlaybackState.Ended)
         {
             FinishVideo(finished: true);
@@ -64,6 +66,8 @@ public partial class MainWindow
             BeginVideo(source, row.Key);
             SetPlayerLayout(true);
             PlayingTitle.Text = row.Name;
+            TrackMenu.IsEnabled = false;
+            if (TrackMenu.ContextMenu is { } menu) menu.IsOpen = false;
             _engine.Open(source);
             _playingId = row.Id;
             try { _store.RecordPlayed(row.Key); }
@@ -89,6 +93,8 @@ public partial class MainWindow
         {
             _playingId = null;
             _scrollToPlaying = false;
+            TrackMenu.IsEnabled = false;
+            if (TrackMenu.ContextMenu is { } menu) menu.IsOpen = false;
         }
         Rail.Visibility = PageTitle.Visibility = watching ? Visibility.Collapsed : Visibility.Visible;
         PlayerPane.Visibility = Back.Visibility = watching ? Visibility.Visible : Visibility.Collapsed;
@@ -129,6 +135,45 @@ public partial class MainWindow
         _session?.SeekRequested(target);
         player.Time = target;
         Status.Text = $"Posição solicitada: {TimeSpan.FromMilliseconds(target):g}";
+    }
+
+    void OnTracks(object sender, RoutedEventArgs e)
+    {
+        if (!_engine.CanSelectTracks) return;
+        try
+        {
+            var generation = _engine.MediaGeneration;
+            var menu = new ContextMenu { PlacementTarget = TrackMenu, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+            foreach (var kind in new[] { PlaybackTrackKind.Audio, PlaybackTrackKind.Subtitle })
+            {
+                var section = new MenuItem { Header = kind == PlaybackTrackKind.Audio ? "Faixas de áudio" : "Legendas" };
+                var options = _engine.GetTracks(kind);
+                if (options.Count == 0)
+                    section.Items.Add(new MenuItem { Header = "Nenhuma faixa disponível", IsEnabled = false });
+                foreach (var track in options)
+                {
+                    var item = new MenuItem
+                    {
+                        // TextBlock impede que sublinhados dos nomes sejam atalhos de menu.
+                        Header = new TextBlock { Text = track.Label }, IsCheckable = true, IsChecked = track.Selected
+                    };
+                    item.Click += (_, _) =>
+                    {
+                        try
+                        {
+                            Status.Text = _engine.SelectTrack(kind, track.Id, generation)
+                                ? "Faixa selecionada." : "A faixa não está mais disponível.";
+                        }
+                        catch (Exception) { Status.Text = "Não foi possível alterar a faixa."; }
+                    };
+                    section.Items.Add(item);
+                }
+                menu.Items.Add(section);
+            }
+            TrackMenu.ContextMenu = menu;
+            menu.IsOpen = true;
+        }
+        catch (Exception) { Status.Text = "Não foi possível consultar as faixas desta mídia."; }
     }
 
     void OnPause(object sender, RoutedEventArgs e) => _engine.TogglePause();
