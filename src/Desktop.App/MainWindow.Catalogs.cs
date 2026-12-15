@@ -232,18 +232,23 @@ public partial class MainWindow
         CancelEdit.Content = "Cancelar importação";
         using var cancellation = new CancellationTokenSource();
         _importCancellation = cancellation;
-        EditorFeedback.Text = "Lendo lista (até 256 MiB e 250 mil itens)…";
+        EditorFeedback.Text = "Importando lista (até 1 GiB e 2 milhões de itens)…";
         try
         {
             var source = Source.Text.Trim();
-            var channels = await Task.Run(() => SourceLoader.LoadAsync(source, cancellation.Token), cancellation.Token);
             var store = _store;
-            EditorFeedback.Text = $"Salvando {channels.Count:N0} itens no catálogo…";
-            await Task.Run(() => store.Replace(channels, cancellation.Token), cancellation.Token);
+            // Progress captura a thread da interface e publica só a cada 2 mil itens.
+            var progress = new Progress<long>(count =>
+            {
+                if (ReferenceEquals(_importCancellation, cancellation) && !cancellation.IsCancellationRequested && IsLoaded)
+                    EditorFeedback.Text = $"Processando {count:N0} itens…";
+            });
+            var count = await Task.Run(() => store.ReplaceAsync(SourceLoader.StreamAsync(source, cancellation.Token),
+                cancellation.Token, progress), cancellation.Token);
             if (!IsLoaded) return;
             CloseEditor();
             LoadGroups();
-            Status.Text = CountLabel(channels.Count, "canal importado.", "canais importados.");
+            Status.Text = CountLabel(count, "item importado.", "itens importados.");
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { EditorFeedback.Text = "Importação cancelada. A lista anterior foi mantida."; }
         catch (FormatException ex) { EditorFeedback.Text = ex.Message; }

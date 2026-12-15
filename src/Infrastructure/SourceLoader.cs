@@ -5,29 +5,42 @@ namespace Infrastructure;
 
 public static class SourceLoader
 {
-    public const long MaxBytes = 256L * 1024 * 1024;
+    public const long MaxBytes = 1024L * 1024 * 1024;
     public const int MaxLineBytes = 1024 * 1024;
     static readonly UTF8Encoding Utf8 = new(false, true);
     static readonly HttpClient Http = new() { Timeout = Timeout.InfiniteTimeSpan };
 
     public static async Task<List<Channel>> LoadAsync(string location, CancellationToken ct = default)
     {
+        List<Channel> items = [];
+        await foreach (var item in StreamAsync(location, ct).ConfigureAwait(false)) items.Add(item);
+        return items;
+    }
+
+    public static async IAsyncEnumerable<Channel> StreamAsync(string location,
+        [EnumeratorCancellation] CancellationToken ct = default)
+    {
         if (string.IsNullOrWhiteSpace(location)) throw new FormatException("Informe um arquivo ou endereço de lista.");
         if (location.Contains("://") && !M3uParser.IsAllowed(location))
             throw new FormatException("Use um endereço HTTP ou HTTPS ou selecione um arquivo local.");
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeout.CancelAfter(TimeSpan.FromMinutes(5));
         if (M3uParser.IsAllowed(location))
         {
+            // Tempo limite da resposta inicial e de cada leitura, não da gravação no banco.
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromMinutes(2));
             using var response = await Http.GetAsync(location, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
             response.EnsureSuccessStatusCode();
             if (response.Content.Headers.ContentLength > MaxBytes) throw TooLarge();
             await using var stream = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
-            return await LoadStreamAsync(stream, timeout.Token).ConfigureAwait(false);
+            timeout.CancelAfter(Timeout.InfiniteTimeSpan);
+            await foreach (var channel in M3uParser.ParseItemsAsync(ReadLines(stream, MaxBytes, ct), ct).ConfigureAwait(false))
+                yield return channel;
+            yield break;
         }
         await using var input = new FileStream(location, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true);
         if (input.Length > MaxBytes) throw TooLarge();
-        return await LoadStreamAsync(input, timeout.Token).ConfigureAwait(false);
+        await foreach (var channel in M3uParser.ParseItemsAsync(ReadLines(input, MaxBytes, ct), ct).ConfigureAwait(false))
+            yield return channel;
     }
 
     // A fonte é processada em blocos, sem cópia integral em RAM ou arquivo temporário com credenciais.
@@ -38,7 +51,7 @@ public static class SourceLoader
         return M3uParser.ParseAsync(ReadLines(input, maxBytes, ct), ct);
     }
 
-    static FormatException TooLarge() => new("A lista excede o limite de 256 MiB (ou o limite configurado).");
+    static FormatException TooLarge() => new("A lista excede o limite de 1 GiB (ou o limite configurado).");
 
     static async IAsyncEnumerable<string> ReadLines(Stream input, long limit,
         [EnumeratorCancellation] CancellationToken ct)
@@ -47,9 +60,15 @@ public static class SourceLoader
         using var line = new MemoryStream();
         long total = 0;
         bool first = true;
-        int read;
-        while ((read = await input.ReadAsync(buffer.AsMemory(), ct).ConfigureAwait(false)) > 0)
+        while (true)
         {
+            int read;
+            using (var idle = CancellationTokenSource.CreateLinkedTokenSource(ct))
+            {
+                idle.CancelAfter(TimeSpan.FromMinutes(2));
+                read = await input.ReadAsync(buffer.AsMemory(), idle.Token).ConfigureAwait(false);
+            }
+            if (read == 0) break;
             total += read;
             if (total > limit) throw TooLarge();
             for (int pos = 0; pos < read;)

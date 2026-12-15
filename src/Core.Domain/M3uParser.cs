@@ -1,36 +1,48 @@
 using System.Text.RegularExpressions;
+using System.Runtime.CompilerServices;
 namespace Core.Domain;
 
 public static partial class M3uParser
 {
-    public const int MaxItems = 250_000;
+    public const int MaxItems = 2_000_000;
     [GeneratedRegex("([\\w-]+)=\"([^\"]*)\"")] private static partial Regex Attr();
 
     public static List<Channel> Parse(TextReader reader)
     {
         var parser = new Parser();
-        while (reader.ReadLine() is { } raw) parser.Add(raw);
-        return parser.Finish();
+        List<Channel> items = [];
+        while (reader.ReadLine() is { } raw)
+            if (parser.Add(raw) is { } channel) items.Add(channel);
+        parser.Finish();
+        return items;
     }
 
     public static async Task<List<Channel>> ParseAsync(IAsyncEnumerable<string> lines, CancellationToken ct = default)
+    {
+        List<Channel> items = [];
+        await foreach (var channel in ParseItemsAsync(lines, ct).ConfigureAwait(false)) items.Add(channel);
+        return items;
+    }
+
+    public static async IAsyncEnumerable<Channel> ParseItemsAsync(IAsyncEnumerable<string> lines,
+        [EnumeratorCancellation] CancellationToken ct = default)
     {
         var parser = new Parser();
         await foreach (var line in lines.WithCancellation(ct).ConfigureAwait(false))
         {
             ct.ThrowIfCancellationRequested();
-            parser.Add(line);
+            if (parser.Add(line) is { } channel) yield return channel;
         }
         ct.ThrowIfCancellationRequested();
-        return parser.Finish();
+        parser.Finish();
     }
 
     sealed class Parser
     {
-        readonly List<Channel> list = [];
+        int count;
         string? name; string group = "", id = "", type = "";
 
-        public void Add(string raw)
+        public Channel? Add(string raw)
         {
             var line = raw.Trim();
             if (line.StartsWith("#EXT-X-"))
@@ -50,15 +62,22 @@ public static partial class M3uParser
             else if (line.StartsWith("#EXTGRP:")) group = line[8..].Trim();
             else if (line.Length > 0 && line[0] != '#' && name != null)
             {
+                Channel? item = null;
                 if (IsAllowed(line))
                 {
-                    if (list.Count >= MaxItems) throw new FormatException("A lista excede 250 mil itens.");
-                    list.Add(new($"{id}|{name}|{group}", name, group, line, id.Trim(), MediaClassifier.Classify(group, line, type)));
+                    if (count >= MaxItems) throw new FormatException("A lista excede 2 milhões de itens.");
+                    count++;
+                    item = new($"{id}|{name}|{group}", name, group, line, id.Trim(), MediaClassifier.Classify(group, line, type));
                 }
                 name = null; group = id = type = "";
+                return item;
             }
+            return null;
         }
-        public List<Channel> Finish() => list.Count > 0 ? list : throw new FormatException("Nenhum canal válido encontrado.");
+        public void Finish()
+        {
+            if (count == 0) throw new FormatException("Nenhum canal válido encontrado.");
+        }
     }
 
     public static bool IsAllowed(string url) =>

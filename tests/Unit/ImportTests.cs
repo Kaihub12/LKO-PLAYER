@@ -82,4 +82,72 @@ public class ImportTests
         cancel.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => SourceLoader.LoadStreamAsync(data, cancel.Token));
     }
+
+    [Fact]
+    public async Task Fluxo_processa_mais_de_250_mil_itens_sem_lista_intermediaria()
+    {
+        async IAsyncEnumerable<string> Lines()
+        {
+            yield return "#EXTM3U";
+            for (int i = 0; i < 250_001; i++)
+            {
+                yield return "#EXTINF:-1,Canal";
+                yield return "https://example.test/a";
+            }
+            await Task.CompletedTask;
+        }
+        int count = 0;
+        await foreach (var channel in Core.Domain.M3uParser.ParseItemsAsync(Lines()))
+            count++;
+        Assert.Equal(250_001, count);
+    }
+
+    sealed class Protector : Core.Domain.ISecretProtector
+    {
+        public byte[] Protect(string text) => System.Text.Encoding.UTF8.GetBytes(text);
+        public string Unprotect(byte[] bytes) => System.Text.Encoding.UTF8.GetString(bytes);
+    }
+
+    [Fact]
+    public async Task Grava_fluxo_e_preserva_anterior_se_leitura_falhar()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var store = new CatalogLibrary(folder.FullName, new Protector()).Open(1);
+            store.Replace([new("antigo","Antigo","TV","https://example.test/old")]);
+            store.ToggleFavorite("antigo");
+            var path = Path.Combine(folder.FullName, "lista.m3u");
+            await File.WriteAllTextAsync(path, "#EXTM3U\n#EXTINF:-1,Novo\nhttps://example.test/a\n#EXT-X-ENDLIST");
+            await Assert.ThrowsAsync<FormatException>(() => store.ReplaceAsync(SourceLoader.StreamAsync(path)));
+            Assert.Equal("Antigo", Assert.Single(store.Search("", "", true, 10)).Name);
+            await File.WriteAllTextAsync(path, "#EXTM3U\n#EXTINF:-1 group-title=\"Séries\",Série A S01E02\nhttps://example.test/a");
+            Assert.Equal(1L, await store.ReplaceAsync(SourceLoader.StreamAsync(path)));
+            Assert.Equal("Série A", Assert.Single(store.ReadSeries("", "").Titles).Title);
+            Assert.Empty(store.Search("", "", true, 10));
+        }
+        finally { folder.Delete(true); }
+    }
+
+    [Fact]
+    public async Task Cancelamento_apos_primeiro_item_reverte_transacao()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var store = new CatalogLibrary(folder.FullName, new Protector()).Open(1);
+            store.Replace([new("antigo","Antigo","TV","https://example.test/old")]);
+            using var cancel = new CancellationTokenSource();
+            async IAsyncEnumerable<Core.Domain.Channel> Items()
+            {
+                yield return new("novo","Novo","TV","https://example.test/new");
+                cancel.Cancel();
+                await Task.CompletedTask;
+                yield return new("outro","Outro","TV","https://example.test/other");
+            }
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => store.ReplaceAsync(Items(), cancel.Token));
+            Assert.Equal("Antigo", Assert.Single(store.Search("", "", false, 10)).Name);
+        }
+        finally { folder.Delete(true); }
+    }
 }

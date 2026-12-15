@@ -56,6 +56,7 @@ public partial class MainWindow : Window
         {
             _epgTimer.Stop();
             _epgCancellation?.Cancel();
+            _importCancellation?.Cancel();
             ++_seq;
             _timer.Stop();
             _sleep.Stop();

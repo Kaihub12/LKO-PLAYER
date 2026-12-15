@@ -110,4 +110,4 @@ Na seção Séries, abra **Temporadas e episódios** para navegar por títulos, 
 
 ### Listas grandes
 
-A importação M3U aceita até 256 MiB e 250 mil itens válidos, com limite de 1 MiB por linha e prazo de cinco minutos para leitura. Os bytes são processados em blocos, sem copiar toda a lista em memória; os itens interpretados ainda ocupam RAM. O botão Cancelar importação interrompe leitura e gravação transacional, preservando o catálogo anterior. O limite de EPG XMLTV não foi alterado.
+A importação M3U aceita até 1 GiB e 2 milhões de itens válidos, com limite de 1 MiB por linha. Cada leitura tem prazo de dois minutos (não é limite total da importação). Os bytes são processados em blocos e cada item é gravado diretamente no SQLite, sem manter o catálogo inteiro em RAM. O contador avança a cada 2 mil itens. Listas grandes exigem espaço livre para banco e diário de transação. O botão Cancelar importação interrompe leitura e gravação transacional, preservando o catálogo anterior. O limite de EPG XMLTV não foi alterado.

@@ -64,30 +64,93 @@ public partial class ChannelStore
         token.ThrowIfCancellationRequested();
         using var db = Open();
         using var tx = db.BeginTransaction();
-        Cmd(db, "DELETE FROM series_episodes; DELETE FROM channels; DELETE FROM search").ExecuteNonQuery();
+        ClearCatalog(db);
+        using var insert = PrepareChannelInsert(db);
+        using var episode = PrepareEpisodeInsert(db);
         long id = 0;
-        using var insert = Cmd(db, "INSERT INTO channels(id,key,name,grp,url,tvg_id,media_kind) VALUES($p0,$p1,$p2,$p3,$p4,$p5,$p6); INSERT INTO search(rowid,name,grp) VALUES($p0,$p2,$p3)", 0L, "", "", "", Array.Empty<byte>(), "", 0);
-        insert.Prepare();
         foreach (var ch in channels)
         {
             token.ThrowIfCancellationRequested();
-            id++;
-            var kind = ch.Kind == MediaKind.Unknown ? MediaClassifier.Classify(ch.Group, ch.Url) : ch.Kind;
-            insert.Parameters[0].Value = id;
-            insert.Parameters[1].Value = ch.Key;
-            insert.Parameters[2].Value = ch.Name;
-            insert.Parameters[3].Value = ch.Group;
-            insert.Parameters[4].Value = _secret.Protect(ch.Url);
-            insert.Parameters[5].Value = ch.TvgId;
-            insert.Parameters[6].Value = (int)kind;
-            insert.ExecuteNonQuery();
-            if (kind == MediaKind.Series) SaveSeriesEpisode(db, id, ch.Name);
+            InsertChannel(insert, episode, ++id, ch);
         }
-        // Os IDs mudam a cada importação. Só é seguro retomar uma chave ainda única.
-        Cmd(db, "DELETE FROM progress WHERE (SELECT COUNT(*) FROM channels WHERE key=progress.key) <> 1")
-            .ExecuteNonQuery();
-        token.ThrowIfCancellationRequested();
+        CompleteCatalog(db, token);
         tx.Commit();
+    }
+
+    // Backpressure natural: só se pede o próximo item depois da gravação do anterior.
+    // Nenhum catálogo interpretado inteiro é retido em memória.
+    public async Task<long> ReplaceAsync(IAsyncEnumerable<Channel> channels, CancellationToken token = default,
+        IProgress<long>? progress = null)
+    {
+        token.ThrowIfCancellationRequested();
+        using var db = Open();
+        using var tx = db.BeginTransaction();
+        ClearCatalog(db);
+        using var insert = PrepareChannelInsert(db);
+        using var episode = PrepareEpisodeInsert(db);
+        long id = 0;
+        await foreach (var ch in channels.WithCancellation(token).ConfigureAwait(false))
+        {
+            token.ThrowIfCancellationRequested();
+            InsertChannel(insert, episode, ++id, ch);
+            if (id % 2000 == 0) progress?.Report(id);
+        }
+        if (id == 0) throw new FormatException("Nenhum canal válido encontrado.");
+        CompleteCatalog(db, token);
+        tx.Commit();
+        return id;
+    }
+
+    static void ClearCatalog(SqliteConnection db)
+    {
+        using var cmd = Cmd(db, "DELETE FROM series_episodes; DELETE FROM channels; DELETE FROM search");
+        cmd.ExecuteNonQuery();
+    }
+
+    static SqliteCommand PrepareChannelInsert(SqliteConnection db)
+    {
+        var cmd = Cmd(db, "INSERT INTO channels(id,key,name,grp,url,tvg_id,media_kind) VALUES($p0,$p1,$p2,$p3,$p4,$p5,$p6); INSERT INTO search(rowid,name,grp) VALUES($p0,$p2,$p3)",
+            0L, "", "", "", Array.Empty<byte>(), "", 0);
+        cmd.Prepare();
+        return cmd;
+    }
+
+    static SqliteCommand PrepareEpisodeInsert(SqliteConnection db)
+    {
+        var cmd = Cmd(db, "INSERT INTO series_episodes(channel_id,series_title,normalized_title,season,episode) VALUES($p0,$p1,$p2,$p3,$p4)", 0L, "", "", 0, 0);
+        cmd.Prepare();
+        return cmd;
+    }
+
+    void InsertChannel(SqliteCommand insert, SqliteCommand episode, long id, Channel ch)
+    {
+        var kind = ch.Kind == MediaKind.Unknown ? MediaClassifier.Classify(ch.Group, ch.Url) : ch.Kind;
+        insert.Parameters[0].Value = id;
+        insert.Parameters[1].Value = ch.Key;
+        insert.Parameters[2].Value = ch.Name;
+        insert.Parameters[3].Value = ch.Group;
+        insert.Parameters[4].Value = _secret.Protect(ch.Url);
+        insert.Parameters[5].Value = ch.TvgId;
+        insert.Parameters[6].Value = (int)kind;
+        insert.ExecuteNonQuery();
+        if (kind == MediaKind.Series && SeriesEpisode.Parse(ch.Name) is { } item)
+        {
+            episode.Parameters[0].Value = id;
+            episode.Parameters[1].Value = item.Title;
+            episode.Parameters[2].Value = EpgGuide.NormalizeName(item.Title);
+            episode.Parameters[3].Value = item.Season;
+            episode.Parameters[4].Value = item.Episode;
+            episode.ExecuteNonQuery();
+        }
+    }
+
+    static void CompleteCatalog(SqliteConnection db, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        // Os IDs mudam a cada importação. Só é seguro retomar uma chave ainda única.
+        using var cmd = Cmd(db, "DELETE FROM progress WHERE (SELECT COUNT(*) FROM channels WHERE key=progress.key) <> 1");
+        cmd.ExecuteNonQuery();
+        token.ThrowIfCancellationRequested();
     }
 
     static PlaybackProgress? ReadProgress(SqliteDataReader r, int first) =>
