@@ -33,3 +33,11 @@ Revisão de escopo aprovada pelo usuário em 15/12/2026. Substitui os requisitos
 
 ## Conclusão
 Validar todos os itens P0 aplicáveis, inclusive execução e reprodução real no Windows, segurança local e instalação/atualização. Compilação e smoke isolados não substituem aceite. P1/P2 podem permanecer no backlog após o núcleo estar validado. Se faltar hardware, certificado de assinatura ou mídia autorizada de teste, documentar o bloqueio sem inventar resultados; não declarar 100% nem pausar a automação por falsa conclusão. Atualizar PROJECT_STATE.md a cada entrega.
+
+## Purple Cinema — reformulação solicitada em 15/12/2026
+
+- Etapa 1 (0.1.0): tema roxo, navegação, pôsteres responsivos e prateleira de retomada; implementação inicial, CI e inspeção visual pendentes. Paginação limita a 50 cartões, não equivale a virtualização integral.
+- Etapa 2: home com prateleiras reais de filmes, séries, favoritos, canais e categorias; imagem autorizada no destaque, consentimento persistente para capas, carregamento sob demanda.
+- Etapa 3: detalhes integrados, temporadas e episódios na página, progresso e conclusão real, Minha lista unificada.
+- Etapa 4: player cinematográfico, controles compatíveis com superfície VLC WPF, buffering e próximo episódio configurável, TV e EPG integrados, busca unificada.
+- Etapa 5: restantes P0 do roadmap, acessibilidade, benchmark, DPI, Windows real e distribuição segura. Sem efeitos pesados nem serviços de ativação.

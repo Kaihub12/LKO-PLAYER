@@ -142,3 +142,7 @@ O botão **Detalhes** no cartão de filme abre capa já carregada, título, cate
 ### Atualizar listas M3U
 
 Na janela Importar lista, marque **Lembrar a fonte neste usuário do Windows** antes de importar. A origem HTTP(S) ou caminho local será protegida por DPAPI CurrentUser e salva junto com o catálogo após sucesso. Use **Atualizar fonte lembrada** para reimportar sem digitar o endereço; **Esquecer fonte** remove apenas a referência lembrada. Uma nova importação sem a opção marcada remove a referência anterior. Falhas e cancelamento preservam o último catálogo e fonte válidos. A atualização é manual nesta etapa, não agendada; não há validação condicional HTTP para M3U ainda. HTTP sem TLS continua sujeito à exposição de credenciais em trânsito.
+
+### Purple Cinema
+
+A interface passa a usar uma identidade roxa escura. Configurações reúne ferramentas técnicas; a galeria usa pôsteres verticais paginados que se ajustam à largura disponível. A tela inicial exibe até 12 conteúdos com progresso salvo em Continuar assistindo. As capas continuam sujeitas ao consentimento e à disponibilidade da fonte. Consulte CHANGELOG.md e ROADMAP.md para as etapas restantes.

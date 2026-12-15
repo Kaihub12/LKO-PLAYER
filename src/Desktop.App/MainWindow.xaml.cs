@@ -130,6 +130,8 @@ public partial class MainWindow : Window
         Status.Text = "";
         _lastPlayed = null;
         WatchLast.Visibility = Visibility.Collapsed;
+        ContinueCards.ItemsSource = null;
+        ContinueShelf.Visibility = Visibility.Collapsed;
         var seq = ++_seq;
         var store = _store;
         try
@@ -137,6 +139,10 @@ public partial class MainWindow : Window
             var summary = await Task.Run(store.Summary);
             if (seq != _seq) return;
             RenderHome(summary);
+            var continuing = await Task.Run(() => store.ReadContinueWatching());
+            if (seq != _seq || !ReferenceEquals(store, _store)) return;
+            ContinueCards.ItemsSource = continuing;
+            ContinueShelf.Visibility = continuing.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
         catch (Exception)
         {
@@ -168,6 +174,20 @@ public partial class MainWindow : Window
         ChannelCount.Text = empty ? "Explorar a lista" : CountLabel(summary.Channels, "canal", "canais");
         FavoriteCount.Text = empty ? "Canais salvos" : CountLabel(summary.Favorites, "canal salvo", "canais salvos");
         RecentCount.Text = empty ? "Últimos acessos" : CountLabel(summary.Recent, "canal acessado", "canais acessados");
+    }
+
+    void OnCinemaSearch(object sender, RoutedEventArgs e)
+    {
+        ResetFilters();
+        Refresh();
+        Query.Focus();
+    }
+
+    void OnContinueCard(object sender, RoutedEventArgs e)
+    {
+        if (_saving || IsWatching || sender is not Button { DataContext: ChannelRow row }) return;
+        Play(row);
+        Refresh();
     }
 
     void OnShortcut(object sender, RoutedEventArgs e)

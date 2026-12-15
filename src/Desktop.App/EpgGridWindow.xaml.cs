@@ -125,7 +125,7 @@ public partial class EpgGridWindow : Window
     static Brush BrushOf(string hex) => (Brush)new BrushConverter().ConvertFromString(hex)!;
     static TextBlock Label(string value) => new()
     {
-        Text = value, Foreground = BrushOf("#DDE3EE"), TextTrimming = TextTrimming.CharacterEllipsis,
+        Text = value, Foreground = BrushOf("#F5F3FF"), TextTrimming = TextTrimming.CharacterEllipsis,
         VerticalAlignment = VerticalAlignment.Center
     };
 
@@ -159,7 +159,7 @@ public partial class EpgGridWindow : Window
         channel.Padding = new(6,0,8,0);
         DockPanel.SetDock(channel, Dock.Left);
         panel.Children.Add(channel);
-        var canvas = new Canvas { Width = TimeWidth, Height = height, Background = BrushOf("#191D26"), ClipToBounds = true };
+        var canvas = new Canvas { Width = TimeWidth, Height = height, Background = BrushOf("#1C1429"), ClipToBounds = true };
         if (blocks.Count == 0)
         {
             var empty = Label(row.Match.Status == EpgMatchStatus.Ambiguous ? "Associação ambígua"
@@ -176,7 +176,7 @@ public partial class EpgGridWindow : Window
             {
                 Content = title, Width = Math.Max(0.5, block.Width * TimeWidth - 1),
                 Height = LaneHeight - 3, Padding = new(3,0,3,0), MinWidth = 0,
-                Background = BrushOf(p.StartsUtc <= DateTimeOffset.UtcNow && p.EndsUtc > DateTimeOffset.UtcNow ? "#68432E" : "#292F3B"),
+                Background = BrushOf(p.StartsUtc <= DateTimeOffset.UtcNow && p.EndsUtc > DateTimeOffset.UtcNow ? "#4C327A" : "#241A33"),
                 ToolTip = $"{p.Title}\n{Local(p.StartsUtc)} — {Local(p.EndsUtc)}"
             };
             System.Windows.Automation.AutomationProperties.SetName(button, $"{row.Channel.Name}: {p.Title}, {Local(p.StartsUtc)}");

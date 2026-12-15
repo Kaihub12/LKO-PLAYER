@@ -3,43 +3,43 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Desempenho" Width="500" SizeToContent="Height" ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
-        Background="#1B1F29" Foreground="#F6F7FA" FontFamily="Segoe UI" FontSize="14">
+        Background="{StaticResource ThemeField}" Foreground="{StaticResource ThemeInk}" FontFamily="Segoe UI" FontSize="14">
   <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" MaxHeight="540">
   <StackPanel Margin="24">
     <TextBlock FontSize="23" FontWeight="SemiBold" Text="Desempenho"/>
-    <TextBlock Foreground="#BCC6D7" TextWrapping="Wrap" Margin="0,8,0,18"
+    <TextBlock Foreground="{StaticResource ThemeMuted}" TextWrapping="Wrap" Margin="0,8,0,18"
                Text="Escolha como o aplicativo usa os recursos do computador."/>
-    <Border Background="#131720" BorderBrush="#343A49" BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,0,0,10">
+    <Border Background="{StaticResource ThemeSurface}" BorderBrush="{StaticResource ThemeLine}" BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,0,0,10">
       <StackPanel>
-        <RadioButton x:Name="Normal" GroupName="Mode" Content="Normal" Foreground="#F6F7FA" FontWeight="SemiBold"/>
-        <TextBlock TextWrapping="Wrap" Foreground="#BCC6D7" Margin="22,6,0,0"
+        <RadioButton x:Name="Normal" GroupName="Mode" Content="Normal" Foreground="{StaticResource ThemeInk}" FontWeight="SemiBold"/>
+        <TextBlock TextWrapping="Wrap" Foreground="{StaticResource ThemeMuted}" Margin="22,6,0,0"
                    Text="Animações de importação, até 3 capas simultâneas, miniaturas de até 340 px e cache de 24 MiB em RAM e 300 MB em disco."/>
       </StackPanel>
     </Border>
-    <Border Background="#131720" BorderBrush="#343A49" BorderThickness="1" CornerRadius="10" Padding="14">
+    <Border Background="{StaticResource ThemeSurface}" BorderBrush="{StaticResource ThemeLine}" BorderThickness="1" CornerRadius="10" Padding="14">
       <StackPanel>
-        <RadioButton x:Name="Economy" GroupName="Mode" Content="Econômico" Foreground="#F6F7FA" FontWeight="SemiBold"/>
-        <TextBlock TextWrapping="Wrap" Foreground="#BCC6D7" Margin="22,6,0,0"
+        <RadioButton x:Name="Economy" GroupName="Mode" Content="Econômico" Foreground="{StaticResource ThemeInk}" FontWeight="SemiBold"/>
+        <TextBlock TextWrapping="Wrap" Foreground="{StaticResource ThemeMuted}" Margin="22,6,0,0"
                    Text="Sem animações na importação, 1 capa por vez, miniaturas de até 160 px e cache de 6 MiB em RAM e 60 MB em disco. A qualidade do vídeo não é alterada."/>
       </StackPanel>
     </Border>
     <TextBlock FontSize="16" FontWeight="SemiBold" Text="Reprodução" Margin="0,6,0,8"/>
-    <TextBlock Text="Buffer de rede" Foreground="#BCC6D7"/>
+    <TextBlock Text="Buffer de rede" Foreground="{StaticResource ThemeMuted}"/>
     <ComboBox x:Name="BufferMode" Margin="0,5,0,8" AutomationProperties.Name="Buffer de rede">
       <ComboBoxItem Content="Baixa latência · 500 ms"/>
       <ComboBoxItem Content="Equilibrado · 1.500 ms"/>
       <ComboBoxItem Content="Estável · 3.000 ms"/>
     </ComboBox>
-    <TextBlock Text="Decodificação de vídeo" Foreground="#BCC6D7"/>
+    <TextBlock Text="Decodificação de vídeo" Foreground="{StaticResource ThemeMuted}"/>
     <ComboBox x:Name="DecoderMode" Margin="0,5,0,8" AutomationProperties.Name="Decodificação de vídeo">
       <ComboBoxItem Content="Automática · permite aceleração por hardware"/>
       <ComboBoxItem Content="Software · utiliza o processador"/>
     </ComboBox>
-    <TextBlock Foreground="#BCC6D7" TextWrapping="Wrap" FontSize="12"
+    <TextBlock Foreground="{StaticResource ThemeMuted}" TextWrapping="Wrap" FontSize="12"
                Text="Buffer maior pode reduzir interrupções e aumentar o atraso. O modo automático permite uma tentativa por software em caso de falha inicial. As alterações valem ao abrir a próxima mídia."/>
-    <TextBlock x:Name="CacheInfo" Foreground="#BCC6D7" Margin="0,18,0,8"/>
-    <CheckBox x:Name="Clear" Content="Limpar cache de capas ao salvar" Foreground="#F6F7FA"/>
-    <TextBlock Text="As listas, os favoritos e o histórico não serão apagados." TextWrapping="Wrap" Foreground="#BCC6D7" Margin="0,8,0,16"/>
+    <TextBlock x:Name="CacheInfo" Foreground="{StaticResource ThemeMuted}" Margin="0,18,0,8"/>
+    <CheckBox x:Name="Clear" Content="Limpar cache de capas ao salvar" Foreground="{StaticResource ThemeInk}"/>
+    <TextBlock Text="As listas, os favoritos e o histórico não serão apagados." TextWrapping="Wrap" Foreground="{StaticResource ThemeMuted}" Margin="0,8,0,16"/>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
       <Button Content="Cancelar" IsCancel="True" Margin="0,0,10,0"/>
       <Button Content="Salvar" Style="{StaticResource Primary}" IsDefault="True" Click="OnSave"/>

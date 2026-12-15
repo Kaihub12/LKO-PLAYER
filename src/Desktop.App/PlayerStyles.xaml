@@ -8,8 +8,8 @@
   <DrawingImage x:Key="Logo">
     <DrawingImage.Drawing>
       <DrawingGroup>
-        <GeometryDrawing Brush="#FF794C" Geometry="M 10,1 H 26 Q 35,1 35,10 V 26 Q 35,35 26,35 H 10 Q 1,35 1,26 V 10 Q 1,1 10,1 Z"/>
-        <GeometryDrawing Brush="#171318" Geometry="M 13,10 Q 13,8 15,9 L 27,17 Q 28,18 27,19 L 15,27 Q 13,28 13,26 Z"/>
+        <GeometryDrawing Brush="{StaticResource ThemeAccent}" Geometry="M 10,1 H 26 Q 35,1 35,10 V 26 Q 35,35 26,35 H 10 Q 1,35 1,26 V 10 Q 1,1 10,1 Z"/>
+        <GeometryDrawing Brush="{StaticResource ThemeBackground}" Geometry="M 13,10 Q 13,8 15,9 L 27,17 Q 28,18 27,19 L 15,27 Q 13,28 13,26 Z"/>
       </DrawingGroup>
     </DrawingImage.Drawing>
   </DrawingImage>
@@ -31,15 +31,15 @@
     <Setter Property="Margin" Value="0,0,12,0"/>
   </Style>
   <Style x:Key="Caption" TargetType="TextBlock">
-    <Setter Property="Foreground" Value="#9AA5BA"/>
+    <Setter Property="Foreground" Value="{StaticResource ThemeMuted}"/>
     <Setter Property="FontSize" Value="12"/>
     <Setter Property="FontWeight" Value="SemiBold"/>
   </Style>
   <Style x:Key="Tile" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
     <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-    <Setter Property="Background" Value="#191D26"/>
+    <Setter Property="Background" Value="{StaticResource ThemeField}"/>
     <Setter Property="Padding" Value="18,16"/>
-    <Setter Property="BorderBrush" Value="#2A303C"/>
+    <Setter Property="BorderBrush" Value="{StaticResource ThemeLine}"/>
   </Style>
   <Style x:Key="TileIcon" TargetType="Path" BasedOn="{StaticResource Icon}">
     <Setter Property="HorizontalAlignment" Value="Left"/>
@@ -48,7 +48,7 @@
     <Setter Property="Height" Value="22"/>
   </Style>
   <Style x:Key="TileInfo" TargetType="TextBlock">
-    <Setter Property="Foreground" Value="#B2BBCC"/>
+    <Setter Property="Foreground" Value="{StaticResource ThemeMuted}"/>
     <Setter Property="FontWeight" Value="Normal"/>
     <Setter Property="FontSize" Value="13"/>
     <Setter Property="Margin" Value="0,4,0,0"/>
@@ -68,8 +68,8 @@
     <Setter Property="Minimum" Value="0"/>
     <Setter Property="Maximum" Value="1"/>
     <Setter Property="Height" Value="4"/>
-    <Setter Property="Foreground" Value="#FF794C"/>
-    <Setter Property="Background" Value="#394050"/>
+    <Setter Property="Foreground" Value="{StaticResource ThemeAccent}"/>
+    <Setter Property="Background" Value="{StaticResource ThemeLine}"/>
     <Setter Property="Value" Value="{Binding Fraction, Mode=OneWay}"/>
     <Setter Property="Template">
       <Setter.Value>
@@ -87,8 +87,8 @@
     <Setter Property="Height" Value="8"/>
     <Setter Property="Minimum" Value="0"/>
     <Setter Property="Maximum" Value="100"/>
-    <Setter Property="Background" Value="#363D4C"/>
-    <Setter Property="Foreground" Value="#FF895D"/>
+    <Setter Property="Background" Value="{StaticResource ThemeLine}"/>
+    <Setter Property="Foreground" Value="{StaticResource ThemeAccent}"/>
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="ProgressBar">
@@ -97,18 +97,18 @@
             <Border x:Name="PART_Indicator" HorizontalAlignment="Left" CornerRadius="4">
               <Border.Background>
                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                  <GradientStop Color="#E85B39" Offset="0"/>
-                  <GradientStop Color="#FFB28A" Offset="1"/>
+                  <GradientStop Color="#7C3AED" Offset="0"/>
+                  <GradientStop Color="#C4B5FD" Offset="1"/>
                 </LinearGradientBrush>
               </Border.Background>
             </Border>
             <Border x:Name="Pulse" Width="128" HorizontalAlignment="Left" CornerRadius="4" Visibility="Collapsed">
               <Border.Background>
                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                  <GradientStop Color="#00FF895D" Offset="0"/>
-                  <GradientStop Color="#FF895D" Offset="0.45"/>
-                  <GradientStop Color="#FFD0AA" Offset="0.7"/>
-                  <GradientStop Color="#00FF895D" Offset="1"/>
+                  <GradientStop Color="#008B5CF6" Offset="0"/>
+                  <GradientStop Color="#8B5CF6" Offset="0.45"/>
+                  <GradientStop Color="#DDD6FE" Offset="0.7"/>
+                  <GradientStop Color="#008B5CF6" Offset="1"/>
                 </LinearGradientBrush>
               </Border.Background>
               <Border.RenderTransform><TranslateTransform X="-128"/></Border.RenderTransform>
@@ -157,24 +157,24 @@
 
   <Style x:Key="ChannelItem" TargetType="ListBoxItem">
     <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-    <Setter Property="Foreground" Value="#F3F5FA"/>
+    <Setter Property="Foreground" Value="{StaticResource ThemeInk}"/>
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="ListBoxItem">
-          <Border x:Name="Row" CornerRadius="9" Padding="8,7" Background="#161A22"
+          <Border x:Name="Row" CornerRadius="9" Padding="8,7" Background="{StaticResource ThemeSurface}"
                   BorderThickness="1" BorderBrush="Transparent" Margin="0,0,4,4">
             <ContentPresenter/>
           </Border>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-              <Setter TargetName="Row" Property="Background" Value="#232A37"/>
+              <Setter TargetName="Row" Property="Background" Value="#241A33"/>
             </Trigger>
             <Trigger Property="IsSelected" Value="True">
-              <Setter TargetName="Row" Property="Background" Value="#33241F"/>
-              <Setter TargetName="Row" Property="BorderBrush" Value="#BD623F"/>
+              <Setter TargetName="Row" Property="Background" Value="#2F2049"/>
+              <Setter TargetName="Row" Property="BorderBrush" Value="#8B5CF6"/>
             </Trigger>
             <Trigger Property="IsKeyboardFocusWithin" Value="True">
-              <Setter TargetName="Row" Property="BorderBrush" Value="#FF986D"/>
+              <Setter TargetName="Row" Property="BorderBrush" Value="#C4B5FD"/>
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>

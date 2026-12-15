@@ -196,6 +196,22 @@ public partial class ChannelStore
         return rows;
     }
 
+    // Prateleira limitada de posições reais, sem descriptografar fontes.
+    public IReadOnlyList<ChannelRow> ReadContinueWatching(int limit = 12)
+    {
+        if (limit is < 1 or > 50) throw new ArgumentOutOfRangeException(nameof(limit));
+        using var db = Open();
+        using var cmd = Cmd(db, ChannelSelect + """
+             JOIN history h ON h.key=c.key
+             WHERE p.key IS NOT NULL AND c.media_kind<>$p0
+             AND (SELECT COUNT(*) FROM channels other WHERE other.key=c.key)=1
+            """ + RecentOrder + " LIMIT $p1", (int)MediaKind.Live, limit);
+        using var reader = cmd.ExecuteReader();
+        List<ChannelRow> rows = [];
+        while (reader.Read()) rows.Add(ReadRow(reader));
+        return rows.AsReadOnly();
+    }
+
     // Uma única consulta mantém os totais e o último canal na mesma versão do catálogo.
     public LibrarySummary Summary()
     {

@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Guia de TV" Width="1060" Height="670" MinWidth="700" MinHeight="480"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
-        Background="#131720" Foreground="#F6F7FA" FontFamily="Segoe UI" FontSize="13">
+        Background="{StaticResource ThemeSurface}" Foreground="{StaticResource ThemeInk}" FontFamily="Segoe UI" FontSize="13">
   <Grid Margin="18">
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto"/>
@@ -33,7 +33,7 @@
       <StackPanel x:Name="Timeline" HorizontalAlignment="Left"/>
     </ScrollViewer>
     <ScrollViewer Grid.Row="4" MaxHeight="92" VerticalScrollBarVisibility="Auto" Margin="0,8,0,0">
-      <TextBlock x:Name="Details" Foreground="#B2BBCC" TextWrapping="Wrap" AutomationProperties.Name="Detalhes do programa"/>
+      <TextBlock x:Name="Details" Foreground="{StaticResource ThemeMuted}" TextWrapping="Wrap" AutomationProperties.Name="Detalhes do programa"/>
     </ScrollViewer>
     <DockPanel Grid.Row="5" Margin="0,12,0,0">
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
@@ -41,7 +41,7 @@
         <Button x:Name="NextPage" Content="Próximos canais" Click="OnNext" Margin="0,0,6,0"/>
         <Button Content="Fechar" IsCancel="True"/>
       </StackPanel>
-      <TextBlock x:Name="Feedback" Foreground="#B2BBCC" VerticalAlignment="Center" TextWrapping="Wrap"/>
+      <TextBlock x:Name="Feedback" Foreground="{StaticResource ThemeMuted}" VerticalAlignment="Center" TextWrapping="Wrap"/>
     </DockPanel>
   </Grid>
 </Window>

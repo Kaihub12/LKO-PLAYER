@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Temporadas e episódios" Width="960" Height="630" MinWidth="700" MinHeight="450"
-        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="#131720" Foreground="#F6F7FA" FontFamily="Segoe UI">
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="{StaticResource ThemeSurface}" Foreground="{StaticResource ThemeInk}" FontFamily="Segoe UI">
   <Grid Margin="18">
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
     <TextBlock FontSize="22" FontWeight="SemiBold" Text="Temporadas e episódios"/>
@@ -18,7 +18,7 @@
           <Button x:Name="PrevSeries" Content="Anterior" Click="OnPrevSeries" Margin="0,0,6,0"/>
           <Button x:Name="NextSeries" Content="Mais séries" Click="OnNextSeries"/>
         </StackPanel>
-        <ListBox x:Name="Titles" Background="#191D26" Foreground="#F6F7FA" BorderBrush="#333946"
+        <ListBox x:Name="Titles" Background="{StaticResource ThemeField}" Foreground="{StaticResource ThemeInk}" BorderBrush="{StaticResource ThemeLine}"
                  DisplayMemberPath="Label" SelectionChanged="OnTitle" ScrollViewer.HorizontalScrollBarVisibility="Auto"
                  AutomationProperties.Name="Lista de séries"/>
       </DockPanel>
@@ -28,9 +28,9 @@
           <ComboBox x:Name="Seasons" SelectionChanged="OnSeason" AutomationProperties.Name="Temporada"/>
         </DockPanel>
         <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
-          <TextBlock x:Name="EpisodeInfo" TextWrapping="Wrap" Foreground="#FFC1A3" Margin="0,0,0,5"/>
+          <TextBlock x:Name="EpisodeInfo" TextWrapping="Wrap" Foreground="{StaticResource ThemeHighlight}" Margin="0,0,0,5"/>
           <ScrollViewer MaxHeight="78" VerticalScrollBarVisibility="Auto" Margin="0,0,0,6">
-            <TextBlock x:Name="EpisodeSynopsis" TextWrapping="Wrap" Foreground="#B2BBCC"/>
+            <TextBlock x:Name="EpisodeSynopsis" TextWrapping="Wrap" Foreground="{StaticResource ThemeMuted}"/>
           </ScrollViewer>
           <StackPanel Orientation="Horizontal">
           <Button x:Name="PrevEpisode" Content="Anterior" Click="OnPrevEpisode" Margin="0,0,6,0"/>
@@ -38,14 +38,14 @@
           <Button x:Name="Watch" Content="Assistir episódio" Click="OnWatch" Style="{StaticResource Primary}" IsEnabled="False"/>
           </StackPanel>
         </StackPanel>
-        <ListBox x:Name="Episodes" Background="#191D26" Foreground="#F6F7FA" BorderBrush="#333946"
+        <ListBox x:Name="Episodes" Background="{StaticResource ThemeField}" Foreground="{StaticResource ThemeInk}" BorderBrush="{StaticResource ThemeLine}"
                  DisplayMemberPath="Label" SelectionChanged="OnEpisode" MouseDoubleClick="OnDoubleClick"
                  ScrollViewer.HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="Episódios"/>
       </DockPanel>
     </Grid>
     <DockPanel Grid.Row="3" Margin="0,12,0,0">
       <Button Content="Fechar" IsCancel="True" DockPanel.Dock="Right" Margin="8,0,0,0"/>
-      <TextBlock x:Name="Feedback" TextWrapping="Wrap" Foreground="#B2BBCC" VerticalAlignment="Center"/>
+      <TextBlock x:Name="Feedback" TextWrapping="Wrap" Foreground="{StaticResource ThemeMuted}" VerticalAlignment="Center"/>
     </DockPanel>
   </Grid>
 </Window>

@@ -1,0 +1,11 @@
+# Changelog
+
+## 0.1.0 — Purple Cinema, etapa 1 (15/12/2026)
+
+Primeira versão semântica explícita centralizada. Versão de desenvolvimento, não release estável.
+
+- Paleta cinematográfica roxa, recursos compartilhados, fundo abstrato, estados de interação, progresso e diálogos coerentes.
+- Navegação compacta, Minha lista, busca e ferramentas técnicas recolhidas em Configurações.
+- Pôsteres verticais com colunas determinadas pela largura, paginação de 50 e progresso real dos filmes.
+- Prateleira Continuar assistindo com até 12 posições reais, sem rede ou URLs na consulta.
+- Dois testes de consulta. CI pendente; não declarar release estável.
