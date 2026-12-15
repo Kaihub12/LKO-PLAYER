@@ -190,7 +190,7 @@
                   <ListBox.ItemTemplate>
                     <DataTemplate>
                       <DockPanel>
-                        <Button DockPanel.Dock="Right" ToolTip="Programação atual e próxima" Click="OnEpgInfo"
+                        <Button DockPanel.Dock="Right" ToolTip="Abrir grade de programação" Click="OnEpgInfo"
                                 AutomationProperties.Name="Ver programação" Style="{StaticResource Ghost}" Content="EPG" FontSize="10" Padding="4,0"/>
                         <Button DockPanel.Dock="Right" ToolTip="Adicionar ou remover dos favoritos" Click="OnFavorite"
                                 AutomationProperties.Name="Alternar favorito" Style="{StaticResource Ghost}" Width="36" Padding="7">

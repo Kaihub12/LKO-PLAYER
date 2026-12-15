@@ -66,33 +66,14 @@ public partial class MainWindow
         }
     }
 
-    async void OnEpgInfo(object sender, RoutedEventArgs e)
+    void OnEpgInfo(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { DataContext: ChannelRow row } button) return;
-        var store = _store;
-        button.IsEnabled = false;
-        try
+        if (sender is not Button { DataContext: ChannelRow row }) return;
+        if (_epgCancellation is not null)
         {
-            var lookup = await Task.Run(() => store.LookupEpg(row.TvgId, row.Name, DateTimeOffset.UtcNow));
-            if (!IsLoaded || !ReferenceEquals(store, _store)) return;
-            var text = !lookup.HasGuide ? "Importe um arquivo XMLTV pelo menu Importar EPG."
-                : lookup.Match.Status == EpgMatchStatus.Ambiguous ? "Há mais de uma associação possível. Revise os identificadores do guia."
-                : lookup.Match.Status == EpgMatchStatus.NotFound ? "Não foi encontrada programação para este canal."
-                : "AGORA\n" + FormatProgrammes(lookup.Schedule.Current) + "\n\nA SEGUIR\n" + FormatProgrammes(lookup.Schedule.Next);
-            MessageBox.Show(this, text, "Programação — " + row.Name, MessageBoxButton.OK, MessageBoxImage.Information);
+            Status.Text = "Conclua ou cancele a importação do EPG antes de abrir a grade.";
+            return;
         }
-        catch (Exception)
-        {
-            if (IsLoaded && ReferenceEquals(store, _store)) Status.Text = "Não foi possível consultar a programação.";
-        }
-        finally { button.IsEnabled = true; }
-    }
-
-    static string FormatProgrammes(IReadOnlyList<EpgProgramme> programmes)
-    {
-        if (programmes.Count == 0) return "Sem informações.";
-        var lines = programmes.Take(5).Select(p =>
-            $"{p.StartsUtc.ToLocalTime():dd/MM HH:mm} – {p.EndsUtc.ToLocalTime():dd/MM HH:mm} | {p.Title}");
-        return string.Join("\n", lines) + (programmes.Count > 5 ? $"\n+ {programmes.Count - 5} registros sobrepostos" : "");
+        new EpgWindow(_store, row) { Owner = this }.ShowDialog();
     }
 }

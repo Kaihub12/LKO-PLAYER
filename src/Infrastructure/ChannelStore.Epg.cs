@@ -5,6 +5,7 @@ namespace Infrastructure;
 
 public sealed record EpgImportResult(int Channels, int Programmes, int Skipped, int OutsideWindow);
 public sealed record EpgLookup(bool HasGuide, EpgMatch Match, EpgNowNext Schedule);
+public sealed record EpgPage(bool HasGuide, EpgMatch Match, IReadOnlyList<EpgProgramme> Programmes, bool HasMore);
 
 public partial class ChannelStore
 {
@@ -85,22 +86,9 @@ public partial class ChannelStore
     {
         using var db = Open();
         using var tx = db.BeginTransaction(deferred: true);
-        bool hasGuide = Convert.ToInt64(Cmd(db, "SELECT EXISTS(SELECT 1 FROM epg_channels)").ExecuteScalar()) != 0;
-        EpgLookup Empty(EpgMatchStatus status) => new(hasGuide, new(status), new([], []));
-        if (!hasGuide) return Empty(EpgMatchStatus.NotFound);
-        var id = tvgId?.Trim();
-        if (string.IsNullOrEmpty(id))
-        {
-            using var names = Cmd(db, """
-                SELECT DISTINCT c.external_id FROM epg_names n JOIN epg_channels c ON c.row_id=n.row_id
-                WHERE n.normalized=$p0 LIMIT 2
-                """, EpgGuide.NormalizeName(name ?? "")).ExecuteReader();
-            if (!names.Read()) return Empty(EpgMatchStatus.NotFound);
-            id = names.GetString(0);
-            if (names.Read()) return Empty(EpgMatchStatus.Ambiguous);
-        }
-        var count = Convert.ToInt64(Cmd(db, "SELECT COUNT(*) FROM epg_channels WHERE external_id=$p0", id).ExecuteScalar());
-        if (count != 1) return Empty(count == 0 ? EpgMatchStatus.NotFound : EpgMatchStatus.Ambiguous);
+        bool hasGuide = HasEpg(db);
+        var match = MatchEpg(db, tvgId, name);
+        if (match.ChannelId is not string id) return new(hasGuide, match, new([], []));
         var instant = now.ToUnixTimeSeconds();
         List<EpgProgramme> Read(string sql)
         {
@@ -121,6 +109,58 @@ public partial class ChannelStore
                 SELECT MIN(starts) FROM epg_programmes WHERE channel_id=$p0 AND starts>$p1
             ) ORDER BY ends,title
             """);
-        return new(true, new(EpgMatchStatus.Matched, id), new(current, next));
+        return new(hasGuide, match, new(current, next));
+    }
+
+    static bool HasEpg(SqliteConnection db) =>
+        Convert.ToInt64(Cmd(db, "SELECT EXISTS(SELECT 1 FROM epg_channels)").ExecuteScalar()) != 0;
+
+    static EpgMatch MatchEpg(SqliteConnection db, string? tvgId, string? name)
+    {
+        var id = tvgId?.Trim();
+        if (string.IsNullOrEmpty(id))
+        {
+            using var names = Cmd(db, """
+                SELECT DISTINCT c.external_id FROM epg_names n JOIN epg_channels c ON c.row_id=n.row_id
+                WHERE n.normalized=$p0 LIMIT 2
+                """, EpgGuide.NormalizeName(name ?? "")).ExecuteReader();
+            if (!names.Read()) return new(EpgMatchStatus.NotFound);
+            id = names.GetString(0);
+            if (names.Read()) return new(EpgMatchStatus.Ambiguous);
+        }
+        var count = Convert.ToInt64(Cmd(db, "SELECT COUNT(*) FROM epg_channels WHERE external_id=$p0", id).ExecuteScalar());
+        return count == 1 ? new(EpgMatchStatus.Matched, id)
+            : new(count == 0 ? EpgMatchStatus.NotFound : EpgMatchStatus.Ambiguous);
+    }
+
+    // Intervalo semiaberto: inclui programas já iniciados que ainda não terminaram.
+    // Limites e ordenação determinística evitam carregar um guia inteiro na interface.
+    public EpgPage ReadEpgPage(string? tvgId, string? name, DateTimeOffset start, DateTimeOffset end,
+        int offset = 0, int limit = 100)
+    {
+        if (end <= start || end - start > TimeSpan.FromDays(1))
+            throw new ArgumentOutOfRangeException(nameof(end));
+        if (offset < 0 || offset > XmlTvParser.MaxEntries)
+            throw new ArgumentOutOfRangeException(nameof(offset));
+        if (limit < 1 || limit > 100)
+            throw new ArgumentOutOfRangeException(nameof(limit));
+
+        using var db = Open();
+        using var tx = db.BeginTransaction(deferred: true);
+        var hasGuide = HasEpg(db);
+        var match = MatchEpg(db, tvgId, name);
+        if (match.ChannelId is not string id) return new(hasGuide, match, [], false);
+        using var reader = Cmd(db, """
+            SELECT starts,ends,title,description FROM epg_programmes
+            WHERE channel_id=$p0 AND starts<$p1 AND ends>$p2
+            ORDER BY starts,ends,title,rowid LIMIT $p3 OFFSET $p4
+            """, id, end.ToUnixTimeSeconds(), start.ToUnixTimeSeconds(), limit + 1, offset).ExecuteReader();
+        List<EpgProgramme> rows = [];
+        while (reader.Read())
+            rows.Add(new(id, DateTimeOffset.FromUnixTimeSeconds(reader.GetInt64(0)),
+                DateTimeOffset.FromUnixTimeSeconds(reader.GetInt64(1)), reader.GetString(2), reader.GetString(3)));
+        bool more = rows.Count > limit;
+        if (more) rows.RemoveAt(limit);
+        return new(hasGuide, match, rows, more);
     }
 }

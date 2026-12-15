@@ -140,4 +140,50 @@ public sealed class EpgStoreTests : IDisposable
         Assert.Equal("Outro", Assert.Single(Library.Open(2).LookupEpg("a", "", Now).Schedule.Current).Title);
         Assert.False(Library.Open(1).LookupEpg("a", "", Now).HasGuide);
     }
+
+    [Fact]
+    public void Grade_inclui_programa_em_andamento_e_exclui_limites_exatos()
+    {
+        var store = Library.Open(1);
+        store.ReplaceEpg(Guide(), Now);
+        var page = store.ReadEpgPage("a", "", Now, Now.AddMinutes(30));
+        Assert.Equal("Agora", Assert.Single(page.Programmes).Title);
+        Assert.False(page.HasMore);
+        var after = store.ReadEpgPage("a", "", Now.AddMinutes(30), Now.AddHours(2));
+        Assert.Equal("Depois", Assert.Single(after.Programmes).Title);
+        Assert.Empty(store.ReadEpgPage("a", "", Now.AddHours(2), Now.AddHours(3)).Programmes);
+    }
+
+    [Fact]
+    public void Grade_pagina_ordenada_sem_perder_registros_e_preserva_ambiguidades()
+    {
+        var store = Library.Open(1);
+        var xml = Xml.Replace("</tv>", """
+            <programme channel="a" start="20261215150000" stop="20261215160000"><title>A</title></programme>
+            <programme channel="a" start="20261215150000" stop="20261215160000"><title>Z</title></programme>
+            </tv>
+            """);
+        store.ReplaceEpg(Guide(xml), Now);
+        var first = store.ReadEpgPage("", "CANAL ACAO", Now, Now.AddHours(2), limit: 2);
+        Assert.Equal(new[] { "A", "Agora" }, first.Programmes.Select(p => p.Title));
+        Assert.True(first.HasMore);
+        var second = store.ReadEpgPage("a", "", Now, Now.AddHours(2), offset: 2, limit: 2);
+        Assert.Equal(new[] { "Z", "Depois" }, second.Programmes.Select(p => p.Title));
+        Assert.False(second.HasMore);
+        var ambiguous = store.ReadEpgPage("", "Nome", Now, Now.AddHours(1));
+        Assert.True(ambiguous.HasGuide);
+        Assert.Equal(EpgMatchStatus.Ambiguous, ambiguous.Match.Status);
+        Assert.Empty(ambiguous.Programmes);
+        Assert.False(Library.Open(2).ReadEpgPage("a", "", Now, Now.AddHours(1)).HasGuide);
+    }
+
+    [Fact]
+    public void Grade_valida_limites_da_consulta()
+    {
+        var store = Library.Open(1);
+        Assert.Throws<ArgumentOutOfRangeException>(() => store.ReadEpgPage("a", "", Now, Now));
+        Assert.Throws<ArgumentOutOfRangeException>(() => store.ReadEpgPage("a", "", Now, Now.AddDays(2)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => store.ReadEpgPage("a", "", Now, Now.AddHours(1), offset: -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => store.ReadEpgPage("a", "", Now, Now.AddHours(1), limit: 101));
+    }
 }
