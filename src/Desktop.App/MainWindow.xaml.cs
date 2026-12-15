@@ -86,7 +86,7 @@ public partial class MainWindow : Window
         }
         // A mensagem não repete a URL, que pode conter credenciais.
         catch (FormatException ex) { Status.Text = ex.Message; }
-        catch (Exception ex) { Status.Text = $"Falha ao importar ({ex.GetType().Name}). O catálogo anterior foi mantido."; }
+        catch (Exception ex) { Status.Text = ImportError.Describe(ex); }
         finally { Import.IsEnabled = true; }
     }
 

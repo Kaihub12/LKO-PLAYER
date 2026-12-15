@@ -9,6 +9,9 @@ public static class SourceLoader
 
     public static async Task<List<Channel>> LoadAsync(string location, CancellationToken ct = default)
     {
+        if (string.IsNullOrWhiteSpace(location)) throw new FormatException("Informe um arquivo ou endereço de lista.");
+        if (location.Contains("://") && !M3uParser.IsAllowed(location))
+            throw new FormatException("Use um endereço HTTP ou HTTPS ou selecione um arquivo local.");
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(30));
         await using var input = M3uParser.IsAllowed(location)
