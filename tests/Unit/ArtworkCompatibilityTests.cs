@@ -1,7 +1,6 @@
 using Infrastructure;
 using Core.Domain;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
+using SkiaSharp;
 using Xunit;
 
 public sealed class ArtworkCompatibilityTests
@@ -12,14 +11,15 @@ public sealed class ArtworkCompatibilityTests
     [InlineData("WEBP")]
     public void Decodifica_e_reduz_formatos_reais(string format)
     {
-        using var image = new Image<Rgba32>(600,300);
-        using var stream = new MemoryStream();
-        if(format=="PNG") image.SaveAsPng(stream);
-        else if(format=="JPEG") image.SaveAsJpeg(stream);
-        else image.SaveAsWebp(stream);
-        Assert.Equal(format,ArtworkThumbnail.Format(stream.ToArray()));
-        var bytes = Assert.IsType<byte[]>(ArtworkThumbnail.Decode(stream.ToArray(),160));
-        using var decoded=Image.Load(bytes);
+        using var image = new SKBitmap(600,300);
+        image.Erase(SKColors.Purple);
+        var encoding = format switch { "PNG" => SKEncodedImageFormat.Png, "JPEG" => SKEncodedImageFormat.Jpeg, _ => SKEncodedImageFormat.Webp };
+        using var encoded = image.Encode(encoding,90);
+        Assert.NotNull(encoded);
+        Assert.Equal(format,ArtworkThumbnail.Format(encoded.ToArray()));
+        var bytes = Assert.IsType<byte[]>(ArtworkThumbnail.Decode(encoded.ToArray(),160));
+        using var decoded=SKBitmap.Decode(bytes);
+        Assert.NotNull(decoded);
         Assert.Equal(160,decoded.Width);
         Assert.Equal(80,decoded.Height);
         Assert.Equal("PNG",ArtworkThumbnail.Format(bytes));
@@ -30,10 +30,11 @@ public sealed class ArtworkCompatibilityTests
     {
         Assert.Null(ArtworkThumbnail.Decode("<html>erro</html>"u8.ToArray(),160));
         Assert.Null(ArtworkThumbnail.Decode(new byte[ArtworkThumbnail.MaxBytes+1],160));
-        using var image = new Image<Rgba32>(4097,1);
-        using var stream = new MemoryStream();
-        image.SaveAsPng(stream);
-        Assert.Null(ArtworkThumbnail.Decode(stream.ToArray(),160));
+        using var image = new SKBitmap(4097,1);
+        image.Erase(SKColors.Purple);
+        using var encoded = image.Encode(SKEncodedImageFormat.Png,100);
+        Assert.NotNull(encoded);
+        Assert.Null(ArtworkThumbnail.Decode(encoded.ToArray(),160));
     }
 
     [Fact]

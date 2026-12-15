@@ -45,3 +45,7 @@ Validar todos os itens P0 aplicáveis, inclusive execução e reprodução real 
 ### Integração seletiva do pacote Purple Cinema (0.3.0)
 
 - Menu superior, linguagem visual de pôsteres e virtualização por linhas adaptados ao código existente. Não copiar serviços de rede, backup, player ou banco do protótipo. Próximas integrações: página de detalhes e temporadas, carregamento prioritário por viewport, player e TV, busca e backup multi-lista. Validar CI e inspeção WPF antes de declarar a etapa concluída.
+
+### Capas e compatibilidade com fontes autorizadas
+- 0.4.0: HTTP opcional, campos de imagem alternativos, logos, WebP e redirecionamentos; 195 testes passaram, mas build Release falhou por licença da biblioteca.
+- 0.4.1: substituir decoder por SkiaSharp MIT; CI pendente. Validar antes de ampliar integração Xtream Codes, que passa a ser prioridade expressa do usuário (sem cadastro obrigatório no aplicativo, sem contorno de direitos de acesso). Próximos: importação autorizada com credenciais protegidas, categorias e metadados reais, catálogo transacional, testes sintéticos e validação de provedor autorizado; depois páginas de conteúdo, player e demais P0.

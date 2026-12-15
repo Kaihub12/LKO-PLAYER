@@ -1,7 +1,4 @@
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Formats;
-using SixLabors.ImageSharp.PixelFormats;
-using SixLabors.ImageSharp.Processing;
+using SkiaSharp;
 
 namespace Infrastructure;
 
@@ -22,21 +19,26 @@ public static class ArtworkThumbnail
     public static byte[]? Decode(byte[] bytes,int dimension)
     {
         if (dimension is < 1 or > 340) throw new ArgumentOutOfRangeException(nameof(dimension));
-        if (bytes.Length > MaxBytes || Format(bytes) is null) return null;
-        using var source = new MemoryStream(bytes,writable:false);
-        var options = new DecoderOptions { MaxFrames = 1, SkipMetadata = true };
-        var info = Image.Identify(options,source);
+        if (bytes.Length > MaxBytes || Format(bytes) is not { } format) return null;
+        using var source = SKData.CreateCopy(bytes);
+        using var codec = SKCodec.Create(source);
+        if (codec is null || !string.Equals(codec.EncodedFormat.ToString(),format,StringComparison.OrdinalIgnoreCase))
+            return null;
+        var info = codec.Info;
         if (info.Width <= 0 || info.Height <= 0 || info.Width > MaxDimension ||
             info.Height > MaxDimension || (long)info.Width*info.Height > MaxPixels) return null;
-        source.Position = 0;
-        using var image = Image.Load<Rgba32>(options,source);
-        if (image.Width > dimension || image.Height > dimension)
-            image.Mutate(x=>x.Resize(new ResizeOptions { Size = new Size(dimension,dimension), Mode = ResizeMode.Max }));
-        var pixels = new Rgba32[checked(image.Width*image.Height)];
-        image.CopyPixelDataTo(pixels);
-        using var clean = Image.LoadPixelData<Rgba32>(pixels,image.Width,image.Height);
-        using var result = new MemoryStream();
-        clean.SaveAsPng(result);
-        return result.ToArray();
+        // Primeiro quadro, pixels RGBA; rejeitar decodificação parcial.
+        var pixelInfo = new SKImageInfo(info.Width,info.Height,SKColorType.Rgba8888,SKAlphaType.Premul);
+        using var bitmap = new SKBitmap(pixelInfo);
+        if (bitmap.GetPixels() == IntPtr.Zero ||
+            codec.GetPixels(pixelInfo,bitmap.GetPixels()) != SKCodecResult.Success) return null;
+        double ratio = Math.Min(1d,dimension/(double)Math.Max(info.Width,info.Height));
+        int width = Math.Max(1,(int)Math.Round(info.Width*ratio));
+        int height = Math.Max(1,(int)Math.Round(info.Height*ratio));
+        using var reduced = new SKBitmap(width,height,SKColorType.Rgba8888,SKAlphaType.Premul);
+        if (!bitmap.ScalePixels(reduced,new SKSamplingOptions(SKFilterMode.Linear))) return null;
+        // O PNG vem de pixels novos, não carrega os metadados originais.
+        using var png = reduced.Encode(SKEncodedImageFormat.Png,100);
+        return png?.ToArray();
     }
 }

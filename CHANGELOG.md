@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1 — Correção de distribuição de capas (15/12/2026)
+
+- Substituição de ImageSharp por SkiaSharp 3.119.4 (MIT), sem contornar a exigência de licença da biblioteca anterior.
+- Preservados JPEG, PNG, WebP, limites de bytes/pixels e miniatura sem metadados. Testes de formatos adaptados; rejeição de decodificação parcial.
+- CI 0.4.0: 195 testes aprovados, build Release bloqueado pela licença. CI 0.4.1 pendente.
+
 ## 0.4.0 — Compatibilidade de capas e logos (15/12/2026)
 
 - Campos alternativos M3U e HTTP preservados em banco protegido; opção HTTP separada desativada por padrão.
