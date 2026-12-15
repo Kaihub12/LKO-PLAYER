@@ -70,6 +70,10 @@ static async Task RunAsync(DirectoryInfo dir, int count)
                rows.All(row => row.Group == "Filmes 6" && row.Kind == MediaKind.Movie);
     });
     Measure("Resumo", _ => store.Summary() is { Groups: 10, Channels: var total } && total == count);
+    Measure("Favoritos vazios", _ => store.Search("", "", true, 12).Count == 0);
+    Measure("Recentes vazios", _ => store.Search("", "", false, 12, recents: true).Count == 0);
+    Measure("Retomada vazia", _ => store.ReadContinueWatching().Count == 0);
+    Measure("Séries favoritas vazias", _ => store.ReadSeries("", "", favorites: true).Titles.Count == 0);
 
     process.Refresh();
     Console.WriteLine($"CPU acumulada na carga   {(process.TotalProcessorTime - cpuStart).TotalMilliseconds:F1} ms");
@@ -107,7 +111,8 @@ static async IAsyncEnumerable<string> Lines(int count)
             < 8 => ("movie", "Filmes", $"Filme {i:D7}"),
             _ => ("series", "Séries", $"Programa {i / 100:D5} S01E{(i % 100 / 10) * 2 + group - 7:D2}")
         };
-        yield return $"#EXTINF:-1 tvg-id=\"item{i}\" group-title=\"{category} {group}\",{title}";
+        var art = group >= 8 ? $" tvg-logo=\"https://example.invalid/cover/{i / 100}.png\" tvg-description=\"Sinopse sintética {i / 100}\"" : "";
+        yield return $"#EXTINF:-1 tvg-id=\"item{i}\" group-title=\"{category} {group}\"{art},{title}";
         yield return $"https://example.invalid/{route}/{i}";
     }
 }

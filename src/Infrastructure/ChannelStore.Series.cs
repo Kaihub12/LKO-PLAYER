@@ -68,15 +68,22 @@ public partial class ChannelStore
             WHERE c.media_kind=$p0 AND s.channel_id IS NULL AND ($p1='' OR c.grp=$p1)
             """, (int)MediaKind.Series, group);
         var ungrouped = favorites ? 0L : Convert.ToInt64(count.ExecuteScalar());
+        var from = favorites
+            ? """
+                FROM series_favorites sf CROSS JOIN series_episodes s ON s.series_title=sf.series_title
+                JOIN channels c ON c.id=s.channel_id AND c.grp=sf.grp
+                """
+            : """
+                FROM series_episodes s JOIN channels c ON c.id=s.channel_id
+                LEFT JOIN series_favorites sf ON sf.series_title=s.series_title AND sf.grp=c.grp
+                """;
         using var cmd = Cmd(db, """
             SELECT s.series_title,c.grp,COUNT(*),COUNT(DISTINCT s.season),sf.series_title IS NOT NULL
-            FROM series_episodes s JOIN channels c ON c.id=s.channel_id
-            LEFT JOIN series_favorites sf ON sf.series_title=s.series_title AND sf.grp=c.grp
+            """ + "\n" + from + "\n" + """
             WHERE ($p0='' OR instr(s.normalized_title,$p0)>0) AND ($p1='' OR c.grp=$p1)
-              AND ($p4=0 OR sf.series_title IS NOT NULL)
             GROUP BY s.series_title,c.grp ORDER BY s.normalized_title,s.series_title,c.grp
             LIMIT $p2 OFFSET $p3
-            """, normalized, group, SeriesPageSize+1, offset, favorites ? 1 : 0);
+            """, normalized, group, SeriesPageSize+1, offset);
         using var reader = cmd.ExecuteReader();
         List<SeriesTitle> rows = [];
         while (reader.Read())

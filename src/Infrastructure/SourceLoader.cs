@@ -13,7 +13,13 @@ public static class SourceLoader
     public const long MaxBytes = 1024L * 1024 * 1024;
     public const int MaxLineBytes = 1024 * 1024;
     static readonly UTF8Encoding Utf8 = new(false, true);
-    static readonly HttpClient Http = new() { Timeout = Timeout.InfiniteTimeSpan };
+    // O limite de 1 GiB continua aplicado aos bytes descomprimidos em ReadLines.
+    // HttpClient remove Content-Length quando descomprime, logo a barra fica indeterminada.
+    static readonly HttpClient Http = new(new HttpClientHandler
+    {
+        AutomaticDecompression = System.Net.DecompressionMethods.GZip |
+            System.Net.DecompressionMethods.Deflate | System.Net.DecompressionMethods.Brotli
+    }) { Timeout = Timeout.InfiniteTimeSpan };
 
     public static async Task<List<Channel>> LoadAsync(string location, CancellationToken ct = default)
     {

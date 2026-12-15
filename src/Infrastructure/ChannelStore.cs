@@ -71,11 +71,12 @@ public partial class ChannelStore
         ClearCatalog(db);
         using var insert = PrepareChannelInsert(db);
         using var episode = PrepareEpisodeInsert(db);
+        var metadataCache = new ImportMetadataCache(_secret);
         long id = 0;
         foreach (var ch in channels)
         {
             token.ThrowIfCancellationRequested();
-            InsertChannel(insert, episode, ++id, ch);
+            InsertChannel(insert, episode, ++id, ch, metadataCache);
         }
         CompleteCatalog(db, token);
         WriteCatalogSource(db, null);
@@ -94,11 +95,12 @@ public partial class ChannelStore
         ClearCatalog(db);
         using var insert = PrepareChannelInsert(db);
         using var episode = PrepareEpisodeInsert(db);
+        var metadataCache = new ImportMetadataCache(_secret);
         long id = 0;
         await foreach (var ch in channels.WithCancellation(token).ConfigureAwait(false))
         {
             token.ThrowIfCancellationRequested();
-            InsertChannel(insert, episode, ++id, ch);
+            InsertChannel(insert, episode, ++id, ch, metadataCache);
             if (id % 2000 == 0) progress?.Report(id);
         }
         if (id == 0) throw new FormatException("Nenhum canal válido encontrado.");
@@ -131,7 +133,7 @@ public partial class ChannelStore
         return cmd;
     }
 
-    void InsertChannel(SqliteCommand insert, SqliteCommand episode, long id, Channel ch)
+    void InsertChannel(SqliteCommand insert, SqliteCommand episode, long id, Channel ch, ImportMetadataCache metadataCache)
     {
         var kind = ch.Kind == MediaKind.Unknown ? MediaClassifier.Classify(ch.Group, ch.Url) : ch.Kind;
         insert.Parameters[0].Value = id;
@@ -142,11 +144,11 @@ public partial class ChannelStore
         insert.Parameters[5].Value = ch.TvgId;
         insert.Parameters[6].Value = (int)kind;
         var artwork = ArtworkAddress.Accept(ch.Artwork, allowHttp: true);
-        insert.Parameters[7].Value = artwork is null ? DBNull.Value : (object)_secret.Protect(artwork);
+        insert.Parameters[7].Value = artwork is null ? DBNull.Value : (object)metadataCache.Protect(artwork);
         var metadata = kind is MediaKind.Movie or MediaKind.Series
             ? ContentMetadata.FromSource(ch.Metadata?.Synopsis, ch.Metadata?.Year?.ToString(System.Globalization.CultureInfo.InvariantCulture))
             : new ContentMetadata();
-        insert.Parameters[8].Value = metadata.Synopsis.Length == 0 ? DBNull.Value : (object)_secret.Protect(metadata.Synopsis);
+        insert.Parameters[8].Value = metadata.Synopsis.Length == 0 ? DBNull.Value : (object)metadataCache.Protect(metadata.Synopsis);
         insert.Parameters[9].Value = metadata.Year is int year ? (object)year : DBNull.Value;
         insert.ExecuteNonQuery();
         if (kind == MediaKind.Series && SeriesEpisode.Parse(ch.Name) is { } item)
@@ -181,7 +183,15 @@ public partial class ChannelStore
         if (offset < 0) throw new ArgumentOutOfRangeException(nameof(offset));
         var match = string.Join(" ", text.Split(' ', StringSplitOptions.RemoveEmptyEntries)
             .Select(w => $"\"{w.Replace("\"", "\"\"")}\"*"));
-        var sql = ChannelSelect + (recents ? " JOIN history h ON h.key=c.key" : "") + " WHERE 1=1";
+        // Favoritos e histórico costumam ter muito menos linhas que o catálogo.
+        // Forçar a tabela pequena no laço externo evita examinar milhões de itens sem correspondência.
+        var select = favorites
+            ? ChannelSelect.Replace("FROM channels c\nLEFT JOIN favorites f ON f.key = c.key",
+                "FROM favorites f CROSS JOIN channels c ON c.key = f.key")
+            : recents
+                ? ChannelSelect.Replace("FROM channels c","FROM history h CROSS JOIN channels c ON c.key=h.key")
+                : ChannelSelect;
+        var sql = select + (recents && favorites ? " JOIN history h ON h.key=c.key" : "") + " WHERE 1=1";
         if (match.Length > 0) sql += " AND c.id IN (SELECT rowid FROM search WHERE search MATCH $p0)";
         if (group.Length > 0) sql += " AND c.grp=$p1";
         if (favorites) sql += " AND f.key IS NOT NULL";
@@ -201,9 +211,12 @@ public partial class ChannelStore
     {
         if (limit is < 1 or > 50) throw new ArgumentOutOfRangeException(nameof(limit));
         using var db = Open();
-        using var cmd = Cmd(db, ChannelSelect + """
+        var select = ChannelSelect.Replace("FROM channels c",
+            "FROM progress p CROSS JOIN channels c ON c.key=p.key")
+            .Replace("LEFT JOIN progress p ON p.key = c.key", "");
+        using var cmd = Cmd(db, select + "\n" + """
              JOIN history h ON h.key=c.key
-             WHERE p.key IS NOT NULL AND c.media_kind<>$p0
+             WHERE c.media_kind<>$p0
              AND (SELECT COUNT(*) FROM channels other WHERE other.key=c.key)=1
             """ + RecentOrder + " LIMIT $p1", (int)MediaKind.Live, limit);
         using var reader = cmd.ExecuteReader();

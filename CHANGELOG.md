@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.2 — Importação e biblioteca mais eficientes (15/12/2026)
+
+- Cache temporário de metadados protegidos por importação, limitado a 4 MiB, sem reutilizar proteção de URLs de reprodução.
+- Consultas de favoritos, histórico, retomada e séries favoritas partem das tabelas menores.
+- Aceita compressão HTTP gzip/deflate/Brotli; limite de leitura descomprimida preservado.
+- Benchmark ampliado para metadados repetidos e consultas vazias. Dois testes adicionados; CI pendente.
+
 ## 0.4.1 — Correção de distribuição de capas (15/12/2026)
 
 - Substituição de ImageSharp por SkiaSharp 3.119.4 (MIT), sem contornar a exigência de licença da biblioteca anterior.
