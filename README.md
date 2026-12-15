@@ -136,3 +136,7 @@ Em **Desempenho > Reprodução**, selecione buffer de rede de 500, 1.500 ou 3.00
 ### Detalhes da biblioteca
 
 O botão **Detalhes** no cartão de filme abre capa já carregada, título, categoria, ano informado, sinopse e posição salva. O cartão principal continua reproduzindo em um clique. Na janela de séries, selecionar episódio mostra os detalhes daquele episódio, sem atribuir sua sinopse à série toda. Metadados opcionais `tvg-description`/`description` e `tvg-year`/`year` são reconhecidos na reimportação M3U; não há inferência de ano pelo título nem pesquisa externa. Sinopses ficam protegidas localmente, limitadas a 2.000 caracteres. Listas sem esses campos exibem ausência de dados.
+
+### Atualizar listas M3U
+
+Na janela Importar lista, marque **Lembrar a fonte neste usuário do Windows** antes de importar. A origem HTTP(S) ou caminho local será protegida por DPAPI CurrentUser e salva junto com o catálogo após sucesso. Use **Atualizar fonte lembrada** para reimportar sem digitar o endereço; **Esquecer fonte** remove apenas a referência lembrada. Uma nova importação sem a opção marcada remove a referência anterior. Falhas e cancelamento preservam o último catálogo e fonte válidos. A atualização é manual nesta etapa, não agendada; não há validação condicional HTTP para M3U ainda. HTTP sem TLS continua sujeito à exposição de credenciais em trânsito.

@@ -50,6 +50,7 @@ public partial class ChannelStore
         MigrateSeries(db);
         MigrateArtwork(db);
         MigrateMetadata(db);
+        MigrateCatalogSource(db);
     }
 
     SqliteConnection Open() { var c = new SqliteConnection(_cs); c.Open(); return c; }
@@ -77,13 +78,15 @@ public partial class ChannelStore
             InsertChannel(insert, episode, ++id, ch);
         }
         CompleteCatalog(db, token);
+        WriteCatalogSource(db, null);
+        token.ThrowIfCancellationRequested();
         tx.Commit();
     }
 
     // Backpressure natural: só se pede o próximo item depois da gravação do anterior.
     // Nenhum catálogo interpretado inteiro é retido em memória.
     public async Task<long> ReplaceAsync(IAsyncEnumerable<Channel> channels, CancellationToken token = default,
-        IProgress<long>? progress = null, IProgress<long>? finalizing = null)
+        IProgress<long>? progress = null, IProgress<long>? finalizing = null, string? rememberedSource = null)
     {
         token.ThrowIfCancellationRequested();
         using var db = Open();
@@ -101,6 +104,8 @@ public partial class ChannelStore
         if (id == 0) throw new FormatException("Nenhum canal válido encontrado.");
         finalizing?.Report(id);
         CompleteCatalog(db, token);
+        WriteCatalogSource(db, rememberedSource);
+        token.ThrowIfCancellationRequested();
         tx.Commit();
         return id;
     }

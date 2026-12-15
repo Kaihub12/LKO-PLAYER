@@ -8,7 +8,7 @@ public partial class MainWindow
 {
     enum EditorMode { Import, Rename, Delete }
     EditorMode _mode;
-    bool _saving;
+    bool _saving, _refreshSaved;
     CancellationTokenSource? _importCancellation;
     string ActiveName => _library.Label(_active);
 
@@ -101,7 +101,12 @@ public partial class MainWindow
             Status.Text = "Conclua ou cancele a importação EPG antes de editar a lista.";
             return;
         }
+        if (_saving) return;
         _mode = rename ? EditorMode.Rename : EditorMode.Import;
+        _refreshSaved = false;
+        RememberCatalogSource.IsChecked = false;
+        SavedSourcePanel.Visibility = rename ? Visibility.Collapsed : Visibility.Visible;
+        if (!rename) ShowSavedSourceState();
         EntryFields.Visibility = Visibility.Visible;
         DeleteList.Visibility = rename ? Visibility.Visible : Visibility.Collapsed;
         ConfirmEdit.ClearValue(BackgroundProperty);
@@ -120,10 +125,62 @@ public partial class MainWindow
         Source.SelectAll();
     }
 
+    void ShowSavedSourceState()
+    {
+        try
+        {
+            var date = _store.SavedSourceUpdatedAt();
+            RefreshSavedList.IsEnabled = ForgetSavedList.IsEnabled = date is not null;
+            SavedSourceInfo.Text = date is { } saved
+                ? $"Fonte protegida lembrada. Última importação: {saved.ToLocalTime():dd/MM/yyyy HH:mm}."
+                : "Nenhuma fonte lembrada nesta lista.";
+        }
+        catch (Exception)
+        {
+            RefreshSavedList.IsEnabled = ForgetSavedList.IsEnabled = false;
+            SavedSourceInfo.Text = "Estado da fonte indisponível.";
+        }
+    }
+
+    void OnRefreshSavedList(object sender, RoutedEventArgs e)
+    {
+        if (_saving || _mode != EditorMode.Import) return;
+        if (MessageBox.Show(this, "Atualizar a lista usando a fonte lembrada? A biblioteca anterior será mantida se ocorrer erro.",
+            "Atualizar lista", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        _refreshSaved = true;
+        OnConfirmEdit(sender, e);
+    }
+
+    async void OnForgetSavedList(object sender, RoutedEventArgs e)
+    {
+        if (_saving || _mode != EditorMode.Import) return;
+        if (MessageBox.Show(this, "Remover somente a fonte lembrada? Os conteúdos, favoritos e histórico permanecem.",
+            "Esquecer fonte", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        _saving = true;
+        RefreshSavedList.IsEnabled = ForgetSavedList.IsEnabled = ConfirmEdit.IsEnabled = CancelEdit.IsEnabled = Browse.IsEnabled = false;
+        var store = _store;
+        try
+        {
+            await Task.Run(store.ForgetCatalogSource);
+            if (IsLoaded && ReferenceEquals(store, _store)) EditorFeedback.Text = "Fonte esquecida. Catálogo mantido.";
+        }
+        catch (Exception) { if (IsLoaded) EditorFeedback.Text = "Não foi possível esquecer a fonte."; }
+        finally
+        {
+            _saving = false;
+            if (IsLoaded)
+            {
+                ConfirmEdit.IsEnabled = CancelEdit.IsEnabled = Browse.IsEnabled = true;
+                ShowSavedSourceState();
+            }
+        }
+    }
+
     void OnRequestDelete(object sender, RoutedEventArgs e)
     {
         if (_mode != EditorMode.Rename || _saving) return;
         _mode = EditorMode.Delete;
+        SavedSourcePanel.Visibility = Visibility.Collapsed;
         EntryFields.Visibility = DeleteList.Visibility = Visibility.Collapsed;
         EditorTitle.Text = "Excluir lista?";
         EditorHelp.Text = $"Você vai apagar “{ActiveName}”, incluindo canais, programação EPG, favoritos e histórico. "
@@ -194,6 +251,9 @@ public partial class MainWindow
     void CloseEditor()
     {
         Source.Clear();
+        RememberCatalogSource.IsChecked = false;
+        SavedSourcePanel.Visibility = Visibility.Collapsed;
+        _refreshSaved = false;
         Shell.IsEnabled = true;
         Editor.Visibility = Visibility.Collapsed;
         Catalogs.Focus();
@@ -236,7 +296,11 @@ public partial class MainWindow
             return;
         }
 
+        var refresh = _refreshSaved;
+        _refreshSaved = false;
+        bool remember = refresh || RememberCatalogSource.IsChecked == true;
         _saving = true;
+        SavedSourcePanel.Visibility = Visibility.Collapsed;
         Browse.IsEnabled = ConfirmEdit.IsEnabled = Source.IsEnabled = false;
         CancelEdit.Content = "Cancelar importação";
         using var cancellation = new CancellationTokenSource();
@@ -257,8 +321,17 @@ public partial class MainWindow
         bool IsCurrent() => ReferenceEquals(_importCancellation, cancellation) && !cancellation.IsCancellationRequested && IsLoaded;
         try
         {
-            var source = Source.Text.Trim();
             var store = _store;
+            var source = refresh
+                ? (await Task.Run(store.ReadSavedCatalogSource, cancellation.Token))?.Location
+                    ?? throw new FormatException("Nenhuma fonte lembrada. Importe a lista novamente.")
+                : Source.Text.Trim();
+            // Não preencher o campo visual com a fonte lembrada.
+            if (!Core.Domain.M3uParser.IsAllowed(source) && !source.Contains("://") && !string.IsNullOrWhiteSpace(source))
+            {
+                try { source = System.IO.Path.GetFullPath(source); }
+                catch (Exception) { throw new FormatException("Caminho local inválido."); }
+            }
             // Progress captura a thread da interface e publica só a cada 2 mil itens.
             var progress = new Progress<long>(count =>
             {
@@ -299,7 +372,7 @@ public partial class MainWindow
                 ImportDetail.Text = "Conferindo posições salvas e confirmando a transação.";
             });
             var count = await Task.Run(() => store.ReplaceAsync(SourceLoader.StreamAsync(source, cancellation.Token, bytes),
-                cancellation.Token, progress, finish), cancellation.Token);
+                cancellation.Token, progress, finish, remember ? source : null), cancellation.Token);
             if (!IsLoaded) return;
             CloseEditor();
             LoadGroups();
@@ -318,6 +391,11 @@ public partial class MainWindow
             CancelEdit.Content = "Cancelar";
             Browse.IsEnabled = ConfirmEdit.IsEnabled = CancelEdit.IsEnabled = Source.IsEnabled = true;
             _saving = false;
+            if (IsLoaded && Editor.Visibility == Visibility.Visible && _mode == EditorMode.Import)
+            {
+                SavedSourcePanel.Visibility = Visibility.Visible;
+                ShowSavedSourceState();
+            }
         }
     }
 }
