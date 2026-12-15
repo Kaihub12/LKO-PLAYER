@@ -14,7 +14,7 @@ public partial class ChannelStore
             while (reader.Read()) present |= reader.GetString(1) == "media_kind";
         if (!present)
         {
-            Cmd(db, "ALTER TABLE channels ADD COLUMN media_kind INTEGER NOT NULL DEFAULT 0").ExecuteNonQuery();
+            Exec(db, "ALTER TABLE channels ADD COLUMN media_kind INTEGER NOT NULL DEFAULT 0");
             // Migração sem descriptografar URLs antigas: categorias conhecidas bastam.
             List<string> groups = [];
             using (var cmd = Cmd(db, "SELECT DISTINCT grp FROM channels WHERE grp IS NOT NULL"))
@@ -24,12 +24,12 @@ public partial class ChannelStore
             {
                 var kind = MediaClassifier.Classify(group);
                 if (kind != MediaKind.Unknown)
-                    Cmd(db, "UPDATE channels SET media_kind=$p0 WHERE grp=$p1", (int)kind, group).ExecuteNonQuery();
+                    Exec(db, "UPDATE channels SET media_kind=$p0 WHERE grp=$p1", (int)kind, group);
             }
         }
-        Cmd(db, "CREATE INDEX IF NOT EXISTS channels_media_kind ON channels(media_kind,id)").ExecuteNonQuery();
-        if (Convert.ToInt64(Cmd(db, "PRAGMA user_version").ExecuteScalar()) < 5)
-            Cmd(db, "PRAGMA user_version=5").ExecuteNonQuery();
+        Exec(db, "CREATE INDEX IF NOT EXISTS channels_media_kind ON channels(media_kind,id)");
+        if (Convert.ToInt64(Scalar(db, "PRAGMA user_version")) < 5)
+            Exec(db, "PRAGMA user_version=5");
         tx.Commit();
     }
 }

@@ -24,7 +24,7 @@ public partial class ChannelStore
     static void MigrateSeries(SqliteConnection db)
     {
         using var tx = db.BeginTransaction();
-        Cmd(db, """
+        Exec(db, """
             CREATE TABLE IF NOT EXISTS series_episodes(
                 channel_id INTEGER PRIMARY KEY, series_title TEXT NOT NULL, normalized_title TEXT NOT NULL,
                 season INTEGER NOT NULL, episode INTEGER NOT NULL
@@ -34,15 +34,15 @@ public partial class ChannelStore
                 series_title TEXT NOT NULL, grp TEXT NOT NULL,
                 PRIMARY KEY(series_title,grp)
             );
-            """).ExecuteNonQuery();
-        if (Convert.ToInt64(Cmd(db, "PRAGMA user_version").ExecuteScalar()) < 6)
+            """);
+        if (Convert.ToInt64(Scalar(db, "PRAGMA user_version")) < 6)
         {
             List<(long Id, string Name)> rows = [];
             using (var cmd = Cmd(db, "SELECT id,name FROM channels WHERE media_kind=$p0", (int)MediaKind.Series))
             using (var reader = cmd.ExecuteReader())
                 while (reader.Read()) rows.Add((reader.GetInt64(0), reader.GetString(1)));
             foreach (var row in rows) SaveSeriesEpisode(db, row.Id, row.Name);
-            Cmd(db, "PRAGMA user_version=6").ExecuteNonQuery();
+            Exec(db, "PRAGMA user_version=6");
         }
         tx.Commit();
     }

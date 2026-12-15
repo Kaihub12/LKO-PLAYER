@@ -14,10 +14,10 @@ public partial class ChannelStore
         using (var cmd = Cmd(db, "PRAGMA table_info(channels)"))
         using (var reader = cmd.ExecuteReader())
             while (reader.Read()) columns.Add(reader.GetString(1));
-        if (!columns.Contains("synopsis")) Cmd(db, "ALTER TABLE channels ADD COLUMN synopsis BLOB").ExecuteNonQuery();
-        if (!columns.Contains("release_year")) Cmd(db, "ALTER TABLE channels ADD COLUMN release_year INTEGER").ExecuteNonQuery();
-        if (Convert.ToInt64(Cmd(db, "PRAGMA user_version").ExecuteScalar()) < 8)
-            Cmd(db, "PRAGMA user_version=8").ExecuteNonQuery();
+        if (!columns.Contains("synopsis")) Exec(db, "ALTER TABLE channels ADD COLUMN synopsis BLOB");
+        if (!columns.Contains("release_year")) Exec(db, "ALTER TABLE channels ADD COLUMN release_year INTEGER");
+        if (Convert.ToInt64(Scalar(db, "PRAGMA user_version")) < 8)
+            Exec(db, "PRAGMA user_version=8");
         tx.Commit();
     }
 

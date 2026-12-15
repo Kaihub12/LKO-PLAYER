@@ -12,9 +12,9 @@ public partial class ChannelStore
         using (var cmd = Cmd(db, "PRAGMA table_info(channels)"))
         using (var reader = cmd.ExecuteReader())
             while (reader.Read()) present |= reader.GetString(1) == "artwork";
-        if (!present) Cmd(db, "ALTER TABLE channels ADD COLUMN artwork BLOB").ExecuteNonQuery();
-        if (Convert.ToInt64(Cmd(db, "PRAGMA user_version").ExecuteScalar()) < 7)
-            Cmd(db, "PRAGMA user_version=7").ExecuteNonQuery();
+        if (!present) Exec(db, "ALTER TABLE channels ADD COLUMN artwork BLOB");
+        if (Convert.ToInt64(Scalar(db, "PRAGMA user_version")) < 7)
+            Exec(db, "PRAGMA user_version=7");
         tx.Commit();
     }
 

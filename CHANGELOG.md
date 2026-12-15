@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.3 — Liberação de recursos SQLite (15/12/2026)
+
+- Descarte determinístico de comandos de inicialização, migração e consultas; conexões com falha de abertura são descartadas.
+- Teste de regressão abre, consulta e exclui bancos sucessivamente sem retenção de handles.
+- CI 0.4.2 falhou em limpeza de arquivo no Windows; 0.4.3 aguarda CI. Não afirmar causa definitiva de bloqueio.
+
 ## 0.4.2 — Importação e biblioteca mais eficientes (15/12/2026)
 
 - Cache temporário de metadados protegidos por importação, limitado a 4 MiB, sem reutilizar proteção de URLs de reprodução.

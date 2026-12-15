@@ -51,3 +51,5 @@ Validar todos os itens P0 aplicáveis, inclusive execução e reprodução real 
 - 0.4.1: substituir decoder por SkiaSharp MIT; CI pendente. Validar antes de ampliar integração Xtream Codes, que passa a ser prioridade expressa do usuário (sem cadastro obrigatório no aplicativo, sem contorno de direitos de acesso). Próximos: importação autorizada com credenciais protegidas, categorias e metadados reais, catálogo transacional, testes sintéticos e validação de provedor autorizado; depois páginas de conteúdo, player e demais P0.
 
 - 0.4.2: otimização de importação M3U, consultas de seções pequenas e compressão HTTP. CI e medição comparável pendentes; preservar transação e segurança. Priorizar carregamento por viewport e importador Xtream após validar estabilidade.
+
+- 0.4.3: corrigir descarte de recursos SQLite após falha de limpeza de arquivo na CI 0.4.2; confirmar CI antes de ampliar a integração Xtream. Sem desabilitar testes nem alterar critérios de aceite.

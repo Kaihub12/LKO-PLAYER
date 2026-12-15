@@ -21,13 +21,14 @@ public partial class ChannelStore
     public bool HasSavedEpgSource()
     {
         using var db = Open();
-        return Convert.ToInt64(Cmd(db, "SELECT EXISTS(SELECT 1 FROM epg_source WHERE id=1)").ExecuteScalar()) != 0;
+        return Convert.ToInt64(Scalar(db, "SELECT EXISTS(SELECT 1 FROM epg_source WHERE id=1)")) != 0;
     }
 
     public EpgSavedSource? ReadEpgSource()
     {
         using var db = Open();
-        using var reader = Cmd(db, "SELECT revision,payload,checked_at FROM epg_source WHERE id=1").ExecuteReader();
+        using var readerCommand = Cmd(db, "SELECT revision,payload,checked_at FROM epg_source WHERE id=1");
+        using var reader = readerCommand.ExecuteReader();
         if (!reader.Read()) return null;
         var subscription = JsonSerializer.Deserialize<EpgSubscription>(_secret.Unprotect((byte[])reader[1]));
         if (subscription is null || !EpgSourceLoader.IsRemote(subscription.Source) || subscription.Validators is null)

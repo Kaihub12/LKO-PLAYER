@@ -32,7 +32,7 @@ public partial class ChannelStore
         builder.Mode = SqliteOpenMode.ReadWrite;
         _cs = builder.ToString();
         _secret = secret;
-        Cmd(db, """
+        Exec(db, """
             PRAGMA journal_mode=WAL;
             CREATE TABLE IF NOT EXISTS channels(id INTEGER PRIMARY KEY, key TEXT, name TEXT, grp TEXT, url BLOB);
             CREATE INDEX IF NOT EXISTS channels_key ON channels(key);
@@ -44,7 +44,7 @@ public partial class ChannelStore
                 duration_ms INTEGER NOT NULL CHECK(duration_ms > position_ms)
             );
             CREATE VIRTUAL TABLE IF NOT EXISTS search USING fts5(name, grp, tokenize='unicode61 remove_diacritics 2');
-            """).ExecuteNonQuery();
+            """);
         MigrateEpg(db);
         MigrateMediaKind(db);
         MigrateSeries(db);
@@ -53,13 +53,30 @@ public partial class ChannelStore
         MigrateCatalogSource(db);
     }
 
-    SqliteConnection Open() { var c = new SqliteConnection(_cs); c.Open(); return c; }
+    SqliteConnection Open()
+    {
+        var c = new SqliteConnection(_cs);
+        try { c.Open(); return c; }
+        catch { c.Dispose(); throw; }
+    }
 
     static SqliteCommand Cmd(SqliteConnection db, string sql, params object[] args)
     {
         var c = db.CreateCommand(); c.CommandText = sql;
         for (var i = 0; i < args.Length; i++) c.Parameters.AddWithValue($"$p{i}", args[i]);
         return c;
+    }
+
+    static int Exec(SqliteConnection db, string sql, params object[] args)
+    {
+        using var command = Cmd(db, sql, args);
+        return command.ExecuteNonQuery();
+    }
+
+    static object? Scalar(SqliteConnection db, string sql, params object[] args)
+    {
+        using var command = Cmd(db, sql, args);
+        return command.ExecuteScalar();
     }
 
     // Troca o catálogo numa única transação: se falhar, o anterior permanece.
@@ -200,7 +217,8 @@ public partial class ChannelStore
         db.CreateCollation("PTBR", (a, b) => string.Compare(a, b, true, System.Globalization.CultureInfo.GetCultureInfo("pt-BR")));
         var order = alphabetical ? " ORDER BY c.name COLLATE PTBR, c.id" :
             recents ? RecentOrder : " ORDER BY c.id";
-        using var r = Cmd(db, sql + order + " LIMIT $p2 OFFSET $p4", match, group, limit, (int)(kind ?? MediaKind.Unknown), offset).ExecuteReader();
+        using var rCommand = Cmd(db, sql + order + " LIMIT $p2 OFFSET $p4", match, group, limit, (int)(kind ?? MediaKind.Unknown), offset);
+        using var r = rCommand.ExecuteReader();
         var rows = new List<ChannelRow>();
         while (r.Read()) rows.Add(ReadRow(r));
         return rows;
@@ -255,7 +273,8 @@ public partial class ChannelStore
     public List<string> Groups()
     {
         using var db = Open();
-        using var r = Cmd(db, "SELECT DISTINCT grp FROM channels WHERE grp<>'' ORDER BY grp").ExecuteReader();
+        using var rCommand = Cmd(db, "SELECT DISTINCT grp FROM channels WHERE grp<>'' ORDER BY grp");
+        using var r = rCommand.ExecuteReader();
         var list = new List<string>();
         while (r.Read()) list.Add(r.GetString(0));
         return list;
@@ -264,7 +283,7 @@ public partial class ChannelStore
     public string Url(long id)
     {
         using var db = Open();
-        return _secret.Unprotect((byte[])Cmd(db, "SELECT url FROM channels WHERE id=$p0", id).ExecuteScalar()!);
+        return _secret.Unprotect((byte[])Scalar(db, "SELECT url FROM channels WHERE id=$p0", id)!);
     }
 
     public (long Channels, long Groups, bool Healthy) Diagnose()
@@ -282,8 +301,8 @@ public partial class ChannelStore
     {
         using var db = Open();
         using var tx = db.BeginTransaction();
-        Cmd(db, "DELETE FROM progress").ExecuteNonQuery();
-        int count = Cmd(db, "DELETE FROM history").ExecuteNonQuery();
+        Exec(db, "DELETE FROM progress");
+        int count = Exec(db, "DELETE FROM history");
         tx.Commit();
         return count;
     }
@@ -303,28 +322,28 @@ public partial class ChannelStore
         using var db = Open();
         if (progress is null)
         {
-            Cmd(db, "DELETE FROM progress WHERE key=$p0", key).ExecuteNonQuery();
+            Exec(db, "DELETE FROM progress WHERE key=$p0", key);
             return;
         }
 
         // Verifica a chave na mesma operação para ignorar itens removidos ou duplicados.
-        Cmd(db, """
+        Exec(db, """
             INSERT INTO progress(key, position_ms, duration_ms)
             SELECT $p0, $p1, $p2 WHERE (SELECT COUNT(*) FROM channels WHERE key=$p0) = 1
             ON CONFLICT(key) DO UPDATE SET position_ms=excluded.position_ms, duration_ms=excluded.duration_ms
-            """, key, progress.PositionMs, progress.DurationMs).ExecuteNonQuery();
+            """, key, progress.PositionMs, progress.DurationMs);
     }
 
     public void RecordPlayed(string key)
     {
         using var db = Open();
-        Cmd(db, "INSERT OR REPLACE INTO history VALUES($p0,$p1)", key, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()).ExecuteNonQuery();
+        Exec(db, "INSERT OR REPLACE INTO history VALUES($p0,$p1)", key, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
     }
 
     public void ToggleFavorite(string key)
     {
         using var db = Open();
-        if (Cmd(db, "DELETE FROM favorites WHERE key=$p0", key).ExecuteNonQuery() == 0)
-            Cmd(db, "INSERT INTO favorites VALUES($p0)", key).ExecuteNonQuery();
+        if (Exec(db, "DELETE FROM favorites WHERE key=$p0", key) == 0)
+            Exec(db, "INSERT INTO favorites VALUES($p0)", key);
     }
 }

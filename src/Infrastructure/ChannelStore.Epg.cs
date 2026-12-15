@@ -13,14 +13,15 @@ public partial class ChannelStore
     {
         using var tx = db.BeginTransaction();
         bool hasId;
-        using (var info = Cmd(db, "PRAGMA table_info(channels)").ExecuteReader())
+        using (var infoCommand = Cmd(db, "PRAGMA table_info(channels)"))
+        using (var info = infoCommand.ExecuteReader())
         {
             hasId = false;
             while (info.Read())
                 if (info.GetString(1) == "tvg_id") hasId = true;
         }
-        if (!hasId) Cmd(db, "ALTER TABLE channels ADD COLUMN tvg_id TEXT NOT NULL DEFAULT ''").ExecuteNonQuery();
-        Cmd(db, """
+        if (!hasId) Exec(db, "ALTER TABLE channels ADD COLUMN tvg_id TEXT NOT NULL DEFAULT ''");
+        Exec(db, """
             CREATE TABLE IF NOT EXISTS epg_channels(row_id INTEGER PRIMARY KEY, external_id TEXT NOT NULL);
             CREATE INDEX IF NOT EXISTS epg_channel_id ON epg_channels(external_id);
             CREATE TABLE IF NOT EXISTS epg_names(row_id INTEGER NOT NULL, normalized TEXT NOT NULL);
@@ -34,9 +35,9 @@ public partial class ChannelStore
                 id INTEGER PRIMARY KEY CHECK(id=1), revision TEXT NOT NULL,
                 payload BLOB NOT NULL, checked_at INTEGER NOT NULL
             );
-            """).ExecuteNonQuery();
-        if (Convert.ToInt64(Cmd(db, "PRAGMA user_version").ExecuteScalar()) < 4)
-            Cmd(db, "PRAGMA user_version=4").ExecuteNonQuery();
+            """);
+        if (Convert.ToInt64(Scalar(db, "PRAGMA user_version")) < 4)
+            Exec(db, "PRAGMA user_version=4");
         tx.Commit();
     }
 
@@ -57,7 +58,7 @@ public partial class ChannelStore
         using var db = Open();
         using var tx = db.BeginTransaction();
         EnsureEpgRevision(db, expectedRevision);
-        Cmd(db, "DELETE FROM epg_names; DELETE FROM epg_programmes; DELETE FROM epg_channels").ExecuteNonQuery();
+        Exec(db, "DELETE FROM epg_names; DELETE FROM epg_programmes; DELETE FROM epg_channels");
         long row = 0;
         foreach (var channel in guide.Channels)
         {
@@ -101,7 +102,8 @@ public partial class ChannelStore
         var instant = now.ToUnixTimeSeconds();
         List<EpgProgramme> Read(string sql)
         {
-            using var reader = Cmd(db, sql, id, instant).ExecuteReader();
+            using var readerCommand = Cmd(db, sql, id, instant);
+        using var reader = readerCommand.ExecuteReader();
             List<EpgProgramme> result = [];
             while (reader.Read())
                 result.Add(new(id, DateTimeOffset.FromUnixTimeSeconds(reader.GetInt64(0)),
@@ -122,7 +124,7 @@ public partial class ChannelStore
     }
 
     static bool HasEpg(SqliteConnection db) =>
-        Convert.ToInt64(Cmd(db, "SELECT EXISTS(SELECT 1 FROM epg_channels)").ExecuteScalar()) != 0;
+        Convert.ToInt64(Scalar(db, "SELECT EXISTS(SELECT 1 FROM epg_channels)")) != 0;
 
     static EpgMatch MatchEpg(SqliteConnection db, string? tvgId, string? name)
     {
@@ -137,7 +139,7 @@ public partial class ChannelStore
             id = names.GetString(0);
             if (names.Read()) return new(EpgMatchStatus.Ambiguous);
         }
-        var count = Convert.ToInt64(Cmd(db, "SELECT COUNT(*) FROM epg_channels WHERE external_id=$p0", id).ExecuteScalar());
+        var count = Convert.ToInt64(Scalar(db, "SELECT COUNT(*) FROM epg_channels WHERE external_id=$p0", id));
         return count == 1 ? new(EpgMatchStatus.Matched, id)
             : new(count == 0 ? EpgMatchStatus.NotFound : EpgMatchStatus.Ambiguous);
     }

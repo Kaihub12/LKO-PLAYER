@@ -25,8 +25,8 @@ public partial class ChannelStore
             );
             """);
         cmd.ExecuteNonQuery();
-        if (Convert.ToInt64(Cmd(db, "PRAGMA user_version").ExecuteScalar()) < 9)
-            Cmd(db, "PRAGMA user_version=9").ExecuteNonQuery();
+        if (Convert.ToInt64(Scalar(db, "PRAGMA user_version")) < 9)
+            Exec(db, "PRAGMA user_version=9");
         tx.Commit();
     }
 
