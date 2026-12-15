@@ -34,6 +34,13 @@ public partial class MainWindow : Window
         _library = new CatalogLibrary(folder, new Dpapi());
         _store = _library.Open(1);
         InitializeComponent();
+        _sleep.Tick += (_, _) =>
+        {
+            _sleep.Stop();
+            SleepMenu.SelectedIndex = 0;
+            _engine.Stop();
+            Status.Text = "Temporizador encerrado.";
+        };
         _timer.Tick += (_, _) => { _timer.Stop(); _limit = 200; Refresh(); };
         _engine.StateChanged += s => Status.Text = s switch
         {
@@ -45,7 +52,7 @@ public partial class MainWindow : Window
             _ => ""
         };
         Loaded += (_, _) => Video.MediaPlayer = _engine.Player;
-        Closed += (_, _) => { Video.MediaPlayer = null; _engine.Dispose(); };
+        Closed += (_, _) => { _sleep.Stop(); Video.MediaPlayer = null; _engine.Dispose(); };
         PreviewKeyDown += OnKey;
         foreach (var n in _library.Numbers()) AddCatalog(n);
         Catalogs.SelectedIndex = 0;
@@ -217,6 +224,19 @@ public partial class MainWindow : Window
     void OnFavorite(object s, RoutedEventArgs e)
     {
         if (List.SelectedItem is ChannelRow row) { _store.ToggleFavorite(row.Key); Refresh(); }
+    }
+
+    readonly DispatcherTimer _sleep = new();
+
+    void OnSleep(object sender, SelectionChangedEventArgs e)
+    {
+        _sleep.Stop();
+        if (((ComboBox)sender).SelectedItem is ComboBoxItem item &&
+            int.TryParse(item.Tag as string, out var minutes) && minutes > 0)
+        {
+            _sleep.Interval = TimeSpan.FromMinutes(minutes);
+            _sleep.Start();
+        }
     }
 
     void OnPause(object sender, RoutedEventArgs e) => _engine.TogglePause();

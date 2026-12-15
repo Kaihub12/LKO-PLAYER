@@ -47,6 +47,13 @@
         <Button Content="Mudo" Click="OnMute"/>
         <Button Content="Vol −" Click="OnQuieter"/>
         <Button Content="Vol +" Click="OnLouder"/>
+        <ComboBox x:Name="SleepMenu" SelectedIndex="0" Margin="3" VerticalContentAlignment="Center"
+                  SelectionChanged="OnSleep" AutomationProperties.Name="Temporizador de reprodução">
+          <ComboBoxItem Content="Sem temporizador" Tag="0"/>
+          <ComboBoxItem Content="Parar em 15 min" Tag="15"/>
+          <ComboBoxItem Content="Parar em 30 min" Tag="30"/>
+          <ComboBoxItem Content="Parar em 60 min" Tag="60"/>
+        </ComboBox>
         <Button Content="Tela cheia" Click="OnFull"/>
       </WrapPanel>
       <vlc:VideoView x:Name="Video" Background="Black"/>
