@@ -32,7 +32,7 @@ public static partial class M3uParser
                 if (IsAllowed(line))
                 {
                     if (list.Count >= MaxItems) throw new FormatException("A lista excede 100 mil itens.");
-                    list.Add(new($"{id}|{name}|{group}", name, group, line));
+                    list.Add(new($"{id}|{name}|{group}", name, group, line, id.Trim()));
                 }
                 name = null; group = id = "";
             }

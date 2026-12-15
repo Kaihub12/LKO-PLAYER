@@ -29,7 +29,7 @@ public sealed class EpgGuide
         Skipped = skipped;
         _ids = channels.GroupBy(c => c.Id, StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => g.ToArray(), StringComparer.Ordinal);
-        _names = channels.SelectMany(c => c.Names.Select(n => (Name: Normalize(n), c.Id)))
+        _names = channels.SelectMany(c => c.Names.Select(n => (Name: NormalizeName(n), c.Id)))
             .Where(x => x.Name.Length != 0).GroupBy(x => x.Name, StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => g.Select(x => x.Id).Distinct(StringComparer.Ordinal).ToArray(),
                 StringComparer.Ordinal);
@@ -42,7 +42,7 @@ public sealed class EpgGuide
     {
         // Um ID explícito desconhecido não é substituído silenciosamente por um nome.
         if (!string.IsNullOrWhiteSpace(tvgId)) return MatchId(tvgId.Trim());
-        var normalized = Normalize(name ?? "");
+        var normalized = NormalizeName(name ?? "");
         if (!_names.TryGetValue(normalized, out var ids)) return new(EpgMatchStatus.NotFound);
         return ids.Length == 1 ? MatchId(ids[0]) : new(EpgMatchStatus.Ambiguous);
     }
@@ -61,7 +61,7 @@ public sealed class EpgGuide
         return new(current, next is null ? [] : schedule.Where(p => p.StartsUtc == next.StartsUtc).ToArray());
     }
 
-    static string Normalize(string name)
+    public static string NormalizeName(string name)
     {
         var sb = new StringBuilder(name.Length);
         foreach (char c in name.Normalize(NormalizationForm.FormD))

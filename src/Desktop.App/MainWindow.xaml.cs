@@ -53,6 +53,7 @@ public partial class MainWindow : Window
         Loaded += (_, _) => Video.MediaPlayer = _engine.Player;
         Closed += (_, _) =>
         {
+            _epgCancellation?.Cancel();
             ++_seq;
             _timer.Stop();
             _sleep.Stop();

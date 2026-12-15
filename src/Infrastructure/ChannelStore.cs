@@ -2,19 +2,19 @@ using Core.Domain;
 using Microsoft.Data.Sqlite;
 namespace Infrastructure;
 
-public record ChannelRow(long Id, string Key, string Name, string Group, bool Favorite, PlaybackProgress? Progress = null)
+public record ChannelRow(long Id, string Key, string Name, string Group, bool Favorite, PlaybackProgress? Progress = null, string TvgId = "")
 {
     public string Label => (Favorite ? "★ " : "") + Name;
 }
 
 public record LibrarySummary(long Channels, long Groups, long Favorites, long Recent, ChannelRow? LastPlayed);
 
-public class ChannelStore
+public partial class ChannelStore
 {
     // Dois canais podem ser abertos no mesmo milissegundo. O último registro vence.
     const string RecentOrder = " ORDER BY h.played_at DESC, h.rowid DESC, c.id";
     const string ChannelSelect = """
-        SELECT c.id, c.key, c.name, c.grp, f.key IS NOT NULL, p.position_ms, p.duration_ms
+        SELECT c.id, c.key, c.name, c.grp, f.key IS NOT NULL, p.position_ms, p.duration_ms, c.tvg_id
         FROM channels c
         LEFT JOIN favorites f ON f.key = c.key
         LEFT JOIN progress p ON p.key = c.key
@@ -44,8 +44,7 @@ public class ChannelStore
             );
             CREATE VIRTUAL TABLE IF NOT EXISTS search USING fts5(name, grp, tokenize='unicode61 remove_diacritics 2');
             """).ExecuteNonQuery();
-        if (Convert.ToInt64(Cmd(db, "PRAGMA user_version").ExecuteScalar()) < 2)
-            Cmd(db, "PRAGMA user_version=2").ExecuteNonQuery();
+        MigrateEpg(db);
     }
 
     SqliteConnection Open() { var c = new SqliteConnection(_cs); c.Open(); return c; }
@@ -67,8 +66,8 @@ public class ChannelStore
         foreach (var ch in channels)
         {
             id++;
-            Cmd(db, "INSERT INTO channels VALUES($p0,$p1,$p2,$p3,$p4); INSERT INTO search(rowid,name,grp) VALUES($p0,$p2,$p3)",
-                id, ch.Key, ch.Name, ch.Group, _secret.Protect(ch.Url)).ExecuteNonQuery();
+            Cmd(db, "INSERT INTO channels(id,key,name,grp,url,tvg_id) VALUES($p0,$p1,$p2,$p3,$p4,$p5); INSERT INTO search(rowid,name,grp) VALUES($p0,$p2,$p3)",
+                id, ch.Key, ch.Name, ch.Group, _secret.Protect(ch.Url), ch.TvgId).ExecuteNonQuery();
         }
         // Os IDs mudam a cada importação. Só é seguro retomar uma chave ainda única.
         Cmd(db, "DELETE FROM progress WHERE (SELECT COUNT(*) FROM channels WHERE key=progress.key) <> 1")
@@ -81,7 +80,7 @@ public class ChannelStore
 
     static ChannelRow ReadRow(SqliteDataReader r, int first = 0) =>
         new(r.GetInt64(first), r.GetString(first + 1), r.GetString(first + 2), r.GetString(first + 3),
-            r.GetBoolean(first + 4), ReadProgress(r, first + 5));
+            r.GetBoolean(first + 4), ReadProgress(r, first + 5), r.GetString(first + 7));
 
     public List<ChannelRow> Search(string text, string group, bool favorites, int limit, bool recents = false, bool alphabetical = false)
     {

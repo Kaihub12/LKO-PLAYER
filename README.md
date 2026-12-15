@@ -77,3 +77,9 @@ Use o lápis ao lado da lista ativa para atribuir um nome local à lista. O nome
 A barra abaixo do vídeo permite pausar, retomar, parar, silenciar, ajustar o volume e entrar em tela cheia. Use Esc para sair. Os botões **−10 s** e **+10 s** funcionam quando a mídia informa a duração e permite saltos.
 
 O temporizador interrompe a reprodução após 15, 30 ou 60 minutos, mesmo se você trocar de canal. Escolha **Sem temporizador** para cancelar.
+
+## Guia de programação (EPG)
+
+Na lista ativa, clique em **Importar EPG** e escolha um XMLTV local, inclusive gzip. Confirme a substituição do guia; os canais e favoritos não são alterados. O botão passa a cancelar a importação enquanto ela está em andamento. A importação guarda programas entre as últimas 24 horas e os próximos sete dias (limites de interseção); um guia inválido ou vazio nesse período não substitui o anterior. Cada lista tem seu próprio guia, removido junto com ela.
+
+Use **EPG** ao lado de um item do catálogo para consultar os programas atuais e seguintes, em horário local. Reimporte listas antigas para recuperar o identificador explícito tvg-id; quando ele estiver ausente, o nome normalizado é usado somente se não houver ambiguidade. Não há ainda grade horária ou atualização automática por URL.

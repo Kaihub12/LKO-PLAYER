@@ -41,6 +41,7 @@ public partial class MainWindow
             Status.Text = "Não foi possível abrir a lista selecionada.";
             return;
         }
+        _epgCancellation?.Cancel();
         _store = next;
         _active = number;
         LoadGroups(groups);
@@ -119,7 +120,7 @@ public partial class MainWindow
         _mode = EditorMode.Delete;
         EntryFields.Visibility = DeleteList.Visibility = Visibility.Collapsed;
         EditorTitle.Text = "Excluir lista?";
-        EditorHelp.Text = $"Você vai apagar “{ActiveName}”, incluindo canais, favoritos e histórico. "
+        EditorHelp.Text = $"Você vai apagar “{ActiveName}”, incluindo canais, programação EPG, favoritos e histórico. "
             + "O arquivo M3U original será mantido. Esta ação não pode ser desfeita."
             + (Catalogs.Items.Count == 1 ? " Uma Lista 1 vazia ficará disponível." : "");
         EditorFeedback.Text = "";

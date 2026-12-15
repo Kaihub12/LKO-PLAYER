@@ -19,6 +19,7 @@
                 <TextBlock Text="Importar lista"/>
               </StackPanel>
             </Button>
+            <Button x:Name="EpgImport" Style="{StaticResource Nav}" Click="OnImportEpg" Content="Importar EPG" AutomationProperties.Name="Importar EPG XMLTV"/>
             <Button Style="{StaticResource Nav}" Click="OnDiagnose" AutomationProperties.Name="Diagnóstico">
               <StackPanel Orientation="Horizontal">
                 <Path Style="{StaticResource Icon}" Data="M1,12 H6 L9,3 15,21 18,12 H23"/>
@@ -189,6 +190,8 @@
                   <ListBox.ItemTemplate>
                     <DataTemplate>
                       <DockPanel>
+                        <Button DockPanel.Dock="Right" ToolTip="Programação atual e próxima" Click="OnEpgInfo"
+                                AutomationProperties.Name="Ver programação" Style="{StaticResource Ghost}" Content="EPG" FontSize="10" Padding="4,0"/>
                         <Button DockPanel.Dock="Right" ToolTip="Adicionar ou remover dos favoritos" Click="OnFavorite"
                                 AutomationProperties.Name="Alternar favorito" Style="{StaticResource Ghost}" Width="36" Padding="7">
                           <Path Data="{StaticResource StarIcon}">
