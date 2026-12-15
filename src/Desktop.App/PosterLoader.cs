@@ -72,7 +72,7 @@ static class PosterLoader
             if (diskImage is not null)
             {
                 token.ThrowIfCancellationRequested();
-                Remember(key, diskImage, token, persist: false);
+                Remember(key, diskImage, token, null);
                 return diskImage;
             }
             if (!allowNetwork) return null;
@@ -103,7 +103,7 @@ static class PosterLoader
             bitmap.Freeze();
             Interlocked.Increment(ref _loaded);
             token.ThrowIfCancellationRequested();
-            Remember(key, bitmap, token, persist: true);
+            Remember(key, bitmap, token, png);
             return bitmap;
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
@@ -155,22 +155,9 @@ static class PosterLoader
         }
     }
 
-    static void Remember(string key, BitmapSource bitmap, CancellationToken token, bool persist)
+    // O PNG já foi gerado de pixels novos pelo decoder, sem metadados da fonte.
+    static void Remember(string key, BitmapSource bitmap, CancellationToken token, byte[]? data)
     {
-        byte[]? data = null;
-        if (persist)
-        {
-            try
-            {
-                // Reencodificar somente os pixels reduzidos, sem copiar os metadados da fonte.
-                var encoder = new PngBitmapEncoder();
-                encoder.Frames.Add(BitmapFrame.Create(bitmap, null, null, null));
-                using var stream = new MemoryStream();
-                encoder.Save(stream);
-                if (stream.Length <= ArtworkDiskCache.MaxEntryBytes) data = stream.ToArray();
-            }
-            catch (Exception) { }
-        }
         lock (CacheGate)
         {
             token.ThrowIfCancellationRequested();

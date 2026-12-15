@@ -10,6 +10,7 @@ public partial class MainWindow
     EditorMode _mode;
     bool _saving, _refreshSaved;
     CancellationTokenSource? _importCancellation;
+    string? _xtreamSource;
     string ActiveName => _library.Label(_active);
 
     void AddCatalog(int number) =>
@@ -112,11 +113,12 @@ public partial class MainWindow
         ConfirmEdit.ClearValue(BackgroundProperty);
         Shell.IsEnabled = false;
         Editor.Visibility = Visibility.Visible;
-        Browse.Visibility = rename ? Visibility.Collapsed : Visibility.Visible;
+        Browse.Visibility = Xtream.Visibility = rename ? Visibility.Collapsed : Visibility.Visible;
+        _xtreamSource = null;
         EditorTitle.Text = rename ? "Gerenciar lista" : "Importar lista";
         EditorHelp.Text = rename
             ? $"Renomeie “{ActiveName}” ou exclua a lista. Use até 40 caracteres e não inclua dados de acesso."
-            : $"Cole o link ou escolha um arquivo M3U. A importação substitui os canais de “{ActiveName}” e mantém seus favoritos.";
+            : $"Cole o link, escolha um arquivo M3U ou conecte via Xtream. A importação substitui os canais de “{ActiveName}” e mantém seus favoritos.";
         EditorFeedback.Text = "";
         ConfirmEdit.Content = rename ? "Salvar" : "Importar";
         Source.MaxLength = rename ? 40 : 0;
@@ -251,12 +253,24 @@ public partial class MainWindow
     void CloseEditor()
     {
         Source.Clear();
+        _xtreamSource = null;
         RememberCatalogSource.IsChecked = false;
         SavedSourcePanel.Visibility = Visibility.Collapsed;
         _refreshSaved = false;
         Shell.IsEnabled = true;
         Editor.Visibility = Visibility.Collapsed;
         Catalogs.Focus();
+    }
+
+    void OnXtream(object sender, RoutedEventArgs e)
+    {
+        if (_saving || _mode != EditorMode.Import) return;
+        var dialog = new XtreamWindow { Owner = this };
+        if (dialog.ShowDialog() != true) return;
+        _xtreamSource = dialog.TakeLocation();
+        if (_xtreamSource is null) return;
+        Source.Clear();
+        OnConfirmEdit(sender, e);
     }
 
     void OnBrowse(object sender, RoutedEventArgs e)
@@ -296,6 +310,8 @@ public partial class MainWindow
             return;
         }
 
+        var xtreamSource = _xtreamSource;
+        _xtreamSource = null;
         var refresh = _refreshSaved;
         _refreshSaved = false;
         bool remember = refresh || RememberCatalogSource.IsChecked == true;
@@ -325,7 +341,7 @@ public partial class MainWindow
             var source = refresh
                 ? (await Task.Run(store.ReadSavedCatalogSource, cancellation.Token))?.Location
                     ?? throw new FormatException("Nenhuma fonte lembrada. Importe a lista novamente.")
-                : Source.Text.Trim();
+                : xtreamSource ?? Source.Text.Trim();
             // Não preencher o campo visual com a fonte lembrada.
             if (!Core.Domain.M3uParser.IsAllowed(source) && !source.Contains("://") && !string.IsNullOrWhiteSpace(source))
             {

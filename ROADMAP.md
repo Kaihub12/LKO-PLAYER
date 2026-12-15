@@ -53,3 +53,5 @@ Validar todos os itens P0 aplicáveis, inclusive execução e reprodução real 
 - 0.4.2: otimização de importação M3U, consultas de seções pequenas e compressão HTTP. CI e medição comparável pendentes; preservar transação e segurança. Priorizar carregamento por viewport e importador Xtream após validar estabilidade.
 
 - 0.4.3: corrigir descarte de recursos SQLite após falha de limpeza de arquivo na CI 0.4.2; confirmar CI antes de ampliar a integração Xtream. Sem desabilitar testes nem alterar critérios de aceite.
+
+- 0.5.0: entrada Xtream via exportação M3U Plus, importação transacional existente e capas da galeria por contêiner realizado. Cache em disco reutiliza a miniatura PNG sanitizada. Validar CI, fontes autorizadas e inspeção WPF. API JSON nativa, metadados detalhados, carregamento por viewport na home e medições comparáveis continuam pendentes.

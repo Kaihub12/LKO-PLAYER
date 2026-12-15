@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0 — Xtream e capas sob demanda (15/12/2026)
+
+- Conexão Xtream via exportação M3U Plus, senha mascarada, HTTP explícito e fonte lembrada opcionalmente via DPAPI existente.
+- Galeria consulta automaticamente capas de contêineres realizados; cancela ao reciclar, mantendo botão manual e cache existente.
+- Reutiliza PNG reduzido produzido pelo decoder para o cache em disco, evitando segunda codificação.
+- Preserva a correção SQLite 0.4.3; CI 0.5.0 pendente. API JSON Xtream e aceite visual ainda pendentes.
+
 ## 0.4.3 — Liberação de recursos SQLite (15/12/2026)
 
 - Descarte determinístico de comandos de inicialização, migração e consultas; conexões com falha de abertura são descartadas.

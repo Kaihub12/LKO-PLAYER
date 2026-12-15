@@ -105,8 +105,8 @@ public partial class MainWindow
             SeriesHint.Text = (cards.Count == 0 ? "Tente outra busca ou consulte episódios avulsos." :
                 movies ? "Escolha um filme para assistir." : fav ? "Suas séries favoritas. Use episódios avulsos para favoritos individuais." : "Escolha uma série para acessar suas temporadas.") +
                 (ungrouped > 0 ? $" {ungrouped:N0} itens sem numeração reconhecida estão disponíveis em Ver episódios avulsos." : "");
-            // Reaproveitar capas já autorizadas sem iniciar solicitações de rede.
-            if (cards.Count > 0) await LoadGalleryArtwork(cards, store, seq, allowNetwork: _performance.AutomaticArtwork);
+            // Capas automáticas são consultadas pelos contêineres realizados da galeria.
+            // O botão manual continua permitindo consultar a página inteira.
         }
         catch (Exception)
         {
