@@ -140,6 +140,8 @@ public static partial class XtreamApiSource
                 if (categories.Count > 100000) throw new FormatException("Categorias Xtream demais.");
             }
             var action = kind == MediaKind.Series ? "get_series" : "get_" + prefix + "_streams";
+            List<(JsonElement Item,string Title,string Group)> pending = [];
+            int seriesDone = 0;
             await foreach (var item in Array(http,access.Api(action),ct).ConfigureAwait(false))
             {
                 ct.ThrowIfCancellationRequested();
@@ -156,46 +158,101 @@ public static partial class XtreamApiSource
                         Artwork(item,access.Endpoint,"stream_icon","movie_image","cover_big","cover","poster","icon","logo","image"),Metadata(item));
                     continue;
                 }
-                var seriesId = Id(item,"series_id");
-                // Um título por vez: não materializa toda a biblioteca de episódios.
-                using var details = await Document(http,access.Api("get_series_info",seriesId),DetailLimit,ct).ConfigureAwait(false);
-                var root = details.RootElement;
-                if (!root.TryGetProperty("episodes",out var seasons) ||
-                    seasons.ValueKind is not (JsonValueKind.Object or JsonValueKind.Array))
-                    throw new FormatException("Episódios ausentes na resposta Xtream.");
-                var artwork = Artwork(item,access.Endpoint,"cover","cover_big","stream_icon","poster","movie_image","image");
-                var metadata = Metadata(item);
-                if (root.TryGetProperty("info",out var info))
+                pending.Add((item,title,group));
+                if (pending.Count < SeriesConcurrency) continue;
+                foreach (var row in await ReadSeriesBatch(http,access,pending,ct).ConfigureAwait(false))
                 {
-                    if (Artwork(info,access.Endpoint,"cover","cover_big","stream_icon","poster","movie_image","image") is { Length: > 0 } cover) artwork = cover;
-                    var more = Metadata(info);
-                    metadata = new(more.Synopsis.Length > 0 ? more.Synopsis : metadata.Synopsis,more.Year ?? metadata.Year);
+                    if (++count > M3uParser.MaxItems) throw TooMany();
+                    yield return row;
                 }
-                foreach (var (seasonKey,episodes) in Seasons(seasons))
+                seriesDone += pending.Count;
+                pending.Clear();
+                phase?.Report($"Importando séries… {seriesDone:N0} títulos consultados");
+            }
+            if (pending.Count > 0)
+            {
+                foreach (var row in await ReadSeriesBatch(http,access,pending,ct).ConfigureAwait(false))
                 {
-                    if (episodes.ValueKind != JsonValueKind.Array)
-                        throw new FormatException("Temporada inválida na resposta Xtream.");
-                    foreach (var episode in episodes.EnumerateArray())
-                    {
-                        ct.ThrowIfCancellationRequested();
-                        var id = Id(episode,"id");
-                        var seasonValue = Field(episode,"season");
-                        if (seasonValue.Length == 0) seasonValue = seasonKey;
-                        if (!int.TryParse(seasonValue,NumberStyles.None,CultureInfo.InvariantCulture,out int season) ||
-                            season is < 0 or > 999 ||
-                            !int.TryParse(Field(episode,"episode_num"),NumberStyles.None,CultureInfo.InvariantCulture,out int number) ||
-                            number is < 1 or > 9999)
-                            throw new FormatException("Numeração de episódio inválida na resposta Xtream.");
-                        var episodeTitle = Text(episode,"title");
-                        var name = $"{title} S{season:D2}E{number:D2}" + (episodeTitle.Length == 0 ? "" : " · " + episodeTitle);
-                        if (++count > M3uParser.MaxItems) throw TooMany();
-                        yield return new Channel($"xtream|series|{id}",name,group,access.Media("series",id,Extension(episode)),
-                            "",MediaKind.Series,artwork,metadata);
-                    }
+                    if (++count > M3uParser.MaxItems) throw TooMany();
+                    yield return row;
                 }
+                seriesDone += pending.Count;
+                phase?.Report($"Importando séries… {seriesDone:N0} títulos consultados");
             }
         }
     }
+
+    // Lotes pequenos: sem milhares de tarefas simultâneas; mantém a ordem original
+    // e observa todas as tarefas antes de propagar uma falha à transação SQLite.
+    const int SeriesConcurrency = 3;
+    static async Task<Channel[]> ReadSeriesBatch(HttpClient http, Access access,
+        List<(JsonElement Item,string Title,string Group)> pending,CancellationToken ct)
+    {
+        using var batch = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        async Task<List<Channel>> Read((JsonElement Item,string Title,string Group) entry)
+        {
+            try { return await ReadSeriesEpisodes(http,access,entry.Item,entry.Title,entry.Group,batch.Token).ConfigureAwait(false); }
+            catch { batch.Cancel(); throw; }
+        }
+        var tasks = pending.Select(Read).ToArray();
+        try
+        {
+            var results = await Task.WhenAll(tasks).ConfigureAwait(false);
+            return results.SelectMany(rows=>rows).ToArray();
+        }
+        catch
+        {
+            ct.ThrowIfCancellationRequested();
+            // Preservar a causa real, não a consequência de cancelar os outros pedidos.
+            var failure = tasks.SelectMany(t=>t.Exception?.Flatten().InnerExceptions.AsEnumerable() ?? Enumerable.Empty<Exception>())
+                .FirstOrDefault(e=>e is not OperationCanceledException);
+            if (failure is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
+            throw;
+        }
+    }
+
+    static async Task<List<Channel>> ReadSeriesEpisodes(HttpClient http,Access access,
+        JsonElement item,string title,string group,CancellationToken ct)
+    {
+        List<Channel> rows = [];
+        var seriesId = Id(item,"series_id");
+        using var details = await Document(http,access.Api("get_series_info",seriesId),DetailLimit,ct).ConfigureAwait(false);
+        var root = details.RootElement;
+        if (!root.TryGetProperty("episodes",out var seasons) ||
+            seasons.ValueKind is not (JsonValueKind.Object or JsonValueKind.Array))
+            throw new FormatException("Episódios ausentes na resposta Xtream.");
+        var artwork = Artwork(item,access.Endpoint,"cover","cover_big","stream_icon","poster","movie_image","image");
+        var metadata = Metadata(item);
+        if (root.TryGetProperty("info",out var info))
+        {
+            if (Artwork(info,access.Endpoint,"cover","cover_big","stream_icon","poster","movie_image","image") is { Length: > 0 } cover) artwork = cover;
+            var more = Metadata(info);
+            metadata = new(more.Synopsis.Length > 0 ? more.Synopsis : metadata.Synopsis,more.Year ?? metadata.Year);
+        }
+        foreach (var (seasonKey,episodes) in Seasons(seasons))
+        {
+            if (episodes.ValueKind != JsonValueKind.Array)
+                throw new FormatException("Temporada inválida na resposta Xtream.");
+            foreach (var episode in episodes.EnumerateArray())
+            {
+                ct.ThrowIfCancellationRequested();
+                var id = Id(episode,"id");
+                var seasonValue = Field(episode,"season");
+                if (seasonValue.Length == 0) seasonValue = seasonKey;
+                if (!int.TryParse(seasonValue,NumberStyles.None,CultureInfo.InvariantCulture,out int season) ||
+                    season is < 0 or > 999 ||
+                    !int.TryParse(Field(episode,"episode_num"),NumberStyles.None,CultureInfo.InvariantCulture,out int number) ||
+                    number is < 1 or > 9999)
+                    throw new FormatException("Numeração de episódio inválida na resposta Xtream.");
+                var episodeTitle = Text(episode,"title");
+                var name = $"{title} S{season:D2}E{number:D2}" + (episodeTitle.Length == 0 ? "" : " · " + episodeTitle);
+                rows.Add(new Channel($"xtream|series|{id}",name,group,access.Media("series",id,Extension(episode)),
+                    "",MediaKind.Series,artwork,metadata));
+            }
+        }
+        return rows;
+    }
+
 
     static string NameCategory(JsonElement item,string fallback) =>
         Text(item,"category_name") is { Length: > 0 } name ? name : fallback;

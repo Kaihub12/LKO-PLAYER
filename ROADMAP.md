@@ -102,3 +102,5 @@ Sequência proposta, ajustável à CI e a regressões. Antes de lançar próxima
 - 0.19.0: distribuição — validação de caminhos/links/identidade, smoke de upgrade e rollback com fixtures não executáveis e teste real de instalação existente mantido; publicação em rascunho até ambos assets. Assinatura digital e aceite real pendentes. Rascunho incompleto exige intervenção/revisão, nunca substituir pacote existente.
 
 - 0.20.0: Release Readiness — teste nativo de cancelamento de reconexão ao trocar mídia, abertura do binário instalado, reconciliação de releases faltantes e matriz P0 em docs/ACCEPTANCE.md. Fim da implementação das dez entregas, não aceite estável. CI e hardware real pendentes; automação continua em pendências P0.
+
+- 0.20.1: reduzir latência da importação Xtream com lotes de três consultas de séries, contador e orientação de M3U. Validar CI e medição em fonte autorizada. Episódios sob demanda e métricas de fases continuam pendentes.

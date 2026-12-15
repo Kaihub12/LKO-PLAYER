@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.20.1 — Importação Xtream com concorrência limitada (15/12/2026)
+
+- Consulta de episódios em lotes de até três séries, preservando ordem, limite de catálogo e cancelamento.
+- Falha cancela o lote e preserva rollback; contador de séries consultadas e orientação de M3U para importação rápida.
+- Dois testes sintéticos de concorrência, ordem e falha; CI pendente. Sem medição no provedor real.
+
 ## 0.20.0 — Release Readiness (15/12/2026)
 
 - Teste nativo de troca durante reconexão e abertura do executável instalado na CI; registro da espera cancelável antes de notificar consumidores.
