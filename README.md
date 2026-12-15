@@ -11,7 +11,9 @@ TV ao vivo, filmes, séries e organização local da sua biblioteca.
 [![.NET](https://img.shields.io/badge/.NET-10-512BD4?style=flat-square)](#desenvolvimento)
 [![Build](https://github.com/Kaihub12/LKO-PLAYER/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/Kaihub12/LKO-PLAYER/actions/workflows/build.yml)
 
-[**Baixar para Windows**](#baixar-para-windows) · [Recursos](#recursos) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)
+[![Baixar ZIP Windows x64](https://img.shields.io/badge/BAIXAR_ZIP-Windows_x64-8B5CF6?style=for-the-badge)](https://github.com/Kaihub12/LKO-PLAYER/actions/runs/49666108258/artifacts/16938763911)
+
+[**Releases**](https://github.com/Kaihub12/LKO-PLAYER/releases) · [Instalação](#baixar-para-windows) · [Recursos](#recursos) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)
 
 </div>
 
@@ -30,17 +32,17 @@ Um player independente para organizar e reproduzir suas fontes autorizadas, sem 
 
 ## Baixar para Windows
 
-| Pacote | Onde baixar |
-|---|---|
-| Versão de desenvolvimento | [GitHub Actions — builds da main](https://github.com/Kaihub12/LKO-PLAYER/actions/workflows/build.yml) |
-| Referência validada: **0.9.0** | [Build Windows aprovado](https://github.com/Kaihub12/LKO-PLAYER/actions/runs/49665833504) |
-| **0.10.0** — backup e instalação | [Acompanhar build](https://github.com/Kaihub12/LKO-PLAYER/actions/runs/49666108258) |
+**LKO PLAYER 0.10.0 — pré-estável, Windows x64**
 
-1. Abra uma execução **concluída com sucesso** no GitHub Actions.
-2. Entre na sua conta GitHub e baixe o artefato `iptv-…`.
-3. Extraia o ZIP inteiro. Execute **Desktop.App.exe**.
+[**Baixar ZIP compilado (184 MB)**](https://github.com/Kaihub12/LKO-PLAYER/actions/runs/49666108258/artifacts/16938763911) · [Releases oficiais](https://github.com/Kaihub12/LKO-PLAYER/releases) · [CI aprovada](https://github.com/Kaihub12/LKO-PLAYER/actions/runs/49666108258)
 
-O pacote inclui o runtime do .NET. Não é necessário instalar o SDK para executar o binário publicado. Os artefatos dependem da disponibilidade e do período de retenção do GitHub.
+O ZIP contém o aplicativo compilado, runtime .NET, LibVLC, instalador e manifesto SHA-256. Não é o ZIP do código-fonte.
+
+1. Baixe o pacote da release, quando publicada, ou o ZIP da CI (requer conta GitHub).
+2. Extraia o ZIP inteiro em uma pasta.
+3. Abra **Desktop.App.exe** ou instale conforme a seção abaixo.
+
+A CI 0.10.0 aprovou testes unitários, reprodução sintética, benchmark, publicação x64, abertura WPF e instalação inicial. Não é uma versão 1.0 estável. Os artefatos de Actions têm retenção limitada; as releases servem como canal de distribuição.
 
 ### Instalação por usuário
 
@@ -56,7 +58,7 @@ Para retornar à instalação anterior, se houver:
 pwsh -File .\Instalar.ps1 -Rollback
 ```
 
-O instalador verifica o manifesto SHA-256, mantém pastas versionadas e cria um atalho. Os dados ficam em `%LOCALAPPDATA%\IptvDesktop`. O manifesto verifica integridade, mas não substitui assinatura digital do editor. Baixe somente do repositório confiável. A instalação e o rollback ainda estão em fase de validação.
+O instalador verifica o manifesto SHA-256, mantém pastas versionadas e cria um atalho. Os dados ficam em `%LOCALAPPDATA%\IptvDesktop`. O manifesto verifica integridade, mas não substitui assinatura digital do editor. Baixe somente do repositório confiável. A instalação inicial passou na CI; o rollback e o aceite em hardware real ainda precisam ser validados.
 
 ## Recursos
 
@@ -69,7 +71,7 @@ O instalador verifica o manifesto SHA-256, mantém pastas versionadas e cria um 
 | Biblioteca | Múltiplas listas, pesquisa, paginação, favoritos e histórico |
 | Desempenho | Importação progressiva, SQLite/FTS, cache limitado, carregamento por viewport e modo econômico |
 | Privacidade | Credenciais protegidas por DPAPI CurrentUser; capas automáticas mediante consentimento |
-| Backup (0.10.0) | Snapshot por lista e restauração como nova lista; validação em CI |
+| Backup (0.10.0) | Snapshot por lista e restauração como nova lista; testes unitários aprovados |
 
 O LKO PLAYER **não fornece conteúdo, assinaturas, listas ou credenciais**, não contorna DRM e depende das permissões e formatos oferecidos pela sua fonte.
 

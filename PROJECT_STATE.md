@@ -292,3 +292,8 @@ categorias, pesquisa assíncrona com atraso de 250 ms, favoritos, histórico (fi
 ## Documentação da página inicial (15/12/2026)
 
 - README reorganizado, banner SVG de identidade (não captura do aplicativo), links de builds, instruções de instalação, recursos, limites e documentação. Removidas afirmações antigas contraditórias. CI 0.9.0 49665833504 aprovada: 228 testes, 50 mil itens em 7.489,4 ms e pico de 61,7 MiB no benchmark. CI 0.10.0 ainda em andamento durante edição. Somente documentação; sem alteração de versão ou código.
+
+## Canal de distribuição ZIP (15/12/2026)
+
+- CI 0.10.0 49666108258 aprovada integralmente, inclusive instalação inicial. Artefato 16938763911 (184.050.973 bytes, SHA-256 e61cf8d4353646476c547d3a6af93fce8bbac68d6016a8fabe00b967454d0bdf) disponível. README aponta ao ZIP compilado e à área de releases.
+- Workflow de pré-release verifica build, digest e manifesto, publica ZIP original e checksum, sem sobrescrever release existente. Execução pendente no momento deste commit. Sem assinatura digital nem aceite P0 completo.
