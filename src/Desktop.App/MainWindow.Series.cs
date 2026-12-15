@@ -60,7 +60,7 @@ public partial class MainWindow
             }
             else
             {
-                var result = await Task.Run(() => store.ReadSeries(text, group, offset));
+                var result = await Task.Run(() => store.ReadSeries(text, group, offset, favorites: fav));
                 cards = result.Titles.Select(title => new VodCard(title)).ToList();
                 more = result.HasMore;
                 ungrouped = result.Ungrouped;
@@ -75,7 +75,7 @@ public partial class MainWindow
             Results.Text = cards.Count == 0 ? "Nenhum conteúdo encontrado" :
                 $"{kind} {offset + 1:N0}–{offset + cards.Count:N0}";
             SeriesHint.Text = (cards.Count == 0 ? "Tente outra busca ou consulte episódios avulsos." :
-                movies ? "Escolha um filme para assistir." : "Escolha uma série para acessar suas temporadas.") +
+                movies ? "Escolha um filme para assistir." : fav ? "Suas séries favoritas. Use episódios avulsos para favoritos individuais." : "Escolha uma série para acessar suas temporadas.") +
                 (ungrouped > 0 ? $" {ungrouped:N0} itens sem numeração reconhecida estão disponíveis em Ver episódios avulsos." : "");
             // Reaproveitar capas já autorizadas sem iniciar solicitações de rede.
             if (cards.Count > 0) await LoadGalleryArtwork(cards, store, seq, allowNetwork: false);
@@ -92,6 +92,33 @@ public partial class MainWindow
                 SeriesNext.IsEnabled = _galleryMore;
             }
         }
+    }
+
+    async void OnGalleryFavorite(object sender, RoutedEventArgs e)
+    {
+        if (_saving || IsWatching || sender is not Button { DataContext: VodCard card } button) return;
+        var store = _store;
+        var seq = _seq;
+        button.IsEnabled = false;
+        try
+        {
+            bool desired = !card.IsFavorite;
+            bool saved = await Task.Run(() =>
+            {
+                if (card.Movie is { } movie) { store.ToggleFavorite(movie.Key); return true; }
+                return card.Series is { } title && store.SetSeriesFavorite(title, desired);
+            });
+            if (seq != _seq || !ReferenceEquals(store, _store)) return;
+            if (saved)
+            {
+                card.IsFavorite = desired;
+                if (OnlyFavorites.IsChecked == true) { _galleryOffset = 0; Refresh(); }
+                else Status.Text = desired ? "Adicionado aos favoritos." : "Removido dos favoritos.";
+            }
+            else Status.Text = "O título não está mais disponível.";
+        }
+        catch (Exception) { if (seq == _seq) Status.Text = "Não foi possível atualizar o favorito."; }
+        finally { button.IsEnabled = true; }
     }
 
     void OnOpenSeries(object sender, RoutedEventArgs e)
@@ -191,13 +218,28 @@ public sealed class VodCard : INotifyPropertyChanged
 {
     public ChannelRow? Movie { get; }
     public SeriesTitle? Series { get; }
-    public VodCard(ChannelRow movie) => Movie = movie;
-    public VodCard(SeriesTitle series) => Series = series;
+    public VodCard(ChannelRow movie) { Movie = movie; _favorite = movie.Favorite; }
+    public VodCard(SeriesTitle series) { Series = series; _favorite = series.Favorite; }
+    bool _favorite;
+    public bool IsFavorite
+    {
+        get => _favorite;
+        set
+        {
+            _favorite = value;
+            PropertyChanged?.Invoke(this, new(nameof(IsFavorite)));
+            PropertyChanged?.Invoke(this, new(nameof(FavoriteGlyph)));
+            PropertyChanged?.Invoke(this, new(nameof(FavoriteAction)));
+            PropertyChanged?.Invoke(this, new(nameof(Detail)));
+        }
+    }
+    public string FavoriteGlyph => IsFavorite ? "★" : "☆";
+    public string FavoriteAction => IsFavorite ? "Remover dos favoritos" : "Adicionar aos favoritos";
     public string Title => Movie?.Name ?? Series?.Title ?? "";
     public string Group => Movie?.Group ?? Series?.Group ?? "";
     public string KindLabel => Movie is null ? "SÉRIE" : "FILME";
     public string Detail => Series is { } s ? $"{s.Seasons} temp. · {s.Episodes} ep." :
-        Movie?.Progress is { } progress ? $"Continuar · {progress.TimeLabel}" : Movie?.Favorite == true ? "Favorito · Assistir" : "Assistir";
+        Movie?.Progress is { } progress ? $"Continuar · {progress.TimeLabel}" : IsFavorite ? "Favorito · Assistir" : "Assistir";
     ImageSource? _artwork;
     public ImageSource? Artwork
     {

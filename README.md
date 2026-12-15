@@ -120,3 +120,7 @@ Abra **Desempenho** na barra lateral para escolher Normal ou Econômico. O modo 
 ### Cache persistente de capas
 
 Capas já obtidas aparecem automaticamente ao voltar à galeria, sem solicitação de rede. Para baixar as demais, use Carregar capas e confirme. O cache em disco guarda miniaturas reencodificadas e chaves hash, não os endereços nem os arquivos originais. O descarte por acesso menos recente respeita a cota configurada; a limpeza manual em Desempenho apaga RAM e disco. Capas em cache podem ficar desatualizadas até limpeza; não há sincronização de imagens automática. O cache é compartilhado entre listas locais e pressupõe uma instância ativa do player. Falhas de disco não impedem a reprodução.
+
+### Favoritos nas galerias
+
+A estrela no cartão de filme salva ou remove o filme dos favoritos. Na galeria de séries, a estrela salva o título completo na categoria correspondente, sem alterar favoritos de episódios. Marque Favoritos na seção Séries para ver títulos salvos; use Ver episódios avulsos para favoritos individuais. A navegação geral Favoritos continua exibindo itens individuais. Os favoritos de séries são locais a cada lista e sobrevivem à reimportação; títulos ausentes não são exibidos.

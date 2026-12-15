@@ -3,7 +3,7 @@ using Microsoft.Data.Sqlite;
 
 namespace Infrastructure;
 
-public sealed record SeriesTitle(string Title, string Group, int Episodes, int Seasons)
+public sealed record SeriesTitle(string Title, string Group, int Episodes, int Seasons, bool Favorite = false)
 {
     public string Label => $"{Title} — {Episodes} episódio(s), {Seasons} temporada(s)" +
         (Group.Length == 0 ? "" : $" · {Group}");
@@ -30,6 +30,10 @@ public partial class ChannelStore
                 season INTEGER NOT NULL, episode INTEGER NOT NULL
             );
             CREATE INDEX IF NOT EXISTS series_title_order ON series_episodes(series_title,season,episode,channel_id);
+            CREATE TABLE IF NOT EXISTS series_favorites(
+                series_title TEXT NOT NULL, grp TEXT NOT NULL,
+                PRIMARY KEY(series_title,grp)
+            );
             """).ExecuteNonQuery();
         if (Convert.ToInt64(Cmd(db, "PRAGMA user_version").ExecuteScalar()) < 6)
         {
@@ -53,7 +57,7 @@ public partial class ChannelStore
         cmd.ExecuteNonQuery();
     }
 
-    public SeriesPage ReadSeries(string text, string group, int offset = 0)
+    public SeriesPage ReadSeries(string text, string group, int offset = 0, bool favorites = false)
     {
         if (offset < 0) throw new ArgumentOutOfRangeException(nameof(offset));
         using var db = Open();
@@ -63,21 +67,49 @@ public partial class ChannelStore
             SELECT COUNT(*) FROM channels c LEFT JOIN series_episodes s ON c.id=s.channel_id
             WHERE c.media_kind=$p0 AND s.channel_id IS NULL AND ($p1='' OR c.grp=$p1)
             """, (int)MediaKind.Series, group);
-        var ungrouped = Convert.ToInt64(count.ExecuteScalar());
+        var ungrouped = favorites ? 0L : Convert.ToInt64(count.ExecuteScalar());
         using var cmd = Cmd(db, """
-            SELECT s.series_title,c.grp,COUNT(*),COUNT(DISTINCT s.season)
+            SELECT s.series_title,c.grp,COUNT(*),COUNT(DISTINCT s.season),sf.series_title IS NOT NULL
             FROM series_episodes s JOIN channels c ON c.id=s.channel_id
+            LEFT JOIN series_favorites sf ON sf.series_title=s.series_title AND sf.grp=c.grp
             WHERE ($p0='' OR instr(s.normalized_title,$p0)>0) AND ($p1='' OR c.grp=$p1)
+              AND ($p4=0 OR sf.series_title IS NOT NULL)
             GROUP BY s.series_title,c.grp ORDER BY s.normalized_title,s.series_title,c.grp
             LIMIT $p2 OFFSET $p3
-            """, normalized, group, SeriesPageSize+1, offset);
+            """, normalized, group, SeriesPageSize+1, offset, favorites ? 1 : 0);
         using var reader = cmd.ExecuteReader();
         List<SeriesTitle> rows = [];
         while (reader.Read())
-            rows.Add(new(reader.GetString(0), reader.GetString(1), reader.GetInt32(2), reader.GetInt32(3)));
+            rows.Add(new(reader.GetString(0), reader.GetString(1), reader.GetInt32(2), reader.GetInt32(3), reader.GetBoolean(4)));
         bool more = rows.Count > SeriesPageSize;
         if (more) rows.RemoveAt(SeriesPageSize);
         return new(rows.AsReadOnly(), more, ungrouped);
+    }
+
+    public bool SetSeriesFavorite(SeriesTitle title, bool favorite)
+    {
+        using var db = Open();
+        using var tx = db.BeginTransaction();
+        if (favorite)
+        {
+            using var cmd = Cmd(db, """
+                INSERT OR IGNORE INTO series_favorites(series_title,grp)
+                SELECT $p0,$p1 WHERE EXISTS (
+                    SELECT 1 FROM series_episodes s JOIN channels c ON c.id=s.channel_id
+                    WHERE s.series_title=$p0 AND c.grp=$p1
+                )
+                """, title.Title, title.Group);
+            cmd.ExecuteNonQuery();
+        }
+        else
+        {
+            using var cmd = Cmd(db, "DELETE FROM series_favorites WHERE series_title=$p0 AND grp=$p1", title.Title, title.Group);
+            cmd.ExecuteNonQuery();
+        }
+        using var check = Cmd(db, "SELECT EXISTS(SELECT 1 FROM series_favorites WHERE series_title=$p0 AND grp=$p1)", title.Title, title.Group);
+        bool saved = Convert.ToInt64(check.ExecuteScalar()) != 0;
+        tx.Commit();
+        return saved == favorite;
     }
 
     public IReadOnlyList<int> ReadSeasons(SeriesTitle title)

@@ -209,8 +209,8 @@ public partial class MainWindow : Window
         Highlight(kind is not null ? section : recent ? RecentNav : fav ? FavoritesNav : ChannelsNav,
             kind is not null ? sectionTitle : recent && fav ? "Favoritos recentes" : recent ? "Recentes" : fav ? "Favoritos" : sectionTitle);
         bool seriesSection = kind == MediaKind.Series && !IsWatching;
-        bool grouped = seriesSection && !_flatSeries && !fav && !recent;
-        SeriesBrowser.Visibility = seriesSection && !fav && !recent ? Visibility.Visible : Visibility.Collapsed;
+        bool grouped = seriesSection && !_flatSeries && !recent;
+        SeriesBrowser.Visibility = seriesSection && !recent ? Visibility.Visible : Visibility.Collapsed;
         SeriesBrowser.Content = _flatSeries ? "Ver séries agrupadas" : "Ver episódios avulsos";
         bool movieGallery = kind == MediaKind.Movie && !IsWatching;
         SeriesGallery.Visibility = grouped || movieGallery ? Visibility.Visible : Visibility.Collapsed;

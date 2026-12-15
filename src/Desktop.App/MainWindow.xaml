@@ -209,7 +209,8 @@
                       <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                       <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                          <Button Click="OnOpenSeries" Style="{StaticResource Ghost}" Padding="0" Margin="0,0,10,12"
+                          <Grid Margin="0,0,10,12">
+                            <Button Click="OnOpenSeries" Style="{StaticResource Ghost}" Padding="0"
                                   HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding Title}">
                             <Border Background="#1B202B" BorderBrush="#303747" BorderThickness="1" CornerRadius="12" Padding="10">
                               <StackPanel>
@@ -228,7 +229,12 @@
                                 <TextBlock Text="{Binding Group}" Foreground="#818DA2" FontSize="11" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"/>
                               </StackPanel>
                             </Border>
-                          </Button>
+                            </Button>
+                            <Button Click="OnGalleryFavorite" Content="{Binding FavoriteGlyph}"
+                                    AutomationProperties.Name="{Binding FavoriteAction}" ToolTip="{Binding FavoriteAction}"
+                                    HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,16,16,0"
+                                    Width="34" Height="34" Padding="0" FontSize="20" Foreground="#FFB28A" Background="#202632"/>
+                          </Grid>
                         </DataTemplate>
                       </ItemsControl.ItemTemplate>
                     </ItemsControl>
