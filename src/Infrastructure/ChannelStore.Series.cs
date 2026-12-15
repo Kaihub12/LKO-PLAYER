@@ -138,7 +138,7 @@ public partial class ChannelStore
                 FROM series_episodes s JOIN channels c ON c.id=s.channel_id
                 WHERE c.id=$p0 AND c.key=$p1 AND c.media_kind=$p2
             )
-            """ + ChannelSelect.Replace("c.media_kind", "c.media_kind,s.season,s.episode") + """
+            """ + "\n" + ChannelSelect.Replace("c.media_kind", "c.media_kind,s.season,s.episode") + "\n" + """
             JOIN series_episodes s ON s.channel_id=c.id
             JOIN current_episode cur ON s.series_title=cur.series_title AND c.grp=cur.grp
             WHERE c.media_kind=$p2 AND (s.season>cur.season OR (s.season=cur.season AND s.episode>cur.episode))
