@@ -75,6 +75,39 @@
     <Setter Property="Foreground" Value="{StaticResource ThemeAccent}"/>
   </Style>
 
+  <Style x:Key="CinemaNav" TargetType="Button" BasedOn="{StaticResource Ghost}">
+    <Setter Property="Height" Value="36"/>
+    <Setter Property="Padding" Value="12,4"/>
+    <Setter Property="Margin" Value="0,0,3,0"/>
+    <Setter Property="Foreground" Value="{StaticResource ThemeInk}"/>
+    <Setter Property="FontWeight" Value="Normal"/>
+  </Style>
+  <Style x:Key="CinemaActiveNav" TargetType="Button" BasedOn="{StaticResource CinemaNav}">
+    <Setter Property="Background" Value="#2F2049"/>
+    <Setter Property="Foreground" Value="{StaticResource ThemeHighlight}"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+  </Style>
+  <Style x:Key="CinemaPoster" TargetType="Button" BasedOn="{StaticResource Ghost}">
+    <Setter Property="Padding" Value="0"/>
+    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Grid>
+            <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
+            <Border x:Name="Outline" BorderThickness="2" CornerRadius="8" BorderBrush="Transparent" IsHitTestVisible="False"/>
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Outline" Property="BorderBrush" Value="{StaticResource ThemeAccent}"/></Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Outline" Property="BorderBrush" Value="{StaticResource ThemeHighlight}"/></Trigger>
+            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".45"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
   <Style x:Key="ThemePageButton" TargetType="RepeatButton">
     <Setter Property="Focusable" Value="False"/>
     <Setter Property="Template">

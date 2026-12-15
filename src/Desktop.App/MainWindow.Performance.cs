@@ -40,7 +40,7 @@ public partial class MainWindow
         {
             CancelArtwork();
             cleared = PosterLoader.ClearCache(dialog.ClearCache);
-            SeriesCards.ItemsSource = null;
+            ClearPosterGallery();
         }
         _performance = next;
         ApplyPerformanceMode();

@@ -41,3 +41,7 @@ Validar todos os itens P0 aplicáveis, inclusive execução e reprodução real 
 - Etapa 3: detalhes integrados, temporadas e episódios na página, progresso e conclusão real, Minha lista unificada.
 - Etapa 4: player cinematográfico, controles compatíveis com superfície VLC WPF, buffering e próximo episódio configurável, TV e EPG integrados, busca unificada.
 - Etapa 5: restantes P0 do roadmap, acessibilidade, benchmark, DPI, Windows real e distribuição segura. Sem efeitos pesados nem serviços de ativação.
+
+### Integração seletiva do pacote Purple Cinema (0.3.0)
+
+- Menu superior, linguagem visual de pôsteres e virtualização por linhas adaptados ao código existente. Não copiar serviços de rede, backup, player ou banco do protótipo. Próximas integrações: página de detalhes e temporadas, carregamento prioritário por viewport, player e TV, busca e backup multi-lista. Validar CI e inspeção WPF antes de declarar a etapa concluída.

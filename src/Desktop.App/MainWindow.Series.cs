@@ -10,7 +10,36 @@ namespace Desktop.App;
 public partial class MainWindow
 {
     bool _flatSeries, _galleryMore;
-    int _galleryOffset;
+    int _galleryOffset, _posterColumns;
+    List<VodCard>? _galleryCards;
+
+    void ClearPosterGallery()
+    {
+        _galleryCards = null;
+        SeriesCards.ItemsSource = null;
+    }
+
+    void SetPosterGallery(List<VodCard> cards)
+    {
+        _galleryCards = cards;
+        _posterColumns = 0;
+        RebuildPosterRows();
+    }
+
+    void OnPosterGallerySizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (e.WidthChanged) RebuildPosterRows();
+    }
+
+    void RebuildPosterRows()
+    {
+        if (_galleryCards is not { } cards || SeriesCards is null) return;
+        int columns = Core.Domain.PosterRows.Columns(SeriesCards.ActualWidth);
+        if (columns == _posterColumns) return;
+        _posterColumns = columns;
+        SeriesCards.ItemsSource = cards.Chunk(columns).ToArray();
+        if (SeriesCards.Items.Count > 0) SeriesCards.ScrollIntoView(SeriesCards.Items[0]);
+    }
 
     void OnToggleSeriesView(object sender, RoutedEventArgs e)
     {
@@ -39,7 +68,7 @@ public partial class MainWindow
         int offset = _galleryOffset;
         _galleryMore = false;
         SeriesPrev.IsEnabled = SeriesNext.IsEnabled = false;
-        SeriesCards.ItemsSource = null;
+        ClearPosterGallery();
         LoadArtwork.IsEnabled = false;
         LoadArtwork.Content = "Carregar capas";
         SeriesHint.Text = movies ? "Carregando filmes…" : "Carregando séries…";
@@ -66,8 +95,7 @@ public partial class MainWindow
                 ungrouped = result.Ungrouped;
             }
             if (seq != _seq || !ReferenceEquals(store, _store)) return;
-            SeriesCards.ItemsSource = cards;
-            SeriesScroll.ScrollToTop();
+            SetPosterGallery(cards);
             _galleryMore = more;
             LoadArtwork.IsEnabled = cards.Count > 0;
             SeriesPageLabel.Text = $"Página {offset / ChannelStore.SeriesPageSize + 1:N0}";
@@ -186,12 +214,12 @@ public partial class MainWindow
 
     async void OnLoadArtwork(object sender, RoutedEventArgs e)
     {
-        if (_artworkCancellation is not null || SeriesCards.ItemsSource is not List<VodCard> cards) return;
+        if (_artworkCancellation is not null || _galleryCards is not { } cards) return;
         int seq = _seq;
         var store = _store;
         if (!_performance.AutomaticArtwork && MessageBox.Show(this, "As imagens HTTPS fornecidas pela lista serão solicitadas aos respectivos servidores e as miniaturas ficarão no cache local. Nenhum serviço externo de busca será usado. Continuar?",
             "Carregar capas", MessageBoxButton.YesNo, MessageBoxImage.Information, MessageBoxResult.No) != MessageBoxResult.Yes) return;
-        if (seq != _seq || !ReferenceEquals(cards, SeriesCards.ItemsSource)) return;
+        if (seq != _seq || !ReferenceEquals(cards, _galleryCards)) return;
         await LoadGalleryArtwork(cards, store, seq, allowNetwork: true);
     }
 
@@ -268,6 +296,7 @@ public sealed class VodCard : INotifyPropertyChanged
     public string Title => Movie?.Name ?? Series?.Title ?? "";
     public string Group => Movie?.Group ?? Series?.Group ?? "";
     public string KindLabel => Movie?.Kind switch { MediaKind.Live => "TV AO VIVO", MediaKind.Series => "EPISÓDIO", MediaKind.Unknown => "VÍDEO", _ => Movie is null ? "SÉRIE" : "FILME" };
+    public double ProgressFraction => Movie?.Progress?.Fraction ?? 0;
     public string Detail => Series is { } s ? $"{s.Seasons} temp. · {s.Episodes} ep." :
         Movie?.Progress is { } progress ? $"Continuar · {progress.TimeLabel}" : IsFavorite ? "Favorito · Assistir" : "Assistir";
     ImageSource? _artwork;

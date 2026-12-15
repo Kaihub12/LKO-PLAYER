@@ -106,7 +106,7 @@ public partial class MainWindow : Window
     {
         PageTitle.Text = title;
         foreach (var button in new[] { HomeNav, ChannelsNav, LiveNav, MoviesNav, SeriesNav, UnknownNav, FavoritesNav, RecentNav })
-            button.Style = (Style)FindResource(button == selected ? "ActiveNav" : "Nav");
+            button.Style = (Style)FindResource(button == selected ? "CinemaActiveNav" : "CinemaNav");
     }
 
     void OnHome(object sender, RoutedEventArgs e) => ShowHome();
@@ -121,7 +121,7 @@ public partial class MainWindow : Window
             SetPlayerLayout(false);
         }
         CancelArtwork();
-        SeriesCards.ItemsSource = null;
+        ClearPosterGallery();
         ResetFilters();
         Highlight(HomeNav, "Início");
         Browser.Visibility = Visibility.Collapsed;
@@ -232,7 +232,7 @@ public partial class MainWindow : Window
         SeriesBrowser.Content = _flatSeries ? "Ver séries agrupadas" : "Ver episódios avulsos";
         bool movieGallery = kind == MediaKind.Movie && !IsWatching;
         SeriesGallery.Visibility = grouped || movieGallery ? Visibility.Visible : Visibility.Collapsed;
-        if (!grouped && !movieGallery) SeriesCards.ItemsSource = null;
+        if (!grouped && !movieGallery) ClearPosterGallery();
         List.Visibility = grouped || movieGallery ? Visibility.Collapsed : Visibility.Visible;
         if (grouped || movieGallery)
         {

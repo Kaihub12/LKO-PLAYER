@@ -6,84 +6,38 @@
         WindowStartupLocation="CenterScreen" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
   <Grid>
     <DockPanel x:Name="Shell">
-      <Border x:Name="Rail" DockPanel.Dock="Left" Width="208" Background="{StaticResource ThemeSurface}" BorderBrush="{StaticResource ThemeLine}" BorderThickness="0,0,1,0" Padding="12,12,12,8">
-        <DockPanel>
-          <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="10,2,0,16">
-            <Image Source="{StaticResource Logo}" Width="34" Height="34"/>
-            <TextBlock Margin="10,0,0,1" VerticalAlignment="Center" FontSize="20" FontWeight="Bold">LKO <Run Foreground="{StaticResource ThemeHighlight}">PLAYER</Run></TextBlock>
-          </StackPanel>
-          <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <StackPanel>
-              <Button x:Name="HomeNav" Style="{StaticResource ActiveNav}" Click="OnHome" AutomationProperties.Name="Início">
-                <StackPanel Orientation="Horizontal">
-                  <Path Style="{StaticResource Icon}" Data="M2,10 L12,2 22,10 V21 H15 V14 H9 V21 H2 Z"/>
-                  <TextBlock Text="Início"/>
-                </StackPanel>
-              </Button>
-              <Button x:Name="ChannelsNav" Style="{StaticResource Nav}" Tag="all" Click="OnShortcut" AutomationProperties.Name="Todos os conteúdos">
-                <StackPanel Orientation="Horizontal">
-                  <Path Style="{StaticResource Icon}" Data="{StaticResource TvIcon}"/>
-                  <TextBlock Text="Biblioteca"/>
-                </StackPanel>
-              </Button>
-              <Button x:Name="LiveNav" Style="{StaticResource Nav}" Tag="live" Click="OnShortcut" Content="TV ao vivo"/>
-              <Button x:Name="MoviesNav" Style="{StaticResource Nav}" Tag="movies" Click="OnShortcut" Content="Filmes"/>
-              <Button x:Name="SeriesNav" Style="{StaticResource Nav}" Tag="series" Click="OnShortcut" Content="Séries"/>
-              <Button Style="{StaticResource Nav}" Click="OnEpgGrid" Content="Guia de TV" AutomationProperties.Name="Guia de programação multicanal"/>
-              <Button x:Name="FavoritesNav" Style="{StaticResource Nav}" Tag="favorites" Click="OnShortcut" AutomationProperties.Name="Favoritos">
-                <StackPanel Orientation="Horizontal">
-                  <Path Style="{StaticResource Icon}" Data="{StaticResource StarIcon}"/>
-                  <TextBlock Text="Minha lista"/>
-                </StackPanel>
-              </Button>
-              <Button x:Name="RecentNav" Style="{StaticResource Nav}" Tag="recent" Click="OnShortcut" AutomationProperties.Name="Recentes">
-                <StackPanel Orientation="Horizontal">
-                  <Path Style="{StaticResource Icon}" Data="{StaticResource TimeIcon}"/>
-                  <TextBlock Text="Recentes"/>
-                </StackPanel>
-              </Button>
-              <Button Style="{StaticResource Nav}" Click="OnCinemaSearch" Content="Buscar" AutomationProperties.Name="Buscar conteúdos"/>
-              <Expander Header="Configurações" Foreground="{StaticResource ThemeMuted}" Margin="8,12,0,8">
-                <StackPanel>
-              <Button x:Name="PerformanceNav" Style="{StaticResource Nav}" Click="OnPerformanceSettings"
-                      Content="Desempenho" AutomationProperties.Name="Configurações de desempenho"/>
-              <Button x:Name="UnknownNav" Style="{StaticResource Nav}" Tag="unknown" Click="OnShortcut" Content="Sem classificação"/>
-                <StackPanel>
-            <Button Style="{StaticResource Nav}" Click="OnImportPanel" AutomationProperties.Name="Importar lista">
-              <StackPanel Orientation="Horizontal">
-                <Path Style="{StaticResource Icon}" Data="M12,2 V16 M6,10 L12,16 18,10 M2,15 V21 H22 V15"/>
-                <TextBlock Text="Importar lista"/>
-              </StackPanel>
-            </Button>
-            <Button x:Name="EpgImport" Style="{StaticResource Nav}" Click="OnImportEpg" Content="Importar EPG" AutomationProperties.Name="Importar EPG XMLTV"/>
-            <Button Style="{StaticResource Nav}" Click="OnDiagnose" AutomationProperties.Name="Diagnóstico">
-              <StackPanel Orientation="Horizontal">
-                <Path Style="{StaticResource Icon}" Data="M1,12 H6 L9,3 15,21 18,12 H23"/>
-                <TextBlock Text="Diagnóstico"/>
-              </StackPanel>
-            </Button>
-                </StackPanel>
-              <Border Height="1" Background="{StaticResource ThemeLine}" Margin="8,18"/>
-              <TextBlock Text="LISTA ATIVA" Style="{StaticResource Caption}" Margin="9,0,0,10"/>
-              <DockPanel Margin="3,0">
-                <Button DockPanel.Dock="Right" Style="{StaticResource Ghost}" Click="OnRename" Width="35" Padding="6"
-                        ToolTip="Renomear ou excluir lista" AutomationProperties.Name="Gerenciar lista">
-                  <Path Style="{StaticResource Icon}" Margin="0" Width="15" Height="15" Data="M3,16 L17,2 22,7 8,21 2,22 Z M14,5 L19,10"/>
-                </Button>
-                <ComboBox x:Name="Catalogs" SelectionChanged="OnCatalog" AutomationProperties.Name="Lista ativa"/>
-              </DockPanel>
-              <Button Style="{StaticResource Nav}" Click="OnNewCatalog" AutomationProperties.Name="Nova lista">
-                <StackPanel Orientation="Horizontal">
-                  <Path Style="{StaticResource Icon}" Data="M3,12 H21 M12,3 V21"/>
-                  <TextBlock Text="Nova lista"/>
-                </StackPanel>
-              </Button>
-
-                </StackPanel>
-              </Expander>
+      <Border x:Name="Rail" DockPanel.Dock="Top" Background="{StaticResource ThemeSurface}" BorderBrush="{StaticResource ThemeLine}" BorderThickness="0,0,0,1" Padding="24,9,24,6">
+        <StackPanel>
+          <WrapPanel VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Margin="0,0,20,0" VerticalAlignment="Center">
+              <Image Source="{StaticResource Logo}" Width="30" Height="30"/>
+              <TextBlock Margin="8,0,0,0" VerticalAlignment="Center" FontSize="20" FontWeight="Bold">LKO <Run Foreground="{StaticResource ThemeHighlight}">PLAYER</Run></TextBlock>
             </StackPanel>
-          </ScrollViewer>
-        </DockPanel>
+            <Button x:Name="HomeNav" Style="{StaticResource CinemaActiveNav}" Click="OnHome" Content="Início"/>
+            <Button x:Name="LiveNav" Style="{StaticResource CinemaNav}" Tag="live" Click="OnShortcut" Content="TV ao vivo"/>
+            <Button x:Name="MoviesNav" Style="{StaticResource CinemaNav}" Tag="movies" Click="OnShortcut" Content="Filmes"/>
+            <Button x:Name="SeriesNav" Style="{StaticResource CinemaNav}" Tag="series" Click="OnShortcut" Content="Séries"/>
+            <Button x:Name="FavoritesNav" Style="{StaticResource CinemaNav}" Tag="favorites" Click="OnShortcut" Content="Minha lista"/>
+            <Button x:Name="ChannelsNav" Style="{StaticResource CinemaNav}" Tag="all" Click="OnShortcut" Content="Biblioteca"/>
+            <Button Style="{StaticResource CinemaNav}" Click="OnCinemaSearch" AutomationProperties.Name="Buscar conteúdos" ToolTip="Buscar (Ctrl+K)">
+              <Path Data="M16,9 A7,7 0 1 1 2,9 A7,7 0 1 1 16,9 M14,14 L21,21" Stroke="{StaticResource ThemeInk}" StrokeThickness="1.7" Width="18" Height="18" Stretch="Uniform"/>
+            </Button>
+          </WrapPanel>
+          <Expander Header="Mais e configurações" Foreground="{StaticResource ThemeMuted}" Margin="0,4,0,0">
+            <WrapPanel Margin="0,6,0,2">
+              <Button x:Name="RecentNav" Style="{StaticResource CinemaNav}" Tag="recent" Click="OnShortcut" Content="Recentes"/>
+              <Button x:Name="UnknownNav" Style="{StaticResource CinemaNav}" Tag="unknown" Click="OnShortcut" Content="Sem classificação"/>
+              <Button Style="{StaticResource CinemaNav}" Click="OnEpgGrid" Content="Guia de TV"/>
+              <Button Style="{StaticResource CinemaNav}" Click="OnImportPanel" Content="Importar lista"/>
+              <Button x:Name="EpgImport" Style="{StaticResource CinemaNav}" Click="OnImportEpg" Content="Importar EPG"/>
+              <Button x:Name="PerformanceNav" Style="{StaticResource CinemaNav}" Click="OnPerformanceSettings" Content="Desempenho"/>
+              <Button Style="{StaticResource CinemaNav}" Click="OnDiagnose" Content="Diagnóstico"/>
+              <ComboBox x:Name="Catalogs" Width="178" SelectionChanged="OnCatalog" AutomationProperties.Name="Lista ativa" Margin="6,2"/>
+              <Button Style="{StaticResource CinemaNav}" Click="OnRename" Content="Gerenciar lista"/>
+              <Button Style="{StaticResource CinemaNav}" Click="OnNewCatalog" Content="Nova lista"/>
+            </WrapPanel>
+          </Expander>
+        </StackPanel>
       </Border>
       <TextBlock DockPanel.Dock="Bottom" x:Name="Status" Foreground="{StaticResource ThemeHighlight}" TextWrapping="Wrap"
                  AutomationProperties.LiveSetting="Polite" HorizontalAlignment="Center" MaxWidth="620"/>
@@ -269,45 +223,63 @@
                             Margin="8,0,0,0" ToolTip="Baixar somente imagens HTTPS informadas na lista, com cache limitado no computador"/>
                     <TextBlock x:Name="SeriesHint" Foreground="{StaticResource ThemeMuted}" TextWrapping="Wrap"/>
                   </DockPanel>
-                  <ScrollViewer x:Name="SeriesScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <ItemsControl x:Name="SeriesCards">
-                      <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                          <Grid Width="164" Margin="0,0,12,14">
-                            <Button Click="OnOpenSeries" Style="{StaticResource Ghost}" Padding="0"
-                                  HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding Title}">
-                            <Border Background="{StaticResource ThemeField}" BorderBrush="{StaticResource ThemeLine}" BorderThickness="1" CornerRadius="9" Padding="6">
-                              <StackPanel>
-                                <Border Background="{StaticResource ThemeRaised}" CornerRadius="8" Height="222" Margin="0,0,0,10" ClipToBounds="True">
-                                  <Grid>
-                                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                                      <TextBlock Text="▷" Foreground="{StaticResource ThemeHighlight}" FontSize="36" HorizontalAlignment="Center"/>
-                                      <TextBlock Text="{Binding KindLabel}" Foreground="{StaticResource ThemeMuted}" FontSize="11" HorizontalAlignment="Center"/>
-                                    </StackPanel>
-                                    <Image Source="{Binding Artwork}" Stretch="Uniform" SnapsToDevicePixels="True"/>
-                                  </Grid>
-                                </Border>
-                                <TextBlock Text="{Binding Title}" Foreground="{StaticResource ThemeInk}" FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap"
-                                           Height="42" ToolTip="{Binding Title}"/>
-                                <ProgressBar Style="{StaticResource WatchProgress}" Value="{Binding Movie.Progress.Fraction, FallbackValue=0, TargetNullValue=0}" Margin="0,4,0,0"/>
-                                <TextBlock Text="{Binding Detail}" Foreground="{StaticResource ThemeMuted}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap"/>
-                                <TextBlock Text="{Binding Group}" Foreground="{StaticResource ThemeMuted}" FontSize="11" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"/>
-                              </StackPanel>
-                            </Border>
-                            </Button>
-                            <Button Click="OnGalleryDetails" Content="Detalhes" AutomationProperties.Name="Ver detalhes do conteúdo"
-                                    HorizontalAlignment="Left" VerticalAlignment="Top" Margin="16,16,0,0"
-                                    Height="34" Padding="8,0" FontSize="12" Background="{StaticResource ThemeRaised}"/>
-                            <Button Click="OnGalleryFavorite" Content="{Binding FavoriteGlyph}"
-                                    AutomationProperties.Name="{Binding FavoriteAction}" ToolTip="{Binding FavoriteAction}"
-                                    HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,16,16,0"
-                                    Width="34" Height="34" Padding="0" FontSize="20" Foreground="{StaticResource ThemeHighlight}" Background="{StaticResource ThemeRaised}"/>
-                          </Grid>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                  </ScrollViewer>
+                  <ListBox x:Name="SeriesCards" Background="Transparent" BorderThickness="0"
+                           ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                           ScrollViewer.CanContentScroll="True" VirtualizingPanel.IsVirtualizing="True"
+                           VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel"
+                           SizeChanged="OnPosterGallerySizeChanged" AutomationProperties.Name="Galeria de conteúdos">
+                    <ListBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate></ListBox.ItemsPanel>
+                    <ListBox.ItemContainerStyle>
+                      <Style TargetType="ListBoxItem">
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                        <Setter Property="Focusable" Value="False"/>
+                        <Setter Property="Padding" Value="0"/>
+                        <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><ContentPresenter/></ControlTemplate></Setter.Value></Setter>
+                      </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                      <DataTemplate>
+                        <ItemsControl ItemsSource="{Binding}" Margin="0,0,0,14">
+                          <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                              <Grid Width="168" Margin="0,0,12,0">
+                                <Grid.RowDefinitions><RowDefinition Height="252"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                                <Button Click="OnOpenSeries" Style="{StaticResource CinemaPoster}" AutomationProperties.Name="{Binding Title}" ToolTip="{Binding Title}">
+                                  <Border Background="{StaticResource ThemeRaised}" CornerRadius="8" ClipToBounds="True">
+                                    <Grid>
+                                      <StackPanel VerticalAlignment="Center" Margin="12">
+                                        <TextBlock Text="▷" FontSize="36" Foreground="{StaticResource ThemeHighlight}" HorizontalAlignment="Center"/>
+                                        <TextBlock Text="{Binding KindLabel}" FontSize="11" Foreground="{StaticResource ThemeMuted}" HorizontalAlignment="Center"/>
+                                      </StackPanel>
+                                      <Image Source="{Binding Artwork}" Stretch="UniformToFill" SnapsToDevicePixels="True" RenderOptions.BitmapScalingMode="LowQuality"/>
+                                      <Border Height="100" VerticalAlignment="Bottom" IsHitTestVisible="False">
+                                        <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#0009070F" Offset="0"/><GradientStop Color="#F209070F" Offset="1"/></LinearGradientBrush></Border.Background>
+                                      </Border>
+                                      <TextBlock Text="{Binding Title}" Foreground="{StaticResource ThemeInk}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" MaxHeight="42"
+                                                 TextTrimming="CharacterEllipsis" VerticalAlignment="Bottom" Margin="10,0,10,14"/>
+                                      <ProgressBar Value="{Binding ProgressFraction}" Maximum="1" VerticalAlignment="Bottom" Margin="8,0,8,5">
+                                        <ProgressBar.Style>
+                                          <Style TargetType="ProgressBar" BasedOn="{StaticResource WatchProgress}">
+                                            <Style.Triggers><DataTrigger Binding="{Binding ProgressFraction}" Value="0"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
+                                          </Style>
+                                        </ProgressBar.Style>
+                                      </ProgressBar>
+                                    </Grid>
+                                  </Border>
+                                </Button>
+                                <Button Click="OnGalleryDetails" Content="i" AutomationProperties.Name="Ver detalhes do conteúdo" ToolTip="Detalhes"
+                                        HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6" Width="32" Height="32" Padding="0" Background="#D9120D1C"/>
+                                <Button Click="OnGalleryFavorite" Content="{Binding FavoriteGlyph}" AutomationProperties.Name="{Binding FavoriteAction}" ToolTip="{Binding FavoriteAction}"
+                                        HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6" Width="32" Height="32" Padding="0" FontSize="19" Foreground="{StaticResource ThemeHighlight}" Background="#D9120D1C"/>
+                                <TextBlock Grid.Row="1" Text="{Binding Detail}" Foreground="{StaticResource ThemeMuted}" FontSize="12" Margin="2,6,2,0" TextTrimming="CharacterEllipsis"/>
+                              </Grid>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </DataTemplate>
+                    </ListBox.ItemTemplate>
+                  </ListBox>
                 </DockPanel>
                 <ListBox x:Name="List" Background="Transparent" SelectedValuePath="Id" BorderThickness="0" ItemContainerStyle="{StaticResource ChannelItem}"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"

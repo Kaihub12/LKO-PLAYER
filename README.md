@@ -148,3 +148,5 @@ Na janela Importar lista, marque **Lembrar a fonte neste usuário do Windows** a
 A interface passa a usar uma identidade roxa escura. Configurações reúne ferramentas técnicas; a galeria usa pôsteres verticais paginados que se ajustam à largura disponível. A tela inicial exibe até 12 conteúdos com progresso salvo em Continuar assistindo. As capas continuam sujeitas ao consentimento e à disponibilidade da fonte. Consulte CHANGELOG.md e ROADMAP.md para as etapas restantes.
 
 A home oferece prateleiras de filmes, séries, favoritos, TV e recentes quando houver itens reais. Em Configurações > Desempenho, habilite opcionalmente o carregamento automático de capas HTTPS da lista; a opção inicia desativada e pode ser revogada. A carga inicial é limitada para preservar o desempenho.
+
+Na 0.3.0, o menu superior e os pôsteres com gradiente foram adaptados da proposta Purple Cinema; Configurações e ferramentas permanecem acessíveis em Mais e configurações. A galeria virtualiza linhas com reciclagem, mantendo paginação de 50 e o cache existente.

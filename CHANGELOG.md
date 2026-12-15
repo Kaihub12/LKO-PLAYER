@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 — Purple Cinema, integração visual do ZIP (15/12/2026)
+
+- Menu superior responsivo, ações técnicas recolhíveis, estilos de seleção e foco.
+- Pôsteres 2:3 com imagem, título sobre gradiente, progresso real e ações de detalhe/favorito acessíveis.
+- Virtualização de linhas WPF com reciclagem, colunas adaptáveis e paginação existente de 50.
+- Oito casos de teste de cálculo e agrupamento. CI pendente.
+
 ## 0.2.0 — Purple Cinema, descoberta (15/12/2026)
 
 - Prateleiras horizontais com conteúdo real: filmes, séries agrupadas, favoritos, TV e recentes, navegação e setas.
