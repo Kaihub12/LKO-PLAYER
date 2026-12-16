@@ -8,6 +8,8 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Security.Cryptography;
 using System.Text;
+using System.Net;
+using System.Net.Http;
 using Core.Domain;
 using Desktop.App;
 using Infrastructure;
@@ -46,6 +48,7 @@ static class Program
                     "series-"+i,"Série "+i+" S01E01","Séries","https://example.test/series/"+i+".mp4",Kind:MediaKind.Series, Artwork:"https://example.test/series-poster/"+i+".png")))) yield return item;
                 }
                 await store.ReplaceAsync(Items(),rememberedSource:XtreamApiSource.CreateLocation("https://example.invalid","fixture","fixture"));
+                await CheckArtworkTransport(folder.FullName);
                 SeedArtwork(folder.FullName,store);
                 store.SaveProgress("movie-1",new PlaybackProgress(15000,60000));
                 store.RecordPlayed("movie-1");
@@ -59,7 +62,15 @@ static class Program
                 window.Show();
                 await Wait(() => ((ItemsControl)window.FindName("HomeShelves")).Items.Count>0);
                 await Wait(() => !open.IsRunning && ((ComboBox)window.FindName("Groups")).IsEnabled);
-                await Wait(() => HasPoster((DependencyObject)window.FindName("HomeShelves")));
+                var shelves = (ItemsControl)window.FindName("HomeShelves");
+                await Wait(() => FindPoster(shelves) is not null);
+                // A home tem destaque, categorias e continuar assistindo antes das prateleiras.
+                // Não exigir download de um cartão fora do viewport: rolar até um cartão real.
+                var firstPoster = FindPoster(shelves)!;
+                (VisualTreeHelper.GetParent(firstPoster) as FrameworkElement ?? firstPoster).BringIntoView();
+                await WaitArtwork(() => MainWindow.InViewport(firstPoster) && firstPoster.Source is not null,
+                    "primeiro pôster visível da home");
+                ((ScrollViewer)window.FindName("Home")).ScrollToTop();
                 Console.WriteLine("Capas locais carregadas automaticamente na home.");
                 if (((ProgressBar)window.FindName("HomeProgress")).Value != 0.25)
                     throw new InvalidOperationException("Progresso da tela inicial incorreto.");
@@ -115,7 +126,7 @@ static class Program
                     await Wait(() => gallery.IsVisible && gallery.Items.Count>0 && Find<ProgressBar>(gallery) is not null);
                     if (round == 0)
                     {
-                        await Wait(() => HasPoster(gallery));
+                        await WaitArtwork(() => HasPoster(gallery),"galeria de filmes");
                         var progress = Find<ProgressBar>(gallery);
                         if (progress?.Value != 0.25 || !progress.IsVisible)
                             throw new InvalidOperationException("Binding do progresso do primeiro filme incorreto.");
@@ -129,6 +140,7 @@ static class Program
                     await Wait(() => gallery.Items.Count>0 && ((TextBlock)window.FindName("SeriesPageLabel")).Text.Contains("2"));
                     Click(window,"SeriesNav");
                     await Wait(() => gallery.IsVisible && gallery.Items.Count>0 && Find<ProgressBar>(gallery) is not null);
+                    if (round == 0) await WaitArtwork(() => HasPoster(gallery),"galeria de séries");
                     query.Text = "Série 2";
                     Click(window,"HomeNav");
                     await Wait(() => ((ItemsControl)window.FindName("HomeShelves")).Items.Count>0);
@@ -149,6 +161,64 @@ static class Program
         };
         try { return app.Run(); }
         finally { try { folder.Delete(true); } catch (IOException) { } }
+    }
+
+    static Image? FindPoster(DependencyObject parent)
+    {
+        if (parent is Image { DataContext: VodCard } image) return image;
+        for(int i=0;i<VisualTreeHelper.GetChildrenCount(parent);i++)
+            if(FindPoster(VisualTreeHelper.GetChild(parent,i)) is { } found) return found;
+        return null;
+    }
+
+    static async Task WaitArtwork(Func<bool> condition,string stage)
+    {
+        try { await Wait(condition); }
+        catch (TimeoutException)
+        {
+            throw new TimeoutException(stage + ": " + PosterLoader.Diagnostics);
+        }
+    }
+
+    sealed class FixtureImageHandler(byte[] bytes,string mime) : HttpMessageHandler
+    {
+        public int Requests { get; private set; }
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            Requests++;
+            var content = new ByteArrayContent(bytes);
+            content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(mime);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
+        }
+    }
+
+    static async Task CheckArtworkTransport(string folder)
+    {
+        PosterLoader.Configure(folder,new PerformanceMode(false));
+        var source = BitmapSource.Create(4,4,96,96,PixelFormats.Bgra32,null,
+            Enumerable.Repeat((byte)255,64).ToArray(),16);
+        foreach (var format in new[]{"jpeg","png"})
+        {
+            BitmapEncoder encoder = format == "jpeg" ? new JpegBitmapEncoder() : new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(source));
+            using var buffer = new MemoryStream();
+            encoder.Save(buffer);
+            using var handler = new FixtureImageHandler(buffer.ToArray(),"image/"+format);
+            using var client = new HttpClient(handler);
+            string url = "https://example.test/fixture."+format;
+            string identity = "transport-"+format;
+            var downloaded = await Task.Run(() => PosterLoader.LoadAsync(url,CancellationToken.None,identity,340,true,client));
+            if (downloaded is not BitmapSource { IsFrozen: true, PixelWidth: 4, PixelHeight: 4 })
+                throw new InvalidOperationException("Download/decoder "+format+": "+PosterLoader.Diagnostics);
+            var fromMemory = await Task.Run(() => PosterLoader.LoadAsync(url,CancellationToken.None,identity,340,false));
+            if (fromMemory is null || handler.Requests != 1) throw new InvalidOperationException("Cache RAM "+format);
+            PosterLoader.ClearCache(false);
+            var fromDisk = await Task.Run(() => PosterLoader.LoadAsync(url,CancellationToken.None,identity,340,false));
+            if (fromDisk is not BitmapSource { IsFrozen: true, PixelWidth: 4, PixelHeight: 4 })
+                throw new InvalidOperationException("Cache disco "+format+": "+PosterLoader.Diagnostics);
+            Console.WriteLine("HTTP 200 simulado, decode, RAM e disco: "+format);
+        }
     }
 
     static bool HasPoster(DependencyObject parent)

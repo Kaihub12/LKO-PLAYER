@@ -89,7 +89,7 @@ public partial class MainWindow
 
     // O Image ainda sem Source pode medir zero. A área do cartão/logo já
     // existe: é ela que determina se vale consultar a capa, não o bitmap.
-    internal static bool InViewport(Image image)
+    internal static bool InViewport(Image image, double prefetch = 0)
     {
         if (!image.IsLoaded || !image.IsVisible) return false;
         try
@@ -103,8 +103,11 @@ public partial class MainWindow
                 if (parent is not ScrollContentPresenter && parent is not Window) continue;
                 var viewport = (FrameworkElement)parent;
                 var bounds = anchor.TransformToAncestor(viewport).TransformBounds(new Rect(anchor.RenderSize));
-                if (!ArtworkViewport.Intersects(bounds.X,bounds.Y,bounds.Width,bounds.Height,
-                    viewport.ActualWidth,viewport.ActualHeight)) return false;
+                if (viewport.ActualWidth <= 0 || viewport.ActualHeight <= 0) return false;
+                // Uma pequena margem antecipa a próxima fileira ao rolar, sem
+                // carregar o catálogo inteiro. O próprio cartão continua sendo a âncora.
+                if (!ArtworkViewport.Intersects(bounds.X+prefetch,bounds.Y+prefetch,bounds.Width,bounds.Height,
+                    viewport.ActualWidth+2*prefetch,viewport.ActualHeight+2*prefetch)) return false;
             }
             return true;
         }
@@ -118,9 +121,9 @@ public partial class MainWindow
         if (!IsLoaded || WindowState == WindowState.Minimized) return;
         if (_saving || _artworkCancellation is not null) { SchedulePosterScan(); return; }
         var visible = new List<Image>();
-        foreach (var image in _posterImages)
+        foreach (var image in _posterImages.ToArray())
         {
-            if (InViewport(image)) visible.Add(image);
+            if (InViewport(image,160)) visible.Add(image);
             else
             {
                 CancelPosterArtwork(image);
@@ -128,6 +131,8 @@ public partial class MainWindow
                 ResetArtworkRetry(image);
             }
         }
+        // Primeiro os cartões realmente visíveis; depois a pequena área de antecipação.
+        visible = visible.OrderByDescending(image => InViewport(image)).ToList();
         int available = _performance.ArtworkConcurrency - visible.Count(i => i.Tag is CancellationTokenSource);
         available = ScanRowViewport(available);
         if (available <= 0) return;
@@ -156,7 +161,7 @@ public partial class MainWindow
             }, cancellation.Token);
             if (!cancellation.IsCancellationRequested && ReferenceEquals(image.Tag, cancellation) &&
                 seq == _seq && ReferenceEquals(store, _store) && ReferenceEquals(image.DataContext, card) &&
-                InViewport(image) && card.Artwork is null)
+                InViewport(image,160) && card.Artwork is null)
             {
                 card.Artwork = artwork;
                 if (artwork is null) QueueArtworkRetry(image);
@@ -166,14 +171,14 @@ public partial class MainWindow
         catch (Exception)
         {
             PosterLoader.RecordPipelineFailure();
-            if (ReferenceEquals(image.Tag,cancellation) && !cancellation.IsCancellationRequested && InViewport(image)) QueueArtworkRetry(image);
+            if (ReferenceEquals(image.Tag,cancellation) && !cancellation.IsCancellationRequested && InViewport(image,160)) QueueArtworkRetry(image);
         }
         finally
         {
             if (ReferenceEquals(image.Tag,cancellation))
             {
                 image.Tag = null;
-                if (cancellation.IsCancellationRequested || !InViewport(image)) _posterAttempted.Remove(image);
+                if (cancellation.IsCancellationRequested || !InViewport(image,160)) _posterAttempted.Remove(image);
                 if (IsLoaded) SchedulePosterScan();
             }
         }

@@ -1,5 +1,7 @@
 # Estado do projeto (16/12/2026)
 
+**CI 49794217985 (0.30.0):** 338 testes passaram, LibVLC e benchmarks passaram, publish win-x64 e smoke de abertura passaram; teste da home excedeu 20 s antes de confirmar visibilidade da prateleira. ZIP não publicado. Ajuste: teste rola até o cartão real; teste separado de HTTP 200 simulado, JPEG/PNG, RAM e disco; área de antecipação 160 px, prioridade de visíveis, decoder PNG OnLoad/Freeze e diagnóstico detalhado. Nova CI pendente, não declarar capas resolvidas no provedor real.
+
 **0.30.0 — Artwork Recovery:** diagnóstico realizado pelo usuário no Windows: 2.482 canais, 42.799 filmes e 6.930 séries na API, 15/15 amostras de imagens com HTTP 200. Não comprova todos os itens nem decodificação no WPF. Correção do viewport usa contêiner com área válida antes do Source; reagenda em SizeChanged, permite uma nova tentativa após 60 s e contabiliza falhas de processamento sem segredos. Preserva DPAPI, cache, consentimento HTTP, catálogo e histórico. Smoke com cache sintético incluído; CI e confirmação da correção com a conta real pendentes. Nenhuma credencial foi inserida no repositório.
 
 > **Escopo vigente:** player pessoal/local, sem ativação, painel ou revenda. RF-05 foi retirado por decisão do usuário. O [ROADMAP.md](ROADMAP.md) prevalece sobre o escopo gerenciado da especificação original e sobre as pendências históricas deste arquivo.

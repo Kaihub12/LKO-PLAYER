@@ -34,7 +34,7 @@ Player pessoal para Windows · TV ao vivo · Filmes · Séries
 
 ## Novidades da 0.30.0
 
-**Artwork Recovery** — usa a área do cartão para iniciar a consulta de imagens mesmo sem bitmap, reage a alterações de tamanho, tenta novamente uma vez e contabiliza falhas da fila de capas. A validação Windows e o pacote 0.30.0 estão pendentes; o link de download continua apontando para o pacote anterior até a publicação.
+**Artwork Recovery** — usa a área do cartão para iniciar a consulta de imagens mesmo sem bitmap, reage a alterações de tamanho, tenta novamente uma vez e contabiliza falhas da fila de capas. A primeira CI compilou, mas o teste da home falhou; o ajuste adiciona antecipação limitada, diagnóstico de cache e validação de JPEG/PNG. A nova validação Windows e o pacote 0.30.0 estão pendentes; o link de download continua apontando para o pacote anterior até a publicação.
 
 ## Novidades da 0.29.0
 

@@ -10,6 +10,8 @@ Revisão de escopo aprovada pelo usuário em 15/12/2026. Substitui os requisitos
 
 ## Correção prioritária 0.30.0 — Artwork Recovery
 
+- CI inicial falhou no teste de home; rolar até cartão, verificar Source real e testar separadamente transporte, decoder, cache e renderização. Não publicar por bypass da validação.
+
 - Validar carregamento automático na home, galeria e linhas mesmo sem Source; retry limitado e diagnóstico sem segredos. A amostra de 15 imagens do provedor respondeu HTTP 200 no Windows. Confirmar renderização real com o usuário antes de considerar resolvido. Se persistir, instrumentar importação, SQLite e decodificação separadamente.
 
 ## Próximas entregas — ordem proposta

@@ -209,12 +209,12 @@
                                   <Button Click="OnOpenSeries" Style="{StaticResource CinemaPoster}" Width="142" Margin="4,0,10,4" Padding="0" HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding Title}">
                                     <StackPanel>
                                       <Border Background="{StaticResource ThemeRaised}" CornerRadius="6" Height="210" ClipToBounds="True">
-                                        <Grid>
+                                        <Grid SizeChanged="OnArtworkSizeChanged">
                                           <StackPanel Style="{StaticResource PosterPlaceholder}">
                                             <TextBlock Text="▷" FontSize="32" Foreground="{StaticResource ThemeHighlight}" HorizontalAlignment="Center"/>
                                             <TextBlock Text="{Binding KindLabel}" FontSize="10" Foreground="{StaticResource ThemeMuted}"/>
                                           </StackPanel>
-                                          <Image Source="{Binding Artwork}" Margin="{Binding ArtworkMargin}" Stretch="Uniform" Loaded="OnPosterArtworkLoaded" Unloaded="OnPosterArtworkUnloaded" DataContextChanged="OnPosterArtworkChanged" IsVisibleChanged="OnPosterArtworkVisible" SizeChanged="OnArtworkSizeChanged"/>
+                                          <Image Source="{Binding Artwork, Mode=OneWay}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="{Binding ArtworkMargin}" Stretch="Uniform" Loaded="OnPosterArtworkLoaded" Unloaded="OnPosterArtworkUnloaded" DataContextChanged="OnPosterArtworkChanged" IsVisibleChanged="OnPosterArtworkVisible" SizeChanged="OnArtworkSizeChanged"/>
                                           <ProgressBar Style="{StaticResource PosterProgress}"/>
                                         </Grid>
                                       </Border>
@@ -340,12 +340,12 @@
                                 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                                 <Button Click="OnOpenSeries" Style="{StaticResource CinemaPoster}" AutomationProperties.Name="{Binding Title}" ToolTip="{Binding Title}" Height="{Binding Tag.CardHeight, RelativeSource={RelativeSource AncestorType=ListBox}, FallbackValue=252}">
                                   <Border Background="{StaticResource ThemeRaised}" CornerRadius="8" ClipToBounds="True">
-                                    <Grid>
+                                    <Grid SizeChanged="OnArtworkSizeChanged">
                                       <StackPanel Style="{StaticResource PosterPlaceholder}" Margin="12">
                                         <TextBlock Text="▷" FontSize="36" Foreground="{StaticResource ThemeHighlight}" HorizontalAlignment="Center"/>
                                         <TextBlock Text="{Binding KindLabel}" FontSize="11" Foreground="{StaticResource ThemeMuted}" HorizontalAlignment="Center"/>
                                       </StackPanel>
-                                      <Image Source="{Binding Artwork}" Margin="{Binding ArtworkMargin}" Stretch="Uniform" SnapsToDevicePixels="True" RenderOptions.BitmapScalingMode="LowQuality"
+                                      <Image Source="{Binding Artwork, Mode=OneWay}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="{Binding ArtworkMargin}" Stretch="Uniform" SnapsToDevicePixels="True" RenderOptions.BitmapScalingMode="LowQuality"
                                              Loaded="OnPosterArtworkLoaded" Unloaded="OnPosterArtworkUnloaded" DataContextChanged="OnPosterArtworkChanged" IsVisibleChanged="OnPosterArtworkVisible" SizeChanged="OnArtworkSizeChanged"/>
                                       <Border Height="100" VerticalAlignment="Bottom" IsHitTestVisible="False">
                                         <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#0009070F" Offset="0"/><GradientStop Color="#F209070F" Offset="1"/></LinearGradientBrush></Border.Background>

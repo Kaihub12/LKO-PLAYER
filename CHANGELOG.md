@@ -2,6 +2,10 @@
 
 ## 0.30.0 — Artwork Recovery (validação pendente)
 
+- Ajuste após CI 49794217985: 338 testes, compilação e abertura passaram; a nova verificação da home falhou antes de confirmar que a prateleira estava visível. O teste agora rola até o cartão e verifica o Source, sem retirar a exigência. Adicionado teste de transporte HTTP 200 simulado para JPEG/PNG, decodificação e cache RAM/disco.
+- Antecipação limitada de 160 px para pôsteres próximos ao viewport, prioridade aos visíveis, reagendamento pelo contêiner e binding explícito OneWay.
+- Decodificação PNG materializada em uma única etapa com OnLoad e Freeze; contadores separados de cache e decodificação WPF. Nova CI pendente.
+
 - O viewport passa a usar a área do contêiner de pôsteres e logos, inclusive quando a imagem ainda não tem Source ou dimensão própria. Reagenda ao mudar o tamanho.
 - Uma nova consulta limitada após 60 s para imagens visíveis sem resultado, respeitando consentimento, cache negativo, concorrência e cancelamento.
 - Diagnóstico sanitizado de falhas na fila de imagens; sem registrar URLs, títulos ou credenciais.
