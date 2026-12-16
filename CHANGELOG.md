@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.27.0 — Polimento Purple Cinema (não testada)
+
+**Sem compilação, testes ou validação no Windows.**
+
+- Menus, dicas, barra de posição, seletores de lista e "Mais e configurações" no tema roxo; tipografia Segoe UI Variable quando disponível.
+- Transições curtas e destaque dos pôsteres, desligados no modo econômico.
+- Roda do mouse sobre prateleiras rola a página; Shift + roda rola a fileira.
+- Capas em "Continuar assistindo", respiro para logos de canais, redução com mipmaps, suporte a GIF e leitura do cache em disco sem esperar downloads.
+- Page Up/Down troca de canal, setas saltam 10 s em vídeos, volume visível e retomada HTTP do VLC.
+- Favoritar e "Mostrar mais" preservam a posição da lista.
+- Menos trabalho quando minimizado, pacote sem binários x86 e limpeza de versões antigas (mantém atual e anterior).
+- Falhas não tratadas na interface deixam de encerrar o aplicativo.
+
 ## 0.26.0 — Atualização por seção e busca unificada
 
 - A API Xtream lembrada pode atualizar TV, filmes ou séries separadamente. O catálogo e o índice FTS são restaurados em caso de interrupção, falha ou resposta vazia da seção.

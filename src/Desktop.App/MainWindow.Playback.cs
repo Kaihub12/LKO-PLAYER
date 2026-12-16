@@ -325,8 +325,26 @@ public partial class MainWindow
         _engine.Mute = !_engine.Mute;
         Sound.Content = _engine.Mute ? "\uE74F" : "\uE767";
     }
-    void OnQuieter(object sender, RoutedEventArgs e) => _engine.Volume -= 5;
-    void OnLouder(object sender, RoutedEventArgs e) => _engine.Volume += 5;
+    void OnQuieter(object sender, RoutedEventArgs e) => ChangeVolume(-5);
+    void OnLouder(object sender, RoutedEventArgs e) => ChangeVolume(5);
+
+    void ChangeVolume(int step)
+    {
+        if (!_engine.CanControl) return;
+        _engine.Volume += step;
+        Status.Text = $"Volume {Math.Clamp(_engine.Volume, 0, 100)}%";
+    }
+
+    // Troca para o canal vizinho da lista exibida (Page Up / Page Down).
+    void Zap(int step)
+    {
+        if (_playingRow is not { } current || List.ItemsSource is not IReadOnlyList<ChannelRow> rows) return;
+        int index = 0;
+        while (index < rows.Count && rows[index].Id != current.Id) index++;
+        if (index == rows.Count) return;
+        for (index += step; index >= 0 && index < rows.Count; index += step)
+            if (rows[index].Kind == MediaKind.Live) { Play(rows[index]); return; }
+    }
     void OnFull(object sender, RoutedEventArgs e) => FullScreen(true);
 
     // A mesma janela e o mesmo HWND de vídeo permanecem ativos na troca de modo.
@@ -448,8 +466,14 @@ public partial class MainWindow
             if (!e.IsRepeat) OnPreviousChannel(s, e);
         }
         else if (key == Key.F) FullScreen(!_full);
+        else if (key is Key.PageUp or Key.PageDown && _playingRow?.Kind == MediaKind.Live)
+        {
+            if (!e.IsRepeat) Zap(key == Key.PageUp ? -1 : 1);
+        }
+        else if (key is Key.Left or Key.Right && Keyboard.FocusedElement is not Button && _playingRow?.Kind != MediaKind.Live)
+            Seek(key == Key.Left ? -10000 : 10000);
         else if (key == Key.M) OnMute(s, e);
-        else if (key is Key.Up or Key.Down && Keyboard.FocusedElement is not ListBoxItem) _engine.Volume += key == Key.Up ? 5 : -5;
+        else if (key is Key.Up or Key.Down && Keyboard.FocusedElement is not ListBoxItem) ChangeVolume(key == Key.Up ? 5 : -5);
         else return;
         e.Handled = true;
     }

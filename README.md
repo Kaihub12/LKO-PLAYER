@@ -19,6 +19,9 @@ TV ao vivo, filmes, séries e organização local da sua biblioteca.
 
 ---
 
+
+> **0.27.0 não testada.** Atalhos novos no player: Page Up/Down troca de canal, ← → saltam 10 s em vídeos. Nas prateleiras, Shift + roda rola a fileira.
+
 ## Conheça o LKO PLAYER
 
 Um player independente para organizar e reproduzir suas fontes autorizadas, sem conta obrigatória no aplicativo, assinatura de ativação ou painel de revenda. A biblioteca e as preferências ficam no computador.

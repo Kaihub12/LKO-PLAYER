@@ -2,6 +2,8 @@
 
 > **Escopo vigente:** player pessoal/local, sem ativação, painel ou revenda. RF-05 foi retirado por decisão do usuário. O [ROADMAP.md](ROADMAP.md) prevalece sobre o escopo gerenciado da especificação original e sobre as pendências históricas deste arquivo.
 
+**0.27.0 (não testada)** — Polimento visual, capas, navegação, controles e limpeza de versões antigas. Não houve compilação, testes, benchmarks nem validação no Windows. Ver CHANGELOG.
+
 **0.26.0** — Atualização independente de TV, filmes e séries da API Xtream nativa lembrada. A troca de seção e do respectivo índice FTS ocorre em uma transação. A busca global passou a incluir títulos pendentes. Reprodução externa opcional, com aviso sobre dados na linha de comando. Ao mudar de conta ou servidor, use uma nova lista. O bloqueio automático depende de a fonte nativa anterior ainda estar lembrada.
 
 **Validação local** — Debian x64 com SDK .NET 10.0.405, 338 testes aprovados e compilação cruzada Release de GallerySmoke e WPF sem avisos. Inclui consultas HTTP simuladas por seção, rollback por falha e cancelamento, isolamento de contas e validação dos argumentos do player externo. PlaybackSmoke com LibVLC local passou em MP4, TS e HLS sintéticos, com retomada em 7 s, 20 trocas (p95 de 213 ms), cancelamento e fallback.

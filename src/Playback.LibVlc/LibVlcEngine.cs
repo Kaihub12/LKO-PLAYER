@@ -183,6 +183,8 @@ public sealed class LibVlcEngine : IPlaybackEngine
             Player.NetworkCaching = (uint)_options.NetworkBufferMs;
             Player.EnableHardwareDecoding = !_options.SoftwareDecoding && !_softwareFallback;
             using var media = new Media(_vlc, source);
+            // Quedas breves de HTTP são retomadas pelo próprio VLC antes do ciclo de reconexão.
+            media.AddOption(":http-reconnect");
             if (!Player.Play(media)) Post(PlaybackState.Error);
         }
         catch (Exception) { Post(PlaybackState.Error); }

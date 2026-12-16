@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Guia de TV" Width="1060" Height="670" MinWidth="700" MinHeight="480"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
-        Background="{StaticResource ThemeSurface}" Foreground="{StaticResource ThemeInk}" FontFamily="Segoe UI" FontSize="13">
+        Background="{StaticResource ThemeSurface}" Foreground="{StaticResource ThemeInk}" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13">
   <Grid Margin="18">
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto"/>

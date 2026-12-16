@@ -72,6 +72,12 @@ static class PosterLoader
         string key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(url + "\n" + dimension + "\n" + identity)));
         token.ThrowIfCancellationRequested();
         if (Cache.TryGet(key, out var cached)) return cached;
+        // Miniatura já gravada não espera o download de outra chave na mesma faixa.
+        await DiskSlots.WaitAsync(token).ConfigureAwait(false);
+        BitmapSource? stored;
+        try { stored = ReadDisk(key, dimension); }
+        finally { DiskSlots.Release(); }
+        if (stored is not null) { Remember(key, stored, token, null); return stored; }
         var keySlot = KeySlots[Convert.ToInt32(key[..2],16) % KeySlots.Length];
         await keySlot.WaitAsync(token).ConfigureAwait(false);
         bool slot = false, ecoSlot = false;
@@ -149,7 +155,7 @@ static class PosterLoader
         {
             if (ArtworkAddress.Accept(address.AbsoluteUri,allowHttp && AllowHttp) is null) return null;
             using var request = new HttpRequestMessage(HttpMethod.Get,address);
-            request.Headers.Accept.ParseAdd("image/jpeg, image/png, image/webp, image/*;q=0.8, */*;q=0.1");
+            request.Headers.Accept.ParseAdd("image/jpeg, image/png, image/webp, image/gif, image/*;q=0.8, */*;q=0.1");
             request.Headers.UserAgent.ParseAdd(UserAgent);
             var response = await Http.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,token).ConfigureAwait(false);
             if ((int)response.StatusCode is not (301 or 302 or 303 or 307 or 308)) return response;

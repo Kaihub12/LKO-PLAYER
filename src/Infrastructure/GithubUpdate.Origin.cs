@@ -98,6 +98,37 @@ public static partial class GithubUpdate
         return new(previous,digest,Path.Combine(target,"Desktop.App.exe")) { RollbackFrom = current };
     }
 
+    // Mantém somente a versão em uso e a anterior. Só age quando executado pela instalação ativa.
+    public static void PruneOldVersions()
+    {
+        try { PruneOldVersions(InstallRoot, Environment.ProcessPath ?? ""); }
+        catch (Exception) { /* limpeza não é essencial */ }
+    }
+
+    internal static void PruneOldVersions(string root, string running)
+    {
+        var state = Path.Combine(root, "install-state.json");
+        var versions = Path.Combine(root, "versions");
+        if (!File.Exists(state)) return;
+        RejectLink(root);
+        RejectLink(versions);
+        RejectLink(state);
+        if (new FileInfo(state).Length > 16384) return;
+        using var json = JsonDocument.Parse(File.ReadAllText(state));
+        var current = json.RootElement.GetProperty("current").GetString() ?? "";
+        var previous = json.RootElement.GetProperty("previous").GetString() ?? "";
+        if (!Regex.IsMatch(current,KeyPattern) ||
+            !string.Equals(running,Path.Combine(versions,current,"Desktop.App.exe"),StringComparison.OrdinalIgnoreCase)) return;
+        foreach (var folder in Directory.GetDirectories(versions))
+        {
+            var key = Path.GetFileName(folder);
+            if (!Regex.IsMatch(key,KeyPattern) || key.Equals(current,StringComparison.OrdinalIgnoreCase) ||
+                key.Equals(previous,StringComparison.OrdinalIgnoreCase)) continue;
+            try { RejectLink(folder); RejectLinkedEntries(folder); Directory.Delete(folder, true); }
+            catch (Exception) { /* pasta em uso ou redirecionada permanece */ }
+        }
+    }
+
     public static PreparedUpdate PrepareRollback(PreparedUpdate update, CancellationToken ct)
     {
         if (update != PreviousInstallation()) throw new InvalidDataException();

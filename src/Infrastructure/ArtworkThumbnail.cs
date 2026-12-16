@@ -13,6 +13,7 @@ public static class ArtworkThumbnail
         if (data.Length >= 3 && data[0] == 255 && data[1] == 216 && data[2] == 255) return "JPEG";
         if (data.Length >= 8 && data[..8].SequenceEqual(new byte[]{137,80,78,71,13,10,26,10})) return "PNG";
         if (data.Length >= 12 && data[..4].SequenceEqual("RIFF"u8) && data.Slice(8,4).SequenceEqual("WEBP"u8)) return "WEBP";
+        if (data.Length >= 6 && (data[..6].SequenceEqual("GIF89a"u8) || data[..6].SequenceEqual("GIF87a"u8))) return "GIF";
         return null;
     }
 
@@ -36,7 +37,7 @@ public static class ArtworkThumbnail
         int width = Math.Max(1,(int)Math.Round(info.Width*ratio));
         int height = Math.Max(1,(int)Math.Round(info.Height*ratio));
         using var reduced = new SKBitmap(width,height,SKColorType.Rgba8888,SKAlphaType.Premul);
-        if (!bitmap.ScalePixels(reduced,new SKSamplingOptions(SKFilterMode.Linear))) return null;
+        if (!bitmap.ScalePixels(reduced,new SKSamplingOptions(SKFilterMode.Linear,SKMipmapMode.Linear))) return null;
         // O PNG vem de pixels novos, não carrega os metadados originais.
         using var png = reduced.Encode(SKEncodedImageFormat.Png,100);
         return png?.ToArray();

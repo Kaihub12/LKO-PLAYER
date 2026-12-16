@@ -80,7 +80,7 @@ jobs:
             unzip -Z1 "$file" | grep -Fx 'Desktop.App.exe' >/dev/null
             unzip -Z1 "$file" | grep -Fx 'Instalar.ps1' >/dev/null
             sha256sum "$file" > "$file.sha256"
-            printf '%s\n' "Pré-release oficial Windows x64. Extraia todo o ZIP e abra Desktop.App.exe." "CI: https://github.com/$REPO/actions/runs/$run" "Inclui instalador, manifesto e atestação de procedência do GitHub. Sem Authenticode ou aceite integral 1.0." > notes.md
+            printf '%s\n' "Pré-release oficial Windows x64. Versão sem teste manual no Windows. Extraia todo o ZIP e abra Desktop.App.exe." "CI: https://github.com/$REPO/actions/runs/$run" "Inclui instalador, manifesto e atestação de procedência do GitHub. Sem Authenticode ou aceite integral 1.0." > notes.md
             printf 'file=%s\nversion=%s\nsha=%s\ntag_sha=%s\n' "$file" "$version" "$sha" "$tag_sha" >> "$GITHUB_OUTPUT"
           }
           publish_run "$RUN_ID"

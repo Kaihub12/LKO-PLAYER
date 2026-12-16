@@ -8,6 +8,16 @@ public partial class App : Application
     {
         base.OnStartup(e);
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        bool warned = false;
+        DispatcherUnhandledException += (_, args) =>
+        {
+            // Falha isolada de um evento não derruba o player. Antes da janela abrir, segue o fluxo normal.
+            if (MainWindow is null || !MainWindow.IsLoaded || args.Exception is OutOfMemoryException) return;
+            args.Handled = true;
+            if (warned) return;
+            warned = true;
+            MessageBox.Show("Uma ação não pôde ser concluída. Se algo parecer incorreto, reinicie o LKO PLAYER.", "LKO PLAYER");
+        };
         try
         {
             // Compatibilidade com o reinício solicitado pela versão 0.23.

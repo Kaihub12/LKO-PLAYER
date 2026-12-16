@@ -268,6 +268,8 @@ public sealed class VodCard : INotifyPropertyChanged
     }
     public string FavoriteGlyph => IsFavorite ? "★" : "☆";
     public string FavoriteAction => IsFavorite ? "Remover dos favoritos" : "Adicionar aos favoritos";
+    // Logos de canais têm formato livre: respiro evita que encostem nas bordas do cartão.
+    public Thickness ArtworkMargin => new(Movie?.Kind == MediaKind.Live ? 14 : 0);
     public string Title => Movie?.Name ?? Series?.Title ?? "";
     public string Group => Movie?.Group ?? Series?.Group ?? "";
     public string KindLabel => Movie?.Kind switch { MediaKind.Live => "TV AO VIVO", MediaKind.Series => "EPISÓDIO", MediaKind.Unknown => "VÍDEO", _ => Movie is null ? "SÉRIE" : "FILME" };

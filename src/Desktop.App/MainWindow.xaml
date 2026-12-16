@@ -1,8 +1,9 @@
 <Window x:Class="Desktop.App.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Desktop.App"
         xmlns:vlc="clr-namespace:LibVLCSharp.WPF;assembly=LibVLCSharp.WPF"
         Title="LKO PLAYER" Icon="{StaticResource Logo}" Width="1200" Height="740" MinWidth="680" MinHeight="440"
-        Background="{StaticResource ThemeBackground}" Foreground="{StaticResource ThemeInk}" FontFamily="Segoe UI" FontSize="14" Language="pt-BR"
+        Background="{StaticResource ThemeBackground}" Foreground="{StaticResource ThemeInk}" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14" Language="pt-BR"
         WindowStartupLocation="CenterScreen" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
   <Window.Resources>
     <Style x:Key="PosterPlaceholder" TargetType="StackPanel">
@@ -43,7 +44,7 @@
               <Path Data="M16,9 A7,7 0 1 1 2,9 A7,7 0 1 1 16,9 M14,14 L21,21" Stroke="{StaticResource ThemeInk}" StrokeThickness="1.7" Width="18" Height="18" Stretch="Uniform"/>
             </Button>
           </WrapPanel>
-          <Expander Header="Mais e configurações" Foreground="{StaticResource ThemeMuted}" Margin="0,4,0,0">
+          <Expander x:Name="MoreMenu" ButtonBase.Click="OnMoreMenuClick" Header="Mais e configurações" Foreground="{StaticResource ThemeMuted}" Margin="0,4,0,0">
             <WrapPanel Margin="0,6,0,2">
               <Button x:Name="RecentNav" Style="{StaticResource CinemaNav}" Tag="recent" Click="OnShortcut" Content="Recentes"/>
               <Button x:Name="UnknownNav" Style="{StaticResource CinemaNav}" Tag="unknown" Click="OnShortcut" Content="Sem classificação"/>
@@ -112,7 +113,7 @@
             </Grid>
           </DockPanel>
           <Grid>
-            <ScrollViewer x:Name="Home" ScrollChanged="OnArtworkScrollChanged" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <ScrollViewer x:Name="Home" local:Motion.Reveal="True" ScrollChanged="OnArtworkScrollChanged" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
               <StackPanel MaxWidth="1420">
                 <Border CornerRadius="18" Background="{StaticResource Horizon}" Padding="22,22" MinHeight="250">
                   <Grid>
@@ -155,16 +156,21 @@
                 </DockPanel>
                 <StackPanel x:Name="ContinueShelf" Visibility="Collapsed" Margin="0,24,0,0">
                   <TextBlock Text="Continuar assistindo" FontSize="22" FontWeight="SemiBold" Margin="0,0,0,12"/>
-                  <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                  <ScrollViewer local:Motion.ForwardWheel="True" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
                     <ItemsControl x:Name="ContinueCards">
                       <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                       <ItemsControl.ItemTemplate><DataTemplate>
-                        <Button Click="OnContinueCard" Width="224" Margin="0,0,12,6" Padding="12" HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding Name}">
-                          <StackPanel>
-                            <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
-                            <TextBlock Text="{Binding Progress.TimeLabel}" Foreground="{StaticResource ThemeMuted}" Margin="0,10,0,8"/>
-                            <ProgressBar Style="{StaticResource WatchProgress}" DataContext="{Binding Progress}"/>
-                          </StackPanel>
+                        <Button Click="OnContinueCard" Width="264" Margin="0,0,12,6" Padding="12" HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding Name}">
+                          <DockPanel>
+                            <Border DockPanel.Dock="Left" Width="52" Height="76" CornerRadius="6" Margin="0,0,10,0" Background="{StaticResource ThemeSurface}" ClipToBounds="True">
+                              <Image Stretch="Uniform" Loaded="OnRowArtworkLoaded" Unloaded="OnRowArtworkUnloaded" DataContextChanged="OnRowArtworkChanged" IsVisibleChanged="OnRowArtworkVisible"/>
+                            </Border>
+                            <StackPanel VerticalAlignment="Center">
+                              <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
+                              <TextBlock Text="{Binding Progress.TimeLabel}" FontSize="12" Foreground="{StaticResource ThemeMuted}" Margin="0,8,0,8"/>
+                              <ProgressBar Style="{StaticResource WatchProgress}" DataContext="{Binding Progress}"/>
+                            </StackPanel>
+                          </DockPanel>
                         </Button>
                       </DataTemplate></ItemsControl.ItemTemplate>
                     </ItemsControl>
@@ -175,7 +181,7 @@
                     <Button DockPanel.Dock="Right" Content="Todas as categorias" Tag="all" Click="OnShortcut" Style="{StaticResource Ghost}"/>
                     <TextBlock Text="Explore por categoria" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"/>
                   </DockPanel>
-                  <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                  <ScrollViewer local:Motion.ForwardWheel="True" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
                     <ItemsControl x:Name="HomeCategories">
                       <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                       <ItemsControl.ItemTemplate><DataTemplate>
@@ -195,12 +201,12 @@
                         <DockPanel>
                           <Button DockPanel.Dock="Right" Content="›" FontSize="24" Width="34" Padding="0" Style="{StaticResource Ghost}" Click="OnShelfScroll" Tag="1" AutomationProperties.Name="Próximos títulos"/>
                           <Button DockPanel.Dock="Left" Content="‹" FontSize="24" Width="34" Padding="0" Style="{StaticResource Ghost}" Click="OnShelfScroll" Tag="-1" AutomationProperties.Name="Títulos anteriores"/>
-                          <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                          <ScrollViewer local:Motion.ForwardWheel="True" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" Padding="0,5">
                             <ItemsControl ItemsSource="{Binding Cards}">
                               <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                               <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                  <Button Click="OnOpenSeries" Style="{StaticResource Ghost}" Width="142" Margin="0,0,10,4" Padding="0" HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding Title}">
+                                  <Button Click="OnOpenSeries" Style="{StaticResource CinemaPoster}" Width="142" Margin="4,0,10,4" Padding="0" HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding Title}">
                                     <StackPanel>
                                       <Border Background="{StaticResource ThemeRaised}" CornerRadius="6" Height="210" ClipToBounds="True">
                                         <Grid>
@@ -208,7 +214,7 @@
                                             <TextBlock Text="▷" FontSize="32" Foreground="{StaticResource ThemeHighlight}" HorizontalAlignment="Center"/>
                                             <TextBlock Text="{Binding KindLabel}" FontSize="10" Foreground="{StaticResource ThemeMuted}"/>
                                           </StackPanel>
-                                          <Image Source="{Binding Artwork}" Stretch="Uniform" Loaded="OnPosterArtworkLoaded" Unloaded="OnPosterArtworkUnloaded" DataContextChanged="OnPosterArtworkChanged" IsVisibleChanged="OnPosterArtworkVisible"/>
+                                          <Image Source="{Binding Artwork}" Margin="{Binding ArtworkMargin}" Stretch="Uniform" Loaded="OnPosterArtworkLoaded" Unloaded="OnPosterArtworkUnloaded" DataContextChanged="OnPosterArtworkChanged" IsVisibleChanged="OnPosterArtworkVisible"/>
                                           <ProgressBar Style="{StaticResource PosterProgress}"/>
                                         </Grid>
                                       </Border>
@@ -254,7 +260,7 @@
                 </UniformGrid>
               </StackPanel>
             </ScrollViewer>
-            <DockPanel x:Name="Browser" Visibility="Collapsed">
+            <DockPanel x:Name="Browser" local:Motion.Reveal="True" Visibility="Collapsed">
               <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,6">
                 <ComboBox x:Name="Groups" Width="222" Margin="0,0,16,8" SelectionChanged="OnFilter" AutomationProperties.Name="Categoria"
                           VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
@@ -282,7 +288,7 @@
                           Style="{StaticResource Ghost}" Padding="8,3"/>
                   <TextBlock Text="Séries em sincronização" FontWeight="SemiBold" VerticalAlignment="Center"/>
                 </DockPanel>
-                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                <ScrollViewer local:Motion.ForwardWheel="True" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
                   <ItemsControl x:Name="PendingMatches">
                     <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate><DataTemplate>
@@ -339,7 +345,7 @@
                                         <TextBlock Text="▷" FontSize="36" Foreground="{StaticResource ThemeHighlight}" HorizontalAlignment="Center"/>
                                         <TextBlock Text="{Binding KindLabel}" FontSize="11" Foreground="{StaticResource ThemeMuted}" HorizontalAlignment="Center"/>
                                       </StackPanel>
-                                      <Image Source="{Binding Artwork}" Stretch="Uniform" SnapsToDevicePixels="True" RenderOptions.BitmapScalingMode="LowQuality"
+                                      <Image Source="{Binding Artwork}" Margin="{Binding ArtworkMargin}" Stretch="Uniform" SnapsToDevicePixels="True" RenderOptions.BitmapScalingMode="LowQuality"
                                              Loaded="OnPosterArtworkLoaded" Unloaded="OnPosterArtworkUnloaded" DataContextChanged="OnPosterArtworkChanged" IsVisibleChanged="OnPosterArtworkVisible"/>
                                       <Border Height="100" VerticalAlignment="Bottom" IsHitTestVisible="False">
                                         <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#0009070F" Offset="0"/><GradientStop Color="#F209070F" Offset="1"/></LinearGradientBrush></Border.Background>
@@ -457,7 +463,7 @@
                 </StackPanel>
               </Grid>
             </DockPanel>
-            <ScrollViewer x:Name="DetailsPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <ScrollViewer x:Name="DetailsPage" local:Motion.Reveal="True" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
               <StackPanel MaxWidth="1200">
                 <Button x:Name="DetailBack" Click="OnDetailBack" Content="‹  Voltar à biblioteca" HorizontalAlignment="Left" Style="{StaticResource Ghost}" Margin="0,0,0,12"/>
                 <Border Background="{StaticResource Horizon}" CornerRadius="16" Padding="22">
@@ -474,7 +480,7 @@
                       <TextBlock x:Name="DetailInfo" Foreground="{StaticResource ThemeMuted}" TextWrapping="Wrap"/>
                       <TextBlock x:Name="DetailSynopsis" TextWrapping="Wrap" Foreground="#DDD6FE" Margin="0,12,0,14"/>
                       <TextBlock x:Name="DetailPosition" TextWrapping="Wrap" Foreground="{StaticResource ThemeHighlight}"/>
-                      <ProgressBar x:Name="DetailProgress" Maximum="1" Height="5" Visibility="Collapsed" Margin="0,8,0,8" AutomationProperties.Name="Progresso salvo"/>
+                      <ProgressBar x:Name="DetailProgress" Style="{StaticResource WatchProgress}" Maximum="1" Height="5" Visibility="Collapsed" Margin="0,8,0,8" AutomationProperties.Name="Progresso salvo"/>
                       <WrapPanel Margin="0,8,0,0">
                         <Button x:Name="DetailWatch" Content="Assistir" Style="{StaticResource Primary}" Click="OnDetailWatch" IsEnabled="False" Margin="0,0,8,6"/>
                         <Button x:Name="DetailFavorite" Content="Adicionar à minha lista" Click="OnDetailFavorite" Margin="0,0,0,6"/>

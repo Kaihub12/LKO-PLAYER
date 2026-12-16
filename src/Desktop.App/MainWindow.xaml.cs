@@ -88,6 +88,9 @@ public partial class MainWindow : Window
             }
         };
         PreviewKeyDown += OnKey;
+        // Janela minimizada não baixa nem decodifica capas.
+        StateChanged += (_, _) => { if (WindowState == WindowState.Minimized) CancelViewportArtwork(); else SchedulePosterScan(); };
+        Loaded += (_, _) => PruneInstalledVersions();
         foreach (var n in numbers) AddCatalog(n);
         Catalogs.SelectedIndex = 0;
         Loaded += (_, _) => LoadGroups();
@@ -279,10 +282,33 @@ public partial class MainWindow : Window
         Refresh();
     }
 
+    async void PruneInstalledVersions()
+    {
+        await Task.Delay(TimeSpan.FromSeconds(20));
+        if (IsLoaded && !_updating) await Task.Run(GithubUpdate.PruneOldVersions);
+    }
+
+    void OnMoreMenuClick(object sender, RoutedEventArgs e)
+    {
+        if (e.OriginalSource is Button) MoreMenu.IsExpanded = false;
+    }
+
+    // Favoritar e "Mostrar mais" não devolvem a lista ao topo.
+    double? _restoreOffset;
+    static ScrollViewer? FindScroll(DependencyObject root)
+    {
+        if (root is ScrollViewer viewer) return viewer;
+        for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(root); i++)
+            if (FindScroll(System.Windows.Media.VisualTreeHelper.GetChild(root, i)) is { } found) return found;
+        return null;
+    }
+
     // A consulta roda fora da thread da interface. Só o resultado mais recente é exibido.
     async void Refresh()
     {
         if (!_ready) return;
+        var restore = _restoreOffset;
+        _restoreOffset = null;
         CloseDetailsPage();
         CancelArtwork();
         InvalidateSearch();
@@ -346,6 +372,8 @@ public partial class MainWindow : Window
             bool hasMore = rows.Count > limit;
             if (hasMore) rows.RemoveAt(limit);
             List.ItemsSource = rows;
+            if (restore is { } offset && !IsWatching)
+                _ = Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() => { if (seq == _seq) FindScroll(List)?.ScrollToVerticalOffset(offset); }));
             if (IsWatching && _playingId is long playing)
             {
                 List.SelectedValue = playing;
@@ -409,7 +437,7 @@ public partial class MainWindow : Window
         Refresh();
     }
 
-    void OnMore(object s, RoutedEventArgs e) { _limit += 200; Refresh(); }
+    void OnMore(object s, RoutedEventArgs e) { _restoreOffset = FindScroll(List)?.VerticalOffset; _limit += 200; Refresh(); }
 
     readonly HashSet<(ChannelStore, string)> _pendingFavorites = [];
 
@@ -422,7 +450,7 @@ public partial class MainWindow : Window
         try
         {
             await Task.Run(() => store.ToggleFavorite(row.Key));
-            if (seq == _seq && ReferenceEquals(store, _store)) Refresh();
+            if (seq == _seq && ReferenceEquals(store, _store)) { _restoreOffset = FindScroll(List)?.VerticalOffset; Refresh(); }
         }
         catch (Exception) { if (seq == _seq) Status.Text = "Não foi possível atualizar o favorito."; }
         finally { _pendingFavorites.Remove((store, row.Key)); }
