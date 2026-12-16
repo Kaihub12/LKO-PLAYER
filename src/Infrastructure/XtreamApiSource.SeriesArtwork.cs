@@ -35,6 +35,33 @@ public static partial class XtreamApiSource
         }
     }
 
+    static readonly SemaphoreSlim SeriesDetailArtworkSlots=new(2,2);
+
+    internal static async Task<string[]> FetchSeriesArtworkAlternativesAsync(string source,string seriesId,bool allowHttp,
+        CancellationToken token,HttpClient? client=null)
+    {
+        var access=new Access(source);
+        if(access.Endpoint.Scheme=="http" && !allowHttp) return [];
+        if(seriesId.Length is <1 or >19 || !seriesId.All(char.IsAsciiDigit)) return [];
+        using var deadline=CancellationTokenSource.CreateLinkedTokenSource(token);
+        deadline.CancelAfter(TimeSpan.FromSeconds(15));
+        await SeriesDetailArtworkSlots.WaitAsync(deadline.Token).ConfigureAwait(false);
+        try
+        {
+            var uri=access.Api("get_series_info",seriesId);
+            using var doc=await Document(client ?? Http,uri,DetailLimit,deadline.Token).ConfigureAwait(false);
+            var root=doc.RootElement;
+            if(root.ValueKind!=System.Text.Json.JsonValueKind.Object) return [];
+            root.TryGetProperty("info",out var info);
+            if(IdConflicts(root,"series_id",seriesId) || IdConflicts(info,"series_id",seriesId)) return [];
+            // Só imagens de nível de série, nunca imagens arbitrárias de episódios.
+            return new[]{info,root}.SelectMany(item=>SeriesArtwork.Select(field=>
+                ArtworkAddress.ResolveProvider(Field(item,field),uri)))
+                .OfType<string>().Distinct(StringComparer.Ordinal).Take(8).ToArray();
+        }
+        finally { SeriesDetailArtworkSlots.Release(); }
+    }
+
     // Somente rota explícita de episódio, com reconstrução exata do URL.
     // Não consultar outra origem ou uma credencial inferida de link genérico.
     internal static string? SeriesSourceFromMedia(string media,bool allowHttp)

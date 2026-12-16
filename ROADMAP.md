@@ -26,6 +26,10 @@ Revisão de escopo aprovada pelo usuário em 15/12/2026. Substitui os requisitos
 
 - Validar diagnóstico de recuperação de capas com lista M3U legada sem fonte lembrada e títulos decorados. Confirmar quantidade de associações e renderização no Windows com o provedor real.
 
+## 0.34.0 — Series Artwork Fallback
+
+- Validar alternativas por ID quando cover falta ou falha, inclusive persistência e identidade. Acompanhar diagnóstico das séries que permanecem sem imagem, sem misturar homônimos.
+
 ## Próximas entregas — ordem proposta
 
 | Prioridade | Entrega | Critério de aceite |

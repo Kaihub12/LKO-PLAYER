@@ -31,7 +31,14 @@ internal static class CatalogArtworkService
                 if (!string.IsNullOrEmpty(indexed) && indexed != address &&
                     await PosterLoader.LoadAsync(indexed,token,identity,dimension,true,priority:priority).ConfigureAwait(false) is { } recovered)
                     return recovered;
-                // Capas são independentes: não iniciar consulta de episódios.
+                // Se o primeiro endereço falhar, consultar somente os campos de
+                // imagem de get_series_info para a identidade já conciliada.
+                foreach(var alternative in await store.SeriesArtworkAlternativesAsync(seriesTitle,mode.AllowHttpArtwork,token).ConfigureAwait(false))
+                {
+                    if(alternative==address || alternative==indexed) continue;
+                    if(await PosterLoader.LoadAsync(alternative,token,identity,dimension,true,priority:priority).ConfigureAwait(false) is { } fallback)
+                        return fallback;
+                }
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
             catch (Exception) { PosterLoader.RecordPipelineFailure(); }

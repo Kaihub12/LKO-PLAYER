@@ -1,5 +1,7 @@
 # Estado do projeto (16/12/2026)
 
+**0.34.0 — Series Artwork Fallback:** usuário relata que parte das séries agora carrega imagens, parte não. A 0.33.0 tem release e CI bem-sucedidas. Foi identificada ausência de fallback de URLs alternativas para séries identificadas; adicionados vínculo persistente por ID e consulta limitada dos campos de imagem de get_series_info, sem importação de episódios. Não resolve por si só homônimos ou conteúdo sem imagem válida no provedor. CI e aceite real pendentes; solicitar diagnóstico e exemplo de título se persistir.
+
 **0.33.0 — Series Artwork Repair:** usuário informa que as séries seguem sem capas após as versões anteriores. Release 0.32.0 disponível; causa real ainda não confirmada. Removida dependência da importação geral para consultar get_series; reparo explícito pode usar origem de episódios se não houver fonte lembrada, sem alterar lista; conciliação conservadora e contagem de capas efetivas no índice. CI e reprodução do caso real pendentes.
 
 **0.32.0 — Priority Artwork & Metadata:** sequência cumulativa da 0.31.0. Fila compartilhada por identidade e tamanho, prioridades de seleção/busca/viewport/antecipação, recuperação de miniaturas maiores em disco, consulta de episódios somente por seleção pendente ou sincronização de fundo controlada, atualização de metadados sem reimportação. A fonte HTTP continua dependente de consentimento. CI Windows e confirmação real pendentes; não declarar que todas as capas foram reparadas.

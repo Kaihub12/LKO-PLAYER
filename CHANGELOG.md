@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.34.0 — Series Artwork Fallback (CI pendente)
+
+- Mantém o vínculo de identidade por series_id também quando o catálogo não contém cover; consulta campos alternativos de get_series_info sob demanda se o primeiro endereço não funcionar.
+- Tenta até oito URLs de nível de série, rejeita identidade divergente, mantém consentimento HTTP, cache protegido e intervalo de repetição. Não importa episódios nessa consulta. Limite de duas consultas de detalhes simultâneas.
+- Regressões sintéticas para ausência de capa, identidade divergente, cache e esquecimento da fonte. Aceite Windows e provedor real pendentes.
+
 ## 0.33.0 — Series Artwork Repair (CI pendente)
 
 - Consulta dedicada a get_series, sem autenticação prévia redundante ou importação de episódios; categorias opcionais e entradas de ID/título inválidos ignoradas.

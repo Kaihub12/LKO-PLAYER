@@ -12,9 +12,10 @@ public sealed class SeriesArtworkIndexTests
         public byte[] Protect(string text)=>Encoding.UTF8.GetBytes(text);
         public string Unprotect(byte[] data)=>Encoding.UTF8.GetString(data);
     }
-    sealed class Api(bool decorated=false) : HttpMessageHandler
+    sealed class Api(bool decorated=false,bool noCover=false,bool wrongId=false) : HttpMessageHandler
     {
         public int CatalogCalls { get; private set; }
+        public int DetailCalls { get; private set; }
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
@@ -23,12 +24,20 @@ public sealed class SeriesArtworkIndexTests
             string json;
             if(query.Contains("action=get_series_categories"))
                 json="""[{"category_id":"1","category_name":"Catálogo"}]""";
+            else if(query.Contains("action=get_series_info"))
+            {
+                Assert.Contains("series_id=71",query);
+                DetailCalls++;
+                json=wrongId ? """{"info":{"series_id":"72","cover":"https://cdn.example.test/wrong.jpg"}}""" :
+                    """{"info":{"series_id":"71","cover":"https://cdn.example.test/broken.jpg","cover_big":"https://cdn.example.test/large.jpg"},"episodes":{"1":[{"id":"1","info":{"movie_image":"https://cdn.example.test/still.jpg"}}]}}""";
+            }
             else if(query.Contains("action=get_series"))
             {
                 CatalogCalls++;
                 json="""[{"series_id":"71","name":"Obra","category_id":"1","cover":"https://cdn.example.test/show.jpg","plot":"Sinopse atualizada","year":"2024"},{"series_id":"72","name":"Ambígua","category_id":"1","cover":"https://cdn.example.test/other.jpg"},{"series_id":"73","name":"Ambígua","category_id":"1","cover":"https://cdn.example.test/other2.jpg"}]""";
             }
             else { Assert.DoesNotContain("action=",query); json="""{"user_info":{"auth":1}}"""; }
+            if(noCover) json=json.Replace("https://cdn.example.test/show.jpg","");
             if(decorated) json=json.Replace("\"name\":\"Obra\"","\"name\":\"+ Obra\"");
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new StringContent(json)});
         }
@@ -145,6 +154,38 @@ public sealed class SeriesArtworkIndexTests
             Assert.Single(store.ReadEpisodes(title,1).Episodes);
             store.ForgetCatalogSource();
             Assert.Null(store.ArtworkFor(title));
+        }
+        finally { folder.Delete(true); }
+    }
+
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Busca_alternativas_da_serie_identificada_mesmo_sem_cover(bool wrongId)
+    {
+        var folder=Directory.CreateTempSubdirectory();
+        try
+        {
+            var store=new CatalogLibrary(folder.FullName,new Protector()).Open(1);
+            async IAsyncEnumerable<Channel> Items()
+            {
+                await Task.Yield();
+                yield return new("old","Obra S01E01","Séries","https://example.test/series/u/p/1.mp4",Kind:MediaKind.Series);
+            }
+            await store.ReplaceAsync(Items(),rememberedSource:M3u,importSource:M3u);
+            using var handler=new Api(noCover:true,wrongId:wrongId);
+            using var client=new HttpClient(handler);
+            await store.RefreshSeriesArtworkIndexAsync(false,true,client:client);
+            var title=store.ReadSeries("Obra","").Titles.Single();
+            Assert.Null(store.ArtworkFor(title));
+            var expected=wrongId ? Array.Empty<string>() : new[]{"https://cdn.example.test/broken.jpg","https://cdn.example.test/large.jpg"};
+            Assert.Equal(expected,await store.SeriesArtworkAlternativesAsync(title,false,client:client));
+            Assert.Equal(expected,await store.SeriesArtworkAlternativesAsync(title,false,client:client));
+            Assert.Equal(1,handler.DetailCalls);
+            Assert.Single(store.ReadEpisodes(title,1).Episodes);
+            store.ForgetCatalogSource();
+            Assert.Empty(await store.SeriesArtworkAlternativesAsync(title,false,client:client));
         }
         finally { folder.Delete(true); }
     }

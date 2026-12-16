@@ -29,7 +29,13 @@ public partial class ChannelStore
     // em bases antigas; vinculado ao blob da fonte para impedir dados obsoletos.
     static void MigrateSeriesArtworkIndex(SqliteConnection db)
     {
+        bool newMatchTable=Scalar(db,"SELECT 1 FROM sqlite_master WHERE type='table' AND name='series_artwork_match'") is null;
         Exec(db, """
+            CREATE TABLE IF NOT EXISTS series_artwork_match(
+                title TEXT NOT NULL, grp TEXT NOT NULL, series_id TEXT NOT NULL, generation TEXT NOT NULL,
+                sample_id INTEGER, candidates BLOB, retry_at INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY(title,grp)
+            );
             CREATE TABLE IF NOT EXISTS series_artwork_index(
                 title TEXT NOT NULL, grp TEXT NOT NULL, series_id TEXT NOT NULL, artwork BLOB NOT NULL,
                 PRIMARY KEY(title,grp)
@@ -42,6 +48,7 @@ public partial class ChannelStore
                 id INTEGER PRIMARY KEY CHECK(id=1), source BLOB NOT NULL, updated_at INTEGER NOT NULL
             );
             """);
+        if(newMatchTable) Exec(db,"UPDATE series_artwork_state SET updated_at=0");
     }
 
     string? ReadIndexedSeriesArtwork(SqliteConnection db,SeriesTitle title) =>
@@ -119,6 +126,7 @@ public partial class ChannelStore
             if (native)
             {
                 int updated=0, covers=0;
+                Exec(write,"DELETE FROM series_artwork_match");
                 foreach(var item in remote)
                 {
                     token.ThrowIfCancellationRequested();
@@ -134,6 +142,12 @@ public partial class ChannelStore
                         meta.Year is int year ? year : DBNull.Value);
                     updated+=affected;
                     if(cover is not null) covers+=affected;
+                    if(affected==1)
+                        Exec(write,"""
+                            INSERT OR IGNORE INTO series_artwork_match(title,grp,series_id,generation)
+                            SELECT d.title,d.grp,d.series_id,$p1 FROM deferred_series d WHERE d.series_id=$p0
+                            AND (SELECT COUNT(*) FROM deferred_series x WHERE x.title=d.title AND x.grp=d.grp)=1
+                            """,id,Guid.NewGuid().ToString("N"));
                 }
                 Exec(write,"DELETE FROM series_artwork_state");
                 Exec(write,"INSERT INTO series_artwork_state(id,source,updated_at) VALUES(1,$p0,$p1)",snapshot,DateTimeOffset.UtcNow.ToUnixTimeSeconds());
@@ -158,7 +172,7 @@ public partial class ChannelStore
             // Nunca adivinhar entre remakes/homônimos ou nomes parecidos.
             var remoteByName=remote.GroupBy(x=>ArtworkNameKey(x.Name)).ToDictionary(g=>g.Key,g=>g.ToArray(),StringComparer.Ordinal);
             var localCounts=local.GroupBy(x=>ArtworkNameKey(x.Title)).ToDictionary(g=>g.Key,g=>g.Count(),StringComparer.Ordinal);
-            Exec(write,"DELETE FROM series_artwork_index; DELETE FROM series_metadata_index; DELETE FROM series_artwork_state");
+            Exec(write,"DELETE FROM series_artwork_index; DELETE FROM series_metadata_index; DELETE FROM series_artwork_match; DELETE FROM series_artwork_state");
             int count=0, matched=0, coverCount=0;
             foreach(var item in local)
             {
@@ -176,6 +190,8 @@ public partial class ChannelStore
                 if (candidate is null) continue;
                 matched++;
                 var id=candidate.Key["xtream|series-index|".Length..];
+                Exec(write,"INSERT INTO series_artwork_match(title,grp,series_id,generation,sample_id) VALUES($p0,$p1,$p2,$p3,$p4)",
+                    item.Title,item.Group,id,Guid.NewGuid().ToString("N"),inferred ? (object)item.Sample : DBNull.Value);
                 var address=ArtworkAddress.Accept(candidate.Artwork,allowHttp:true);
                 if (address is not null)
                 {
