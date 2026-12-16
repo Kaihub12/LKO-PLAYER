@@ -46,7 +46,7 @@ public partial class MainWindow
             {
                 try
                 {
-                    var mode=result.Preferences with {AutomaticArtwork=_performance.AutomaticArtwork,AllowHttpArtwork=_performance.AllowHttpArtwork};
+                    var mode = result.Preferences.WithLocalConsent(_performance);
                     Infrastructure.PerformanceSettings.Save(_settingsFolder,mode);
                     CancelArtwork(); PosterLoader.ClearCache(false); ClearPosterGallery();
                     _performance=mode; ApplyPerformanceMode(); ShowHome();

@@ -83,23 +83,31 @@ public partial class ChannelStore
             ungrouped = Convert.ToInt64(count.ExecuteScalar());
         }
         token.ThrowIfCancellationRequested();
+        // Em Minha lista, partir dos favoritos. Os índices de título e o ID
+        // do canal limitam a leitura às séries salvas, inclusive antes do sync.
+        var episodes = favorites
+            ? """
+              series_favorites f
+              CROSS JOIN series_episodes s ON s.series_title=f.series_title
+              CROSS JOIN channels c ON c.id=s.channel_id AND c.grp=f.grp
+              """
+            : "series_episodes s JOIN channels c ON c.id=s.channel_id";
+        var basic = favorites
+            ? "series_favorites f CROSS JOIN deferred_series d ON d.title=f.series_title AND d.grp=f.grp"
+            : "deferred_series d";
         var episodeFilter = (normalized.Length>0 ? " AND instr(s.normalized_title,$p0)>0" : "") +
-            (group.Length>0 ? " AND c.grp=$p1" : "") +
-            (favorites ? " AND EXISTS(SELECT 1 FROM series_favorites f WHERE f.series_title=s.series_title AND f.grp=c.grp)" : "");
-        var basicFilter = (normalized.Length>0 ? " AND instr(normalized,$p0)>0" : "") +
-            (group.Length>0 ? " AND grp=$p1" : "") +
-            (favorites ? " AND EXISTS(SELECT 1 FROM series_favorites f WHERE f.series_title=deferred_series.title AND f.grp=deferred_series.grp)" : "");
-        using var cmd = Cmd(db, """
+            (group.Length>0 ? " AND c.grp=$p1" : "");
+        var basicFilter = (normalized.Length>0 ? " AND instr(d.normalized,$p0)>0" : "") +
+            (group.Length>0 ? " AND d.grp=$p1" : "");
+        using var cmd = Cmd(db, $"""
             WITH titles AS (
                 SELECT s.series_title AS title,c.grp,s.normalized_title AS normalized,
                     COUNT(*) AS episodes,COUNT(DISTINCT s.season) AS seasons
-                FROM series_episodes s JOIN channels c ON c.id=s.channel_id
-                WHERE 1=1
-            """ + episodeFilter + "\n" + """
+                FROM {episodes}
+                WHERE 1=1{episodeFilter}
                 GROUP BY s.series_title,c.grp
                 UNION ALL
-                SELECT title,grp,normalized,0,0 FROM deferred_series WHERE 1=1
-            """ + basicFilter + "\n" + """
+                SELECT d.title,d.grp,d.normalized,0,0 FROM {basic} WHERE 1=1{basicFilter}
             )
             SELECT t.title,t.grp,MAX(t.episodes),MAX(t.seasons),sf.series_title IS NOT NULL
             FROM titles t LEFT JOIN series_favorites sf ON sf.series_title=t.title AND sf.grp=t.grp

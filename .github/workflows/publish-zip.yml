@@ -114,3 +114,34 @@ jobs:
             any(.assets[]; .name==$zip and .digest==$digest and .state=="uploaded") and
             any(.assets[]; .name==($zip+".sha256") and .state=="uploaded")' >/dev/null
           gh release edit "$tag" --repo "$REPO" --draft=false --latest=false
+      - name: Atualizar links do README após a publicação
+        if: steps.verify.outputs.file != '' && github.event_name == 'workflow_run'
+        shell: bash
+        env:
+          ZIP: ${{ steps.verify.outputs.file }}
+          VERSION: ${{ steps.verify.outputs.version }}
+          SHA: ${{ steps.verify.outputs.sha }}
+        run: |
+          set -euo pipefail
+          # Não substituir um README concorrente nem apontar a main para um build histórico.
+          [[ "$(gh api "repos/$REPO/branches/main" --jq .commit.sha)" == "$SHA" ]] || exit 0
+          gh api "repos/$REPO/contents/README.md?ref=$SHA" > readme.json
+          python3 - <<'PY'
+          import base64, json, os, pathlib, re
+          repo, version, name = (os.environ[k] for k in ("REPO", "VERSION", "ZIP"))
+          url = f"https://github.com/{repo}/releases/download/v{version}/{name}"
+          doc = json.loads(pathlib.Path("readme.json").read_text())
+          original = base64.b64decode(doc["content"]).decode("utf-8")
+          body = original
+          for ref, target in (("zip-windows", url), ("sha-windows", url + ".sha256")):
+              body, count = re.subn(rf"(?m)^\[{ref}\]: [^\r\n]+", f"[{ref}]: {target}", body)
+              if count != 1:
+                  raise ValueError("Referência de download ausente ou duplicada")
+          if body != original:
+              update = dict(branch="main", sha=doc["sha"], message=f"docs: download oficial {version}",
+                            content=base64.b64encode(body.encode("utf-8")).decode("ascii"))
+              pathlib.Path("links.json").write_text(json.dumps(update))
+          PY
+          if [[ -f links.json ]]; then
+            gh api --method PUT "repos/$REPO/contents/README.md" --input links.json --silent
+          fi

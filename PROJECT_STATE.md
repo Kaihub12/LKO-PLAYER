@@ -1,19 +1,14 @@
-# Estado do projeto (15/12/2026)
+# Estado do projeto (16/12/2026)
 
 > **Escopo vigente:** player pessoal/local, sem ativação, painel ou revenda. RF-05 foi retirado por decisão do usuário. O [ROADMAP.md](ROADMAP.md) prevalece sobre o escopo gerenciado da especificação original e sobre as pendências históricas deste arquivo.
 
-**Implementado:** retomada de vídeos sob demanda, tela inicial com atalhos e contagens filtradas, gestão de listas com exclusão confirmada, ordem alfabética, barra de reprodução, temporizador, saltos de 10 segundos, seletor de arquivos, limpeza de histórico por lista, diagnóstico local do SQLite, listas independentes com preservação do catálogo original, importação M3U (URL/arquivo, limites, validação da fonte e mensagens específicas para HTTP 401, 403 e 404), catálogo SQLite com FTS5, troca transacional,
-categorias, pesquisa assíncrona com atraso de 250 ms, favoritos, histórico (filtro "Assistidos recentemente"), URLs cifradas com DPAPI, player LibVLC com 3 reconexões, tela cheia, atalhos, CI.
+**0.25.0** — Mini-player integrado, isolamento das capas em IDs reutilizados, consultas de favoritos otimizadas, cancelamento da atualização e rollback local com manifesto verificado. A restauração de preferências preserva as permissões de rede. A CI agora exercita alternância PiP e instalação/rollback de binários reais. Após a publicação, o workflow atualiza os dois links de download se a main ainda apontar para o build aprovado.
 
-**Verificado na [CI Windows de 064d376](https://github.com/Kaihub12/LKO-PLAYER/actions/runs/49618425278)** — 178 testes unitários aprovados. A janela WPF respondeu e fechou corretamente. Em teste separado, o motor decodificou MP4, MPEG-TS e HLS em memória, com DPAPI, retomada e 20 trocas. A importação de 50 mil itens com DPAPI levou 7,52 s. O aceite de vídeo na janela e em hardware de uso pessoal continua aberto.
+**Validação local** — Debian x64 com SDK .NET 10.0.405, 314 testes passaram e a compilação cruzada Release de GallerySmoke e WPF não registrou avisos. Instalador com fixtures aprovado. Em 200 mil itens sintéticos, favoritos vazios e séries favoritas vazias atingiram p95 de 0,45 e 0,55 ms. O teste isolado do atualizador com versão inicial simulada baixou e verificou o ZIP oficial 0.24.0, o commit 45dc340 e o manifesto. Nenhum executável Windows foi iniciado localmente.
 
-**Última verificação local** — No Debian x64 com SDK .NET 10.0.405, 178 testes passaram. Compilação Release da solução sem avisos ou erros, publicação autônoma win-x64 e teste nativo com vídeo sintético aprovados. Ver medições e limites no registro de reprodução e desempenho abaixo.
+**Última publicação conferida** — [0.24.0](https://github.com/Kaihub12/LKO-PLAYER/releases/tag/v0.24.0), [CI Windows](https://github.com/Kaihub12/LKO-PLAYER/actions/runs/49680396086) e [publicação](https://github.com/Kaihub12/LKO-PLAYER/actions/runs/49681320264) aprovadas. Os 305 testes, reprodução sintética, galeria, instalação e rollback com fixtures passaram. Medições no README.
 
-**Pendente** — Validar o conjunto P0 do ROADMAP, inclusive reprodução e interação WPF em equipamentos Windows, desempenho, backup e restauração, distribuição e atualização segura. Os totais de testes nas entradas históricas correspondem às respectivas versões.
-
-**Limitações:** a camada Application ainda não foi separada.
-
-**Próximas tarefas vigentes:** consultar [ROADMAP.md](ROADMAP.md), priorizando estabilidade, biblioteca, reprodução, desempenho e distribuição local. Os registros históricos abaixo não redefinem o escopo.
+**Pendências** — Confirmar Windows e publicação da 0.25.0, reprodução em PiP e atualização entre instalações reais. Validar provedores, TMDB, GPU, DPI e oito horas no hardware alvo. Use listas distintas para provedores diferentes, pois as chaves históricas de atividade Xtream podem coincidir. As entradas abaixo registram as respectivas versões. Consulte [ROADMAP.md](ROADMAP.md) para o escopo.
 
 ## Inicialização no Windows
 

@@ -11,7 +11,7 @@ TV ao vivo, filmes, séries e organização local da sua biblioteca.
 [![.NET](https://img.shields.io/badge/.NET-10-512BD4?style=flat-square)](#desenvolvimento)
 [![Build](https://github.com/Kaihub12/LKO-PLAYER/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/Kaihub12/LKO-PLAYER/actions/workflows/build.yml)
 
-[![Baixar ZIP Windows x64](https://img.shields.io/badge/BAIXAR_ZIP-Windows_x64-8B5CF6?style=for-the-badge)](https://github.com/Kaihub12/LKO-PLAYER/releases)
+[![Baixar ZIP Windows x64](https://img.shields.io/badge/BAIXAR_ZIP-Windows_x64-8B5CF6?style=for-the-badge)][zip-windows]
 
 [**Releases**](https://github.com/Kaihub12/LKO-PLAYER/releases) · [Instalação](#baixar-para-windows) · [Recursos](#recursos) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)
 
@@ -32,13 +32,10 @@ Um player independente para organizar e reproduzir suas fontes autorizadas, sem 
 
 ## Baixar para Windows
 
-**[Baixar a versão publicada mais recente para Windows x64](https://github.com/Kaihub12/LKO-PLAYER/releases)**
+[**Baixar o ZIP Windows x64**][zip-windows] · [SHA-256][sha-windows] · [Publicações e notas](https://github.com/Kaihub12/LKO-PLAYER/releases)
 
-Abra a publicação mais recente e selecione o arquivo `LKO-PLAYER-…-win-x64.zip` em **Assets**. A versão 0.24.0 depende da aprovação do build e da publicação pelo GitHub Actions.
-
-**Alternativa já publicada · 0.19.0**
-
-[**Baixar ZIP compilado**](https://github.com/Kaihub12/LKO-PLAYER/releases/download/v0.19.0/LKO-PLAYER-0.19.0-win-x64.zip) · [Releases oficiais](https://github.com/Kaihub12/LKO-PLAYER/releases) · [CI aprovada](https://github.com/Kaihub12/LKO-PLAYER/actions/runs/49671154999)
+[zip-windows]: https://github.com/Kaihub12/LKO-PLAYER/releases/download/v0.24.0/LKO-PLAYER-0.24.0-win-x64.zip
+[sha-windows]: https://github.com/Kaihub12/LKO-PLAYER/releases/download/v0.24.0/LKO-PLAYER-0.24.0-win-x64.zip.sha256
 
 O ZIP contém o aplicativo compilado, runtime .NET, LibVLC, instalador e manifesto SHA-256. Não é o ZIP do código-fonte.
 
@@ -46,7 +43,7 @@ O ZIP contém o aplicativo compilado, runtime .NET, LibVLC, instalador e manifes
 2. Extraia o ZIP inteiro em uma pasta.
 3. Abra **Desktop.App.exe** ou instale conforme a seção abaixo.
 
-A CI 0.19.0 aprovou testes unitários, reprodução sintética, benchmark, publicação x64, abertura WPF, teste da galeria populada e instalação inicial. Consulte Releases para pacotes posteriores aprovados. Não é uma versão 1.0 estável. Os artefatos de Actions têm retenção limitada; as releases servem como canal de distribuição.
+A distribuição é pré-estável. Os links acima só avançam depois da publicação do pacote validado.
 
 ### Instalação por usuário
 
@@ -56,7 +53,9 @@ Nos pacotes aprovados a partir da 0.10.0, extraia todos os arquivos e, com o pla
 pwsh -File .\Instalar.ps1
 ```
 
-Para retornar à instalação anterior, se houver:
+Na versão 0.25.0, abra **Desempenho → Voltar à versão anterior** para restaurar a instalação local. O botão mostra a versão disponível e só aparece na instalação ativa se houver uma cópia anterior com hash do manifesto registrado. O player verifica os arquivos antes de abrir a cópia. Seus dados ficam na pasta original.
+
+Também é possível voltar pelo PowerShell 7 com o aplicativo fechado.
 
 ```powershell
 pwsh -File .\Instalar.ps1 -Rollback
@@ -89,7 +88,7 @@ O LKO PLAYER **não fornece conteúdo, assinaturas, listas ou credenciais**, nã
 
 ### Atualizar dentro do aplicativo
 
-Na 0.24.0, a verificação ao abrir é opcional. O player exige confirmação e compara o ZIP ao artefato do build aprovado. Se os metadados da CI expirarem, use a publicação oficial para instalação manual. Para verificar agora, abra **Desempenho > Atualizar pelo GitHub**. O aplicativo verifica versões publicadas com ZIP e SHA-256, instala lado a lado em `%LOCALAPPDATA%\\LKO Player` e reinicia. Os dados de biblioteca permanecem em `IptvDesktop`. O checksum e o manifesto não equivalem a assinatura digital; confie somente no repositório oficial. A primeira versão com o botão precisa ser instalada manualmente.
+Desde a 0.24.0, a verificação ao abrir é opcional. Na 0.25.0 é possível acompanhar o download e cancelar antes da reinicialização. O player exige confirmação e compara o ZIP ao artefato do build aprovado. Se os metadados da CI expirarem, use a publicação oficial para instalação manual. Para verificar agora, abra **Desempenho > Atualizar pelo GitHub**. O aplicativo verifica versões publicadas com ZIP e SHA-256, instala lado a lado em `%LOCALAPPDATA%\LKO Player` e reinicia. Os dados de biblioteca permanecem em `IptvDesktop`. O checksum e o manifesto não equivalem a assinatura digital; confie somente no repositório oficial. A primeira versão com o botão precisa ser instalada manualmente.
 
 ### Atalhos
 
@@ -98,23 +97,26 @@ Na 0.24.0, a verificação ao abrir é opcional. O player exige confirmação e 
 | Ctrl+K | Buscar |
 | Espaço | Pausar/retomar durante reprodução, fora de controles interativos |
 | F / Alt+Enter | Alternar tela cheia |
-| Esc | Sair da tela cheia ou dos detalhes |
+| Ctrl+P | Alternar o mini-player sempre visível durante a reprodução (0.25.0) |
+| Backspace | Voltar ao canal anterior |
+| Esc | Sair do mini-player, da tela cheia ou dos detalhes |
 | M | Silenciar |
 
 ## Desempenho medido
 
-Resultados da [CI Windows 0.9.0](https://github.com/Kaihub12/LKO-PLAYER/actions/runs/49665833504):
+Resultados da [CI Windows x64 da 0.24.0](https://github.com/Kaihub12/LKO-PLAYER/actions/runs/49680396086) com catálogos sintéticos e DPAPI.
 
 | Métrica | Resultado |
 |---|---:|
-| Testes unitários | 228/228 aprovados |
-| Importação sintética M3U + SQLite (50 mil itens) | 7,49 s |
-| Vazão de importação | 6.676 itens/s |
-| Pico de RAM do benchmark | 61,7 MiB |
-| Banco de dados | 30,3 MiB |
-| Trocas de mídia sintética | 20 sem reconexão; p95 de 237 ms |
+| Testes unitários e de integração | 305 aprovados |
+| WPF com biblioteca vazia, até responder | 1,244 s |
+| WPF ociosa com biblioteca vazia | 110,5 MiB de memória residente e 0,00% de CPU em 10 s |
+| Da digitação até o resultado na WPF, 180 itens | 96 ms |
+| Importação M3U e SQLite, 50 mil / 200 mil | 14,65 s / 52,83 s |
+| Pesquisa FTS5 sem interface, p95, 50 mil / 200 mil | 3,66 ms / 9,85 ms |
+| 20 trocas de mídia até o primeiro quadro, p95 | 227 ms |
 
-Essas medições são de um ambiente de CI e não incluem o download de uma lista real nem toda a interface. Não representam garantia de desempenho em qualquer PC.
+As medições no executor do GitHub não incluem o download da lista ou o uso prolongado em hardware doméstico.
 
 O modo Econômico reduz miniaturas de 340 para 160 px, limita a uma solicitação simultânea de imagem e reduz a cota do cache em RAM de 24 para 6 MiB e em disco de 300 para 60 MB. As cotas não representam a memória total do aplicativo.
 
@@ -169,7 +171,7 @@ dotnet publish src/Desktop.App -c Release -r win-x64 --self-contained -o out
 | 0.10 | Backup por lista e distribuição local |
 | 1.0 | Meta de estabilidade — ainda não lançada |
 
-Ainda faltam aceite visual e teste prolongado de oito horas em Windows real, compatibilidade com provedores autorizados, backup global e assinatura da distribuição.
+Ainda faltam aceite visual e teste prolongado de oito horas em Windows real, compatibilidade com provedores autorizados e assinatura Authenticode.
 
 ### Documentação
 
@@ -195,7 +197,7 @@ No menu **Mais e configurações**, use **Backup completo** para guardar todas a
 
 ### Verificar o ZIP oficial
 
-Baixe o ZIP e o arquivo `.sha256` da mesma release. Antes de extrair, compare o hash apresentado com `Get-FileHash -Algorithm SHA256 .\LKO-PLAYER-0.19.0-win-x64.zip` (ajuste o nome à versão baixada). Não execute um pacote com hash divergente. O checksum não substitui assinatura digital. O instalador 0.19.0 adiciona verificações de caminhos, links e identidade do pacote instalado; CI de rollback com fixtures aprovada. Nenhum dado do catálogo deve ser apagado pelo instalador.
+Baixe o ZIP e o arquivo `.sha256` da mesma publicação. Antes de extrair, compare o hash com o resultado de `Get-FileHash -Algorithm SHA256 .\LKO-PLAYER-0.24.0-win-x64.zip`, ajustando o nome à versão baixada. Se o hash divergir, descarte o arquivo. A partir da 0.24.0, o GitHub também permite verificar a procedência pelo comando `gh attestation verify .\LKO-PLAYER-0.24.0-win-x64.zip --repo Kaihub12/LKO-PLAYER`. A atestação cobre o ZIP e o fluxo de publicação. O executável ainda não tem assinatura Authenticode.
 
 ## Preparação para 1.0
 

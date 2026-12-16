@@ -527,8 +527,21 @@
               <ComboBoxItem Content="Parar em 30 min" Tag="30"/>
               <ComboBoxItem Content="Parar em 60 min" Tag="60"/>
             </ComboBox>
-            <Button Style="{StaticResource MediaButton}" ToolTip="Tela cheia" Content="&#xE740;" Click="OnFull"/>
+            <Button x:Name="MiniPlayer" Style="{StaticResource MediaButton}" ToolTip="Mini-player sempre visível (Ctrl+P)"
+                    Content="&#xE8A7;" Click="OnMiniPlayer"/>
+            <Button x:Name="FullPlayer" Style="{StaticResource MediaButton}" ToolTip="Tela cheia" Content="&#xE740;" Click="OnFull"/>
           </WrapPanel>
+          <DockPanel x:Name="MiniBar" DockPanel.Dock="Bottom" Visibility="Collapsed" Margin="6,2" Focusable="True">
+            <Button x:Name="RestorePlayer" DockPanel.Dock="Right" Style="{StaticResource MediaButton}" ToolTip="Voltar ao player (Esc ou Ctrl+P)"
+                    FontFamily="Segoe UI" FontSize="13" Content="Expandir" Click="OnMiniPlayer"/>
+            <Button Style="{StaticResource MediaButton}" ToolTip="Pausar ou retomar" Click="OnPause" Foreground="{StaticResource ThemeAccent}"
+                    Content="{Binding Content, ElementName=Pause, Mode=OneWay}"/>
+            <Button Style="{StaticResource MediaButton}" ToolTip="Ativar ou desativar som" Click="OnMute"
+                    Content="{Binding Content, ElementName=Sound, Mode=OneWay}"/>
+            <Button x:Name="MiniStop" Style="{StaticResource MediaButton}" ToolTip="Parar e voltar ao início" Content="&#xE71A;" Click="OnStop"/>
+            <TextBlock Margin="6,0" Text="{Binding Text, ElementName=PlaybackStateLabel, Mode=OneWay}" FontSize="11"
+                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{StaticResource ThemeHighlight}"/>
+          </DockPanel>
           <DockPanel x:Name="Timeline" DockPanel.Dock="Bottom" Margin="18,8,18,0" Visibility="Collapsed">
             <TextBlock Text="{Binding TimeLabel}" VerticalAlignment="Center" Foreground="#DDD6FE" FontSize="13"/>
             <Button Content="Do início" ToolTip="Recomeçar o vídeo" DockPanel.Dock="Right" Style="{StaticResource Ghost}" Click="OnRestart"/>
@@ -591,6 +604,18 @@
         </StackPanel>
       </Border>
       </ScrollViewer>
+    </Grid>
+    <Grid x:Name="UpdateOverlay" Visibility="Collapsed" Background="#B0090612">
+      <Border Width="420" VerticalAlignment="Center" Background="{StaticResource ThemeSurface}"
+              BorderBrush="{StaticResource ThemeLine}" BorderThickness="1" CornerRadius="14" Padding="24">
+        <StackPanel>
+          <TextBlock FontSize="19" FontWeight="SemiBold" Text="Atualização do LKO PLAYER"/>
+          <TextBlock x:Name="UpdatePhase" Margin="0,12,0,18" Foreground="{StaticResource ThemeMuted}"
+                     TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+          <Button x:Name="CancelUpdate" Style="{StaticResource Ghost}" Click="OnCancelUpdate"
+                  HorizontalAlignment="Right" Content="Cancelar"/>
+        </StackPanel>
+      </Border>
     </Grid>
   </Grid>
 </Window>

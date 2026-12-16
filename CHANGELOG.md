@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.25.0 — Mini-player, capas e retorno de versão
+
+- Mini-player sempre visível com Ctrl+P, pausa, som e saída por Esc. Mantém a superfície de vídeo e a sessão LibVLC.
+- Identidade do conteúdo na chave das miniaturas e na consulta de filmes. Evita reaproveitar a imagem de outra obra quando o provedor recicla endereços. O cache antigo será repovoado sob demanda.
+- Consultas de favoritos começam pelos itens salvos, inclusive no Windows e em séries com episódios pendentes.
+- Atualização com progresso, cancelamento e retorno local a uma versão verificada. Restaurar backup preserva o consentimento local para verificação de atualizações.
+- CI com teste de rollback entre binários reais e atualização dos links do README depois da publicação.
+
 ## 0.24.0 — Biblioteca, reprodução e distribuição
 
 - Abertura do SQLite fora da interface, pesquisa FTS cancelável com correção de grafia e sincronização de séries priorizada por seleção.

@@ -64,6 +64,7 @@ public partial class MainWindow : Window
         _healthTimer.Tick += (_, _) => _playback?.CheckHealth();
         _playbackEpgTimer.Tick += (_, _) => UpdatePlaybackEpg();
         Loaded += (_, _) => { StartEpgTimer(); StartSeriesSync(); };
+        Closing += (_, _) => LeaveMiniPlayer();
         Closed += (_, _) =>
         {
             StopSeriesSync();

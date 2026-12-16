@@ -60,7 +60,7 @@ public partial class MainWindow
         var target = _session.Observe(position, duration, true);
         if (target.HasValue) player.Time = target.Value;
         Timeline.DataContext = new PlaybackProgress(position, duration);
-        Timeline.Visibility = _full ? Visibility.Collapsed : Visibility.Visible;
+        Timeline.Visibility = CompactPlayer ? Visibility.Collapsed : Visibility.Visible;
         if (!SeekBar.IsMouseCaptureWithin) SeekBar.Value = (double)position / duration;
         if (Environment.TickCount64 - _lastSave >= 10000) SaveVideo();
     }

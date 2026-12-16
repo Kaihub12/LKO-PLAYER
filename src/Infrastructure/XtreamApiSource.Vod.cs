@@ -90,11 +90,11 @@ public static partial class XtreamApiSource
     }
 
     public static async Task<ProviderMovieInfo?> FetchMovieInfoAsync(string source,string media,bool allowHttp,
-        CancellationToken ct=default,HttpClient? client=null)
+        CancellationToken ct=default,HttpClient? client=null,string cacheIdentity="")
     {
         var location = MovieInfoEndpoint(source,media,allowHttp);
         if (location is null) return null;
-        var key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(location)));
+        var key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(location+"\n"+cacheIdentity)));
         var gate = VodKeys[Convert.ToInt32(key[..2],16)%VodKeys.Length];
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(15));

@@ -9,9 +9,11 @@ public partial class MainWindow
     static async Task<ImageSource?> LoadCardArtwork(ChannelStore store,VodCard card,PerformanceMode mode,bool allowNetwork,CancellationToken token,int? requestedDimension = null)
     {
         int dimension = requestedDimension ?? mode.ArtworkMaxDimension;
+        var identity = card.Movie is { } item ? ChannelStore.ArtworkIdentity(item) :
+            ChannelStore.ArtworkIdentity(card.Series!);
         var address = card.Movie is { } row ? store.ArtworkFor(row) :
             card.Series is { } series ? store.ArtworkFor(series) : null;
-        var image = await PosterLoader.LoadAsync(address,token,dimension,allowNetwork).ConfigureAwait(false);
+        var image = await PosterLoader.LoadAsync(address,token,identity,dimension,allowNetwork).ConfigureAwait(false);
         if (image is not null || !allowNetwork) return image;
         if (card.Series is { } seriesTitle)
         {
@@ -20,7 +22,7 @@ public partial class MainWindow
                 await store.EnsureSeriesArtworkAsync(seriesTitle,token).ConfigureAwait(false);
                 var updated=store.ArtworkFor(seriesTitle);
                 if (!string.IsNullOrEmpty(updated) && updated!=address)
-                    return await PosterLoader.LoadAsync(updated,token,dimension,true).ConfigureAwait(false);
+                    return await PosterLoader.LoadAsync(updated,token,identity,dimension,true).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
             catch (Exception) { }
@@ -34,7 +36,7 @@ public partial class MainWindow
             async Task<ImageSource?> TryCandidate(string candidate)
             {
                 if (candidate == address) return null;
-                var loaded = await PosterLoader.LoadAsync(candidate,token,dimension,true).ConfigureAwait(false);
+                var loaded = await PosterLoader.LoadAsync(candidate,token,identity,dimension,true).ConfigureAwait(false);
                 return loaded is not null && store.SaveMovieArtwork(movie,info,candidate,token) ? loaded : null;
             }
             foreach (var candidate in info.ArtworkCandidates)
@@ -45,7 +47,7 @@ public partial class MainWindow
             // O cache guarda somente a miniatura. Sem token na próxima sessão não reutilizar
             // o endereço externo como se tivesse sido fornecido pela própria lista.
             if (extra is null || extra == address || info.ArtworkCandidates.Contains(extra)) return null;
-            return await PosterLoader.LoadAsync(extra,token,dimension,true).ConfigureAwait(false);
+            return await PosterLoader.LoadAsync(extra,token,identity,dimension,true).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
         catch (Exception) { return null; } // Nunca exibir endereço de acesso nem exceção de transporte.

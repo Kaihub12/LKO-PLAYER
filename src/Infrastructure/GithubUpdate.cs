@@ -123,7 +123,7 @@ public static partial class GithubUpdate
         return version+"-"+commit;
     }
 
-    public static async Task<PreparedUpdate> PrepareAsync(GithubRelease release,CancellationToken ct)
+    public static async Task<PreparedUpdate> PrepareAsync(GithubRelease release,CancellationToken ct, IProgress<long>? bytesReceived = null)
     {
         var expected=Base+"v"+release.Version+"/LKO-PLAYER-"+release.Version+"-win-x64.zip";
         if(release.Version<=CurrentVersion || release.Zip!=expected || release.Checksum!=expected+".sha256") throw new InvalidDataException();
@@ -145,13 +145,20 @@ public static partial class GithubUpdate
                 if(response.Content.Headers.ContentLength>MaxZip) throw new InvalidDataException();
                 await using var input=await response.Content.ReadAsStreamAsync(ct);
                 await using var output=File.Create(zip);
-                byte[] buffer=new byte[65536]; long total=0; int n;
+                byte[] buffer=new byte[65536]; long total=0, nextReport=0; int n;
                 while((n=await input.ReadAsync(buffer,ct))>0)
                 {
                     if((total+=n)>MaxZip) throw new InvalidDataException();
                     await output.WriteAsync(buffer.AsMemory(0,n),ct);
+                    if (total >= nextReport)
+                    {
+                        bytesReceived?.Report(total);
+                        nextReport = total + 1024 * 1024;
+                    }
                 }
             }
+            bytesReceived?.Report(0);
+            ct.ThrowIfCancellationRequested();
             VerifyHash(zip,hash);
             using(var archive=ZipFile.OpenRead(zip))
             {

@@ -270,8 +270,8 @@ public partial class ChannelStore
             // Favoritos e histórico costumam ter muito menos linhas que o catálogo.
             // Forçar a tabela pequena no laço externo evita varrer o catálogo inteiro.
             var select = favorites
-                ? ChannelSelect.Replace("FROM channels c\nLEFT JOIN favorites f ON f.key = c.key",
-                    "FROM favorites f CROSS JOIN channels c ON c.key = f.key")
+                ? ChannelSelect.Replace("FROM channels c", "FROM favorites f CROSS JOIN channels c ON c.key=f.key")
+                    .Replace("LEFT JOIN favorites f ON f.key = c.key", "")
                 : recents
                     ? ChannelSelect.Replace("FROM channels c", "FROM history h CROSS JOIN channels c ON c.key=h.key")
                     : ChannelSelect;

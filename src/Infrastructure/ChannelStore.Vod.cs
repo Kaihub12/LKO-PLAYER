@@ -16,7 +16,8 @@ public partial class ChannelStore
         using (var cmd = Cmd(db,"""
             SELECT c.url,s.secret,c.release_year,c.synopsis IS NULL FROM channels c
             LEFT JOIN catalog_source s ON s.id=1 WHERE c.id=$p0 AND c.key=$p1
-            """,row.Id,row.Key))
+            AND c.name=$p2 AND c.grp=$p3 AND c.media_kind=$p4
+            """,row.Id,row.Key,row.Name,row.Group,(int)row.Kind))
         using (var reader = cmd.ExecuteReader())
         {
             if (!reader.Read()) return null;
@@ -27,7 +28,7 @@ public partial class ChannelStore
         }
         var url = _secret.Unprotect(media);
         if (source.Length==0) source=XtreamApiSource.MovieSourceFromMedia(url,allowHttp) ?? "";
-        var info = await XtreamApiSource.FetchMovieInfoAsync(source,url,allowHttp,token,client).ConfigureAwait(false);
+        var info = await XtreamApiSource.FetchMovieInfoAsync(source,url,allowHttp,token,client,ArtworkIdentity(row)).ConfigureAwait(false);
         if (info is null || (year.HasValue && info.Metadata.Year.HasValue && year != info.Metadata.Year)) return null;
         token.ThrowIfCancellationRequested();
         var metadata = info.Metadata;
@@ -37,9 +38,9 @@ public partial class ChannelStore
             // A URL cifrada também identifica a geração da mídia. Preservar os dados originais.
             if (Exec(db,"""
                 UPDATE channels SET synopsis=COALESCE(synopsis,$p3),release_year=COALESCE(release_year,$p4)
-                WHERE id=$p0 AND key=$p1 AND url=$p2
+                WHERE id=$p0 AND key=$p1 AND url=$p2 AND name=$p5 AND grp=$p6
                 """,row.Id,row.Key,media,metadata.Synopsis.Length==0 ? DBNull.Value : _secret.Protect(metadata.Synopsis),
-                metadata.Year.HasValue ? metadata.Year.Value : DBNull.Value) != 1) return null;
+                metadata.Year.HasValue ? metadata.Year.Value : DBNull.Value,row.Name,row.Group) != 1) return null;
         }
         return new ProviderMovieInfo(info.ArtworkCandidates,metadata with { Year = year ?? metadata.Year },info.TmdbId,media);
     }
@@ -51,7 +52,8 @@ public partial class ChannelStore
             ArtworkAddress.Accept(address,allowHttp:true) is not { } artwork) return false;
         token.ThrowIfCancellationRequested();
         using var db = Open();
-        return Exec(db,"UPDATE channels SET artwork=$p3 WHERE id=$p0 AND key=$p1 AND url=$p2",
-            row.Id,row.Key,info.Media,_secret.Protect(artwork))==1;
+        return Exec(db,"""
+            UPDATE channels SET artwork=$p3 WHERE id=$p0 AND key=$p1 AND url=$p2 AND name=$p4 AND grp=$p5
+            """,row.Id,row.Key,info.Media,_secret.Protect(artwork),row.Name,row.Group)==1;
     }
 }

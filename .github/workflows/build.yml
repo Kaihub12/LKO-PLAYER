@@ -90,5 +90,11 @@ jobs:
         timeout-minutes: 3
         run: |
           & tests/InstallerSmoke.ps1 -Installer Instalar.ps1 -Root (Join-Path $env:RUNNER_TEMP 'lko-installer-regression')
+      - name: Validar rollback com binários reais e abertura WPF
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: pwsh
+        timeout-minutes: 6
+        run: |
+          & tests/InstalledReleaseSmoke.ps1 -Installer out/Instalar.ps1 -Root (Join-Path $env:RUNNER_TEMP 'lko-real-rollback')
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: "iptv-${{ github.sha }}", path: out }

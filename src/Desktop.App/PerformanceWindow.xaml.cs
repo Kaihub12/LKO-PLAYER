@@ -9,12 +9,19 @@ public partial class PerformanceWindow : Window
         BufferMode.SelectedIndex switch { 0 => 500, 2 => 3000, _ => 1500 },
         DecoderMode.SelectedIndex == 1, AutoArtwork.IsChecked == true, HttpArtwork.IsChecked == true, AutoNext.IsChecked == true, AutoUpdate.IsChecked == true);
     public bool ClearCache => Clear.IsChecked == true;
+    readonly Infrastructure.PreparedUpdate? _previous = Infrastructure.GithubUpdate.PreviousInstallation();
+    public Infrastructure.PreparedUpdate? RollbackRequested { get; private set; }
     public bool UpdateRequested { get; private set; }
 
     public PerformanceWindow(PerformanceMode current, long cacheBytes, long? diskBytes)
     {
         InitializeComponent();
         UpdateVersion.Text = "Versão instalada: " + Infrastructure.GithubUpdate.CurrentVersion;
+        if (_previous is not null)
+        {
+            RestoreVersion.Content = "Voltar à versão " + _previous.Key.Split('-')[0];
+            RestoreVersion.Visibility = Visibility.Visible;
+        }
         AutoNext.IsChecked = current.AutoNextEpisode;
         AutoUpdate.IsChecked = current.CheckForUpdates;
         AutoArtwork.IsChecked = current.AutomaticArtwork;
@@ -31,5 +38,6 @@ public partial class PerformanceWindow : Window
     }
 
     void OnSave(object sender, RoutedEventArgs e) => DialogResult = true;
+    void OnRestoreVersion(object sender, RoutedEventArgs e) { RollbackRequested = _previous; DialogResult = true; }
     void OnUpdate(object sender,RoutedEventArgs e) { UpdateRequested=true; DialogResult=true; }
 }

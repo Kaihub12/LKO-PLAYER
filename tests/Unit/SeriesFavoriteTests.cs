@@ -61,4 +61,33 @@ public sealed class SeriesFavoriteTests : IDisposable
         Assert.Equal(2,store.ReadSeries("acao","Séries",50,true).Titles.Count);
         Assert.Empty(store.ReadSeries("outro","",favorites:true).Titles);
     }
+
+    [Fact]
+    public async Task Favoritos_hibridos_preservam_titulo_sem_episodios_e_isolam_grupos_homonimos()
+    {
+        static async IAsyncEnumerable<Channel> Catalog()
+        {
+            await Task.Yield();
+            yield return new("xtream|series-index|1", "Ação", "Originais", "", Kind: MediaKind.Series);
+            yield return new("xtream|series-index|2", "Ação", "Dubladas", "", Kind: MediaKind.Series);
+            yield return new("xtream|series-index|3", "Ação", "Outras", "", Kind: MediaKind.Series);
+            yield return new("a", "Ação S01E01", "Originais", "", Kind: MediaKind.Series);
+            yield return new("b", "Ação S02E01", "Originais", "", Kind: MediaKind.Series);
+            yield return new("c", "Ação S01E01", "Outras", "", Kind: MediaKind.Series);
+        }
+
+        var store = Library.Open(1);
+        await store.ReplaceAsync(Catalog(), rememberedSource: XtreamApiSource.CreateLocation("https://example.invalid", "u", "p"));
+        Assert.True(store.SetSeriesFavorite(new("Ação", "Originais", 2, 2), true));
+        Assert.True(store.SetSeriesFavorite(new("Ação", "Dubladas", 0, 0), true));
+        Assert.Equal(new[] {
+            new SeriesTitle("Ação", "Dubladas", 0, 0, true),
+            new SeriesTitle("Ação", "Originais", 2, 2, true)
+        }, store.ReadSeries("acao", "", favorites: true).Titles);
+        Assert.Empty(store.ReadSeries("", "Outras", favorites: true).Titles);
+        Assert.Single(store.ReadSeries("acao", "Dubladas", favorites: true).Titles);
+        store.ToggleFavorite("b");
+        Assert.Equal("b", Assert.Single(store.Search("acao", "Originais", true, 12, kind: MediaKind.Series)).Key);
+        Assert.Empty(store.Search("", "Outras", true, 12));
+    }
 }

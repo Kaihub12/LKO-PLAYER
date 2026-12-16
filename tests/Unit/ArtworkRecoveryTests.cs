@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using Core.Domain;
 using Infrastructure;
+using Microsoft.Data.Sqlite;
 using Xunit;
 
 public sealed class ArtworkRecoveryTests
@@ -122,6 +123,66 @@ public sealed class ArtworkRecoveryTests
             store.Replace([new Channel("a","Obra S01E01","Séries","https://example.test/1",Kind:MediaKind.Series,Artwork:"https://example.test/1.jpg"),
                 new Channel("b","Obra S01E02","Séries","https://example.test/2",Kind:MediaKind.Series,Artwork:"https://example.test/2.jpg")]);
             Assert.Null(store.ArtworkFor(Assert.Single(store.ReadSeries("","").Titles)));
+        }
+        finally { folder.Delete(true); }
+    }
+
+    [Fact]
+    public async Task Reimportacao_com_id_e_endereco_reciclados_nao_reaproveita_ou_sobrescreve_a_outra_obra()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var store = new CatalogLibrary(folder.FullName,new Protector()).Open(1);
+            var film = new Channel("xtream|vod|123","Antigo","Filmes",Movie,Kind:MediaKind.Movie,
+                Artwork:"https://example.test/poster/123.jpg");
+            store.Replace([film]);
+            var old = Assert.Single(store.Search("","",false,1));
+            var handler = new Response("""{"info":{"movie_image":"/anterior.jpg"}}""");
+            using var client = new HttpClient(handler);
+            var info = Assert.IsType<ProviderMovieInfo>(await store.ProviderMovieInfoAsync(old,false,default,client));
+            store.Replace([film with { Name = "Outro" }]);
+            var current = Assert.Single(store.Search("","",false,1));
+            Assert.NotEqual(ChannelStore.ArtworkIdentity(old),ChannelStore.ArtworkIdentity(current));
+            Assert.Equal(ChannelStore.ArtworkIdentity(current),ChannelStore.ArtworkIdentity(current with { Id=8,Favorite=true }));
+            Assert.Null(store.ArtworkFor(old));
+            Assert.Null(await store.ProviderMovieInfoAsync(old,false,default,client));
+            Assert.Equal(1,handler.Count);
+            Assert.False(store.SaveMovieArtwork(old,info,info.Artwork,default));
+            Assert.Equal(film.Artwork,store.ArtworkFor(current));
+        }
+        finally { folder.Delete(true); }
+    }
+
+    sealed class VariableProtector : ISecretProtector
+    {
+        byte _sequence;
+        public byte[] Protect(string text) => [++_sequence,..Encoding.UTF8.GetBytes(text)];
+        public string Unprotect(byte[] data) => Encoding.UTF8.GetString(data.AsSpan(1));
+    }
+
+    [Fact]
+    public void Mesma_capa_cifrada_separadamente_continua_valida_para_serie()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var protector = new VariableProtector();
+            var file = Path.Combine(folder.FullName,"catalogo.db");
+            var store = new ChannelStore(file,protector);
+            const string cover = "https://example.test/serie.jpg";
+            store.Replace([new Channel("a","Obra S01E01","Séries","https://example.test/1",Kind:MediaKind.Series,Artwork:cover),
+                new Channel("b","Obra S01E02","Séries","https://example.test/2",Kind:MediaKind.Series,Artwork:cover)]);
+            // Simula o mesmo endereço protegido novamente após sair do cache de importação.
+            using (var db = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource=file,Pooling=false }.ToString()))
+            {
+                db.Open();
+                using var command = db.CreateCommand();
+                command.CommandText = "UPDATE channels SET artwork=$blob WHERE id=2";
+                command.Parameters.AddWithValue("$blob",protector.Protect(cover));
+                Assert.Equal(1,command.ExecuteNonQuery());
+            }
+            Assert.Equal(cover,store.ArtworkFor(Assert.Single(store.ReadSeries("","").Titles)));
         }
         finally { folder.Delete(true); }
     }

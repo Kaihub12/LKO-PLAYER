@@ -62,14 +62,14 @@ static class PosterLoader
         AutomaticDecompression = System.Net.DecompressionMethods.GZip | System.Net.DecompressionMethods.Deflate | System.Net.DecompressionMethods.Brotli
     }) { Timeout = Timeout.InfiniteTimeSpan };
 
-    public static async Task<ImageSource?> LoadAsync(string? address, CancellationToken token, int dimension = 340, bool allowNetwork = true)
+    public static async Task<ImageSource?> LoadAsync(string? address, CancellationToken token, string identity, int dimension = 340, bool allowNetwork = true)
     {
         bool allowHttp = AllowHttp;
         if (string.IsNullOrWhiteSpace(address)) { Interlocked.Increment(ref _missing); return null; }
         if (ArtworkAddress.Accept(address,allowHttp) is not { } url) { Interlocked.Increment(ref _blocked); return null; }
         if (dimension is < 1 or > 340) throw new ArgumentOutOfRangeException(nameof(dimension));
         // A chave do cache não contém o endereço nem parâmetros de acesso em texto.
-        string key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(url + "\n" + dimension)));
+        string key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(url + "\n" + dimension + "\n" + identity)));
         token.ThrowIfCancellationRequested();
         if (Cache.TryGet(key, out var cached)) return cached;
         var keySlot = KeySlots[Convert.ToInt32(key[..2],16) % KeySlots.Length];

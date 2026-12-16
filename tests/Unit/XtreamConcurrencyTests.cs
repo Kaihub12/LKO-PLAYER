@@ -103,6 +103,52 @@ public sealed class XtreamConcurrencyTests
     }
 
     [Fact]
+    public async Task Reimportacao_da_mesma_fonte_restaura_atividade_ao_ressincronizar_episodios()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            using var handler = new Fake();
+            using var client = new HttpClient(handler);
+            var source = XtreamApiSource.CreateLocation("https://example.test","u","p");
+            var path = Path.Combine(dir.FullName,"catalog.db");
+            var store = new ChannelStore(path,new Protector());
+            Task<long> Refresh() => store.ReplaceAsync(
+                XtreamApiSource.StreamAsync(source,client:client,deferredSeries:true),rememberedSource:source);
+
+            await Refresh();
+            var title = Assert.Single(store.ReadSeries("Series 7","").Titles);
+            Assert.True(store.SetSeriesFavorite(title,true));
+            await store.EnsureSeriesAsync(title,default,client);
+            var original = Assert.Single(store.ReadEpisodes(title,1).Episodes).Channel;
+            var position = new PlaybackProgress(12000,48000);
+            store.ToggleFavorite(original.Key);
+            store.RecordPlayed(original.Key);
+            store.SaveProgress(original.Key,position);
+
+            // Falha depois de iniciar a troca não deve invalidar o catálogo anterior.
+            await Assert.ThrowsAsync<FormatException>(() => store.ReplaceAsync(
+                Titles("A","B"),rememberedSource:source));
+            Assert.Equal(position, Assert.Single(store.ReadContinueWatching()).Progress);
+
+            await Refresh();
+            Assert.Single(handler.Requested);
+            store = new ChannelStore(path,new Protector());
+            var favorite = Assert.Single(store.ReadSeries("","",favorites:true).Titles);
+            Assert.Equal(title.Title, favorite.Title);
+            Assert.Equal(position, store.LoadProgress(original.Key));
+            await store.EnsureSeriesAsync(favorite,default,client);
+            var resumed = Assert.Single(store.ReadContinueWatching());
+            Assert.Equal(original.Key,resumed.Key);
+            Assert.Equal(position,resumed.Progress);
+            Assert.True(resumed.Favorite);
+            Assert.Equal(resumed,Assert.Single(store.Search("","",true,10,recents:true)));
+            Assert.Equal(resumed,store.Summary().LastPlayed);
+        }
+        finally { dir.Delete(true); }
+    }
+
+    [Fact]
     public async Task Selecao_concorrente_compartilha_consulta()
     {
         var dir=Directory.CreateTempSubdirectory();

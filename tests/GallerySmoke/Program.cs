@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using Core.Domain;
 using Desktop.App;
@@ -114,6 +115,7 @@ static class Program
                 if (gallery.IsVisible || query.Text.Length != 0)
                     throw new InvalidOperationException("Consulta anterior reabriu a galeria.");
                 Console.WriteLine("Galeria WPF preenchida: filmes, séries, paginação, tamanhos lógicos 720/910/1366 e retorno ao início aprovados.");
+                await CheckMiniPlayer(window);
                 window.Close();
                 app.Shutdown(0);
             }
@@ -126,6 +128,43 @@ static class Program
         };
         try { return app.Run(); }
         finally { try { folder.Delete(true); } catch (IOException) { } }
+    }
+
+    // Exercita a janela e os controles, sem acionar a rede ou criar outra sessão VLC.
+    static async Task CheckMiniPlayer(MainWindow window)
+    {
+        var video = window.FindName("Video");
+        var bar = (FrameworkElement)window.FindName("MiniBar");
+        var controls = (FrameworkElement)window.FindName("ControlsBar");
+        var library = (FrameworkElement)window.FindName("Library");
+        var bounds = window.RestoreBounds;
+        void Press(Key key) => window.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice,
+            PresentationSource.FromVisual(window)!, Environment.TickCount, key) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+
+        window.SetPlayerLayout(true);
+        Click(window, "MiniPlayer");
+        await Wait(() => window.Topmost && bar.IsVisible && !controls.IsVisible && !library.IsVisible);
+        Click(window, "RestorePlayer");
+        await Wait(() => !window.Topmost && controls.IsVisible && library.IsVisible);
+        if (window.MinWidth != 680 || window.MinHeight != 440 ||
+            Math.Abs(window.RestoreBounds.Width - bounds.Width) > 2 || Math.Abs(window.RestoreBounds.Height - bounds.Height) > 2)
+            throw new InvalidOperationException("Dimensões da janela não foram restauradas após o mini-player.");
+
+        Click(window, "MiniPlayer");
+        Press(Key.F);
+        await Wait(() => !window.Topmost && !bar.IsVisible && window.WindowStyle == WindowStyle.None);
+        Press(Key.Escape);
+        await Wait(() => window.WindowStyle == WindowStyle.SingleBorderWindow && controls.IsVisible);
+        Click(window, "MiniPlayer");
+        Press(Key.Escape);
+        await Wait(() => !window.Topmost && !bar.IsVisible && controls.IsVisible);
+        Click(window, "MiniPlayer");
+        Click(window, "MiniStop");
+        await Wait(() => !window.Topmost && !bar.IsVisible && library.IsVisible &&
+            ((ItemsControl)window.FindName("HomeShelves")).Items.Count > 0);
+        if (video is null || !ReferenceEquals(video, window.FindName("Video")))
+            throw new InvalidOperationException("A superfície de vídeo mudou na troca de modo.");
+        Console.WriteLine("Mini-player WPF, restauração, tela cheia, Esc e retorno ao início aprovados sem reprodução.");
     }
 
     static void Click(Window window,string name) =>

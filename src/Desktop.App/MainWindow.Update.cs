@@ -7,6 +7,14 @@ namespace Desktop.App;
 public partial class MainWindow
 {
     bool _updating;
+    CancellationTokenSource? _updateCancellation;
+
+    void OnCancelUpdate(object sender, RoutedEventArgs e)
+    {
+        CancelUpdate.IsEnabled = false;
+        _updateCancellation?.Cancel();
+    }
+
     bool CanUpdate => IsLoaded && !_saving && !IsWatching && _epgCancellation is null && IsActive && IsEnabled;
 
     internal void CheckForUpdatesOnStartup()
@@ -14,9 +22,13 @@ public partial class MainWindow
         if (_performance.CheckForUpdates) UpdateFromGithub(automatic: true);
     }
 
-    async void UpdateFromGithub(bool automatic = false)
+    async void UpdateFromGithub(bool automatic = false, PreparedUpdate? rollback = null)
     {
-        if (_updating || (!automatic && !CanUpdate)) return;
+        if (_updating || (!automatic && !CanUpdate))
+        {
+            if (!automatic) Status.Text = _updating ? "Já existe uma verificação em andamento." : "Conclua a operação atual antes de atualizar.";
+            return;
+        }
         _updating = true;
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(10));
         void Cancel(object? sender, EventArgs args) => timeout.Cancel();
@@ -27,18 +39,26 @@ public partial class MainWindow
         {
             if (automatic) await Task.Delay(4000, timeout.Token);
             if (!CanUpdate || (automatic && !_performance.CheckForUpdates)) return;
-            if (!automatic) Status.Text = "Consultando versões oficiais do GitHub…";
-            var release = await GithubUpdate.FindAsync(timeout.Token);
-            if (!CanUpdate || (automatic && !_performance.CheckForUpdates)) return;
-            if (release is null)
+            GithubRelease? release = null;
+            string question;
+            if (rollback is null)
             {
-                if (!automatic) Status.Text = "Nenhuma versão oficial mais recente disponível.";
-                return;
+                if (!automatic) Status.Text = "Consultando versões oficiais do GitHub…";
+                release = await GithubUpdate.FindAsync(timeout.Token);
+                if (!CanUpdate || (automatic && !_performance.CheckForUpdates)) return;
+                if (release is null)
+                {
+                    if (!automatic) Status.Text = "Nenhuma versão oficial mais recente disponível.";
+                    return;
+                }
+                question = $"Instalar LKO PLAYER {release.Version} e reiniciar? O ZIP será comparado ao build aprovado no GitHub. Sem assinatura Authenticode.";
             }
-            if (MessageBox.Show(this, $"Instalar LKO PLAYER {release.Version} e reiniciar? O ZIP será comparado ao build aprovado no GitHub. Sem assinatura Authenticode.",
-                "Atualização", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+            else
+                question = $"Voltar à versão {rollback.Key.Split('-')[0]} e reiniciar? As listas e preferências ficarão no computador.";
+            if (MessageBox.Show(this, question, "Atualização", MessageBoxButton.YesNo, MessageBoxImage.Question,
+                MessageBoxResult.No) != MessageBoxResult.Yes)
             {
-                Status.Text = $"LKO PLAYER {release.Version} disponível em Desempenho.";
+                Status.Text = release is null ? "Retorno cancelado." : $"LKO PLAYER {release.Version} disponível em Desempenho.";
                 return;
             }
             if (!CanUpdate) return;
@@ -47,10 +67,23 @@ public partial class MainWindow
             StopSeriesSync();
             _epgTimer.Stop();
             CancelArtwork();
-            Status.Text = "Baixando e verificando o pacote oficial…";
-            var update = await Task.Run(() => GithubUpdate.PrepareAsync(release, timeout.Token), timeout.Token);
+            _updateCancellation = timeout;
+            UpdateOverlay.Visibility = Visibility.Visible;
+            UpdatePhase.Text = rollback is null ? "Conferindo a origem do ZIP no GitHub…" : "Verificando os arquivos da versão anterior…";
+            CancelUpdate.IsEnabled = true;
+            CancelUpdate.Focus();
+            var progress = new Progress<long>(bytes =>
+            {
+                if (_updateCancellation == timeout && !timeout.IsCancellationRequested)
+                    UpdatePhase.Text = bytes > 0 ? $"Baixando o pacote oficial · {bytes / 1048576d:N1} MiB" : "Conferindo SHA-256 e extraindo os arquivos…";
+            });
+            var update = rollback is null
+                ? await Task.Run(() => GithubUpdate.PrepareAsync(release!, timeout.Token, progress), timeout.Token)
+                : await Task.Run(() => GithubUpdate.PrepareRollback(rollback, timeout.Token), timeout.Token);
             timeout.Token.ThrowIfCancellationRequested();
-            Status.Text = "Aguardando a nova janela…";
+            _updateCancellation = null;
+            CancelUpdate.IsEnabled = false;
+            UpdatePhase.Text = "Aguardando a nova janela…";
             candidate = Process.Start(new ProcessStartInfo(update.Executable)
             {
                 UseShellExecute = false, WorkingDirectory = System.IO.Path.GetDirectoryName(update.Executable)!
@@ -71,22 +104,29 @@ public partial class MainWindow
             if (!shortcut) MessageBox.Show("Versão instalada. Não foi possível atualizar o atalho da área de trabalho.", "LKO PLAYER");
             Close();
         }
+        catch (OperationCanceledException) when (candidate is null && !CancelUpdate.IsEnabled && IsLoaded)
+        {
+            Status.Text = "Operação cancelada. A instalação atual foi mantida.";
+        }
         catch (Exception)
         {
             if (!activated && candidate is not null)
             {
-                try { candidate.CloseMainWindow(); } catch (InvalidOperationException) { }
+                try { candidate.CloseMainWindow(); } catch (Exception) { }
             }
             if (IsLoaded && (!automatic || installing))
-                Status.Text = "Não foi possível confirmar a atualização. Verifique a rede e a publicação oficial no GitHub.";
+                Status.Text = rollback is null ? "Não foi possível confirmar a atualização. Verifique a rede e a publicação oficial no GitHub."
+                    : "Não foi possível validar ou abrir a versão anterior. A instalação atual foi mantida.";
         }
         finally
         {
             Closed -= Cancel;
             candidate?.Dispose();
+            _updateCancellation = null;
             _updating = false;
             if (installing && !activated && IsLoaded)
             {
+                UpdateOverlay.Visibility = Visibility.Collapsed;
                 Shell.IsEnabled = true;
                 _epgTimer.Start();
                 StartSeriesSync();

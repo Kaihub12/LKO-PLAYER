@@ -51,6 +51,7 @@ public partial class MainWindow
     void OnPlaybackState(PlaybackState state)
     {
         if (!IsWatching) return;
+        if (state == PlaybackState.Error) LeaveMiniPlayer();
         _lastPlaybackState = state;
         PlaybackStateLabel.Text = state switch
         {
@@ -154,8 +155,9 @@ public partial class MainWindow
         }
     }
 
-    void SetPlayerLayout(bool watching)
+    internal void SetPlayerLayout(bool watching)
     {
+        if (!watching) LeaveMiniPlayer();
         if (watching) _healthTimer.Start(); else _healthTimer.Stop();
         if (!watching)
         {
@@ -170,7 +172,7 @@ public partial class MainWindow
         }
         Rail.Visibility = PageTitle.Visibility = watching ? Visibility.Collapsed : Visibility.Visible;
         PlayerPane.Visibility = Back.Visibility = watching ? Visibility.Visible : Visibility.Collapsed;
-        LibraryColumn.Width = watching ? new GridLength(306) : new GridLength(1, GridUnitType.Star);
+        LibraryColumn.Width = watching ? new GridLength(CompactPlayer ? 0 : 306) : new GridLength(1, GridUnitType.Star);
         VideoColumn.Width = watching ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
         Library.Margin = watching ? new Thickness(12, 16, 12, 10) : new Thickness(24, 18, 24, 18);
         SearchBox.Width = watching ? 236 : 300;
@@ -265,14 +267,68 @@ public partial class MainWindow
     void OnLouder(object sender, RoutedEventArgs e) => _engine.Volume += 5;
     void OnFull(object sender, RoutedEventArgs e) => FullScreen(true);
 
+    // A mesma janela e o mesmo HWND de vídeo permanecem ativos na troca de modo.
+    sealed record MiniRestore(Rect Bounds, WindowState State, double MinWidth, double MinHeight, bool Topmost);
+    MiniRestore? _mini;
+    bool CompactPlayer => _full || _mini is not null;
+
+    void ApplyPlayerChrome()
+    {
+        Timeline.Visibility = !CompactPlayer && Timeline.DataContext is PlaybackProgress
+            ? Visibility.Visible : Visibility.Collapsed;
+        ControlsBar.Visibility = Library.Visibility = PlayerHeader.Visibility =
+            CompactPlayer ? Visibility.Collapsed : Visibility.Visible;
+        LibraryColumn.Width = new GridLength(CompactPlayer ? 0 : 306);
+        MiniBar.Visibility = _mini is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    void OnMiniPlayer(object sender, RoutedEventArgs e)
+    {
+        if (!IsWatching || WindowState == WindowState.Minimized) return;
+        if (_mini is not null) { LeaveMiniPlayer(); return; }
+        FullScreen(false);
+        var bounds = RestoreBounds;
+        if (bounds.IsEmpty || !double.IsFinite(bounds.Left) || !double.IsFinite(bounds.Top)) return;
+        _mini = new(bounds, WindowState, MinWidth, MinHeight, Topmost);
+        var area = SystemParameters.WorkArea;
+        bool primary = area.Contains(new Point(Left + ActualWidth / 2, Top + ActualHeight / 2));
+        WindowState = WindowState.Normal;
+        MinWidth = 320;
+        MinHeight = 220;
+        Width = 448;
+        Height = 332;
+        if (primary)
+        {
+            Left = Math.Max(area.Left, area.Right - Width - 16);
+            Top = Math.Max(area.Top, area.Bottom - Height - 16);
+        }
+        Topmost = true;
+        ApplyPlayerChrome();
+        MiniBar.Focus();
+    }
+
+    void LeaveMiniPlayer()
+    {
+        if (_mini is not { } previous) return;
+        _mini = null;
+        Topmost = previous.Topmost;
+        WindowState = WindowState.Normal;
+        MinWidth = previous.MinWidth;
+        MinHeight = previous.MinHeight;
+        Width = previous.Bounds.Width;
+        Height = previous.Bounds.Height;
+        Left = previous.Bounds.Left;
+        Top = previous.Bounds.Top;
+        WindowState = previous.State;
+        ApplyPlayerChrome();
+    }
+
     void FullScreen(bool on)
     {
         if (!IsWatching || on == _full) return;
+        if (on) LeaveMiniPlayer();
         _full = on;
-        Timeline.Visibility = !on && Timeline.DataContext is PlaybackProgress ? Visibility.Visible : Visibility.Collapsed;
-        ControlsBar.Visibility = Library.Visibility = PlayerHeader.Visibility =
-            on ? Visibility.Collapsed : Visibility.Visible;
-        LibraryColumn.Width = new GridLength(on ? 0 : 306);
+        ApplyPlayerChrome();
         if (on) _previousState = WindowState;
         WindowState = WindowState.Normal;
         WindowStyle = on ? WindowStyle.None : WindowStyle.SingleBorderWindow;
@@ -282,6 +338,11 @@ public partial class MainWindow
     void OnKey(object s, KeyEventArgs e)
     {
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (UpdateOverlay.IsVisible)
+        {
+            if (key == Key.Escape && CancelUpdate.IsEnabled) OnCancelUpdate(s,e);
+            return;
+        }
         if (Editor.Visibility == Visibility.Visible)
         {
             if (key == Key.Escape && !_saving) { CloseEditor(); e.Handled = true; }
@@ -299,6 +360,7 @@ public partial class MainWindow
         }
         if (key == Key.K && Keyboard.Modifiers == ModifierKeys.Control)
         {
+            LeaveMiniPlayer();
             FullScreen(false);
             if (DetailsPage.Visibility == Visibility.Visible) OnCinemaSearch(s, e);
             Query.Focus();
@@ -310,6 +372,11 @@ public partial class MainWindow
             else OnShortcut(key switch { Key.D2 => LiveNav, Key.D3 => MoviesNav, Key.D4 => SeriesNav, _ => FavoritesNav },e);
         }
         else if (!IsWatching) return;
+        else if (key == Key.P && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            if (!e.IsRepeat) OnMiniPlayer(s, e);
+        }
+        else if (key == Key.Escape && _mini is not null) LeaveMiniPlayer();
         else if (key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Alt) FullScreen(!_full);
         else if (key == Key.Escape && _full) FullScreen(false);
         else if (Keyboard.FocusedElement is TextBox or ComboBox or ComboBoxItem or Slider) return;

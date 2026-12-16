@@ -5,6 +5,15 @@ using Xunit;
 public sealed class PerformanceTests
 {
     [Fact]
+    public void Restauracao_nao_transfere_consentimento_de_rede()
+    {
+        var backup = new PerformanceMode(true, AutomaticArtwork:true, AllowHttpArtwork:true, CheckForUpdates:true);
+        var local = new PerformanceMode(false);
+        Assert.Equal(new PerformanceMode(true), backup.WithLocalConsent(local));
+        Assert.Equal(backup with { Economy = false }, local.WithLocalConsent(backup));
+    }
+
+    [Fact]
     public void Modo_economico_reduz_limites_e_desliga_animacao()
     {
         var normal = new PerformanceMode(false);

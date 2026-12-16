@@ -4,7 +4,10 @@ using System.Text.RegularExpressions;
 
 namespace Infrastructure;
 
-public sealed record PreparedUpdate(string Key, string ManifestHash, string Executable);
+public sealed record PreparedUpdate(string Key, string ManifestHash, string Executable)
+{
+    internal string? RollbackFrom { get; init; }
+}
 
 public static partial class GithubUpdate
 {
@@ -62,6 +65,56 @@ public static partial class GithubUpdate
     static string ManifestDigest(string folder) =>
         Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(Path.Combine(folder, "package-manifest.json"))));
 
+    const string KeyPattern = @"\A[0-9]+\.[0-9]+\.[0-9]+-[a-fA-F0-9]{40}\z";
+
+    // O retorno é local e explícito. Estados antigos sem hash fixado ficam a cargo
+    // do instalador manual. Uma cópia portátil não pode trocar a instalação ativa.
+    public static PreparedUpdate? PreviousInstallation()
+    {
+        try { return PreviousInstallation(InstallRoot, Environment.ProcessPath ?? ""); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or
+            InvalidDataException or InvalidOperationException or KeyNotFoundException) { return null; }
+    }
+
+    internal static PreparedUpdate? PreviousInstallation(string root, string running)
+    {
+        var state = Path.Combine(root, "install-state.json");
+        var versions = Path.Combine(root, "versions");
+        if (!File.Exists(state)) return null;
+        RejectLink(root);
+        RejectLink(versions);
+        RejectLink(state);
+        if (new FileInfo(state).Length > 16384) return null;
+        using var json = JsonDocument.Parse(File.ReadAllText(state));
+        var current = json.RootElement.GetProperty("current").GetString() ?? "";
+        var previous = json.RootElement.GetProperty("previous").GetString() ?? "";
+        if (previous == current || !Regex.IsMatch(current,KeyPattern) || !Regex.IsMatch(previous,KeyPattern) ||
+            !string.Equals(running,Path.Combine(versions,current,"Desktop.App.exe"),StringComparison.OrdinalIgnoreCase) ||
+            !json.RootElement.TryGetProperty("previousManifestSha256",out var pin)) return null;
+        var digest = pin.GetString() ?? "";
+        var target = Path.Combine(versions,previous);
+        if (digest.Length != 64 || !digest.All(Uri.IsHexDigit) || !File.Exists(Path.Combine(target,"Desktop.App.exe"))) return null;
+        RejectLink(target);
+        return new(previous,digest,Path.Combine(target,"Desktop.App.exe")) { RollbackFrom = current };
+    }
+
+    public static PreparedUpdate PrepareRollback(PreparedUpdate update, CancellationToken ct)
+    {
+        if (update != PreviousInstallation()) throw new InvalidDataException();
+        VerifyRollbackPackage(update,ct);
+        return update;
+    }
+
+    internal static void VerifyRollbackPackage(PreparedUpdate update, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        var folder = Path.GetDirectoryName(update.Executable)!;
+        var version = Version.Parse(update.Key.Split('-')[0]);
+        if (VerifyPackage(folder,version,ct) != update.Key ||
+            !ManifestDigest(folder).Equals(update.ManifestHash,StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Pacote anterior alterado.");
+    }
+
     // Chamado apenas após a nova janela responder. Se ela falhar, o estado e o atalho ficam intactos.
     public static bool Activate(PreparedUpdate update)
     {
@@ -70,8 +123,8 @@ public static partial class GithubUpdate
         RejectLink(Path.Combine(InstallRoot,"versions"));
         RejectLink(folder);
         if (update.Executable != Path.Combine(InstallRoot, "versions", update.Key, "Desktop.App.exe") ||
-            ManifestDigest(folder) != update.ManifestHash) throw new InvalidDataException();
-        SaveActivation(InstallRoot, update.Key, update.ManifestHash);
+            !ManifestDigest(folder).Equals(update.ManifestHash,StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException();
+        SaveActivation(InstallRoot, update.Key, update.ManifestHash, update.RollbackFrom);
         if (!OperatingSystem.IsWindows()) return false;
         try
         {
@@ -85,30 +138,33 @@ public static partial class GithubUpdate
         catch (Exception) { return false; }
     }
 
-    internal static void SaveActivation(string root, string key, string digest)
+    internal static void SaveActivation(string root, string key, string digest, string? rollbackFrom = null)
     {
-        const string pattern = @"\A[0-9]+\.[0-9]+\.[0-9]+-[a-fA-F0-9]{40}\z";
-        if (!Regex.IsMatch(key,pattern) || digest.Length != 64 || !digest.All(Uri.IsHexDigit)) throw new InvalidDataException();
+        if (!Regex.IsMatch(key,KeyPattern) || digest.Length != 64 || !digest.All(Uri.IsHexDigit)) throw new InvalidDataException();
         var state = Path.Combine(root, "install-state.json");
         string previous = "", previousManifestSha256 = "";
+        if (rollbackFrom is not null && !File.Exists(state)) throw new InvalidDataException();
         if (File.Exists(state))
         {
             RejectLink(state);
             if (new FileInfo(state).Length > 16384) throw new InvalidDataException();
             using var old = JsonDocument.Parse(File.ReadAllText(state));
             previous = old.RootElement.GetProperty("current").GetString() ?? "";
-            if (!Regex.IsMatch(previous,pattern)) throw new InvalidDataException();
+            if (!Regex.IsMatch(previous,KeyPattern)) throw new InvalidDataException();
             if (old.RootElement.TryGetProperty("currentManifestSha256", out var pin))
                 previousManifestSha256 = pin.GetString() ?? "";
             if (previousManifestSha256.Length != 0 && (previousManifestSha256.Length != 64 || !previousManifestSha256.All(Uri.IsHexDigit)))
                 throw new InvalidDataException();
+            if (rollbackFrom is not null && (previous != rollbackFrom || old.RootElement.GetProperty("previous").GetString() != key ||
+                !digest.Equals(old.RootElement.GetProperty("previousManifestSha256").GetString(),StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidDataException("Instalação modificada durante o retorno.");
             if (previous == key)
             {
                 if (previousManifestSha256.Length != 0 && !digest.Equals(previousManifestSha256,StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException();
                 return;
             }
-            if (Version.Parse(previous.Split('-')[0]) >= Version.Parse(key.Split('-')[0])) throw new InvalidDataException();
+            if (rollbackFrom is null && Version.Parse(previous.Split('-')[0]) >= Version.Parse(key.Split('-')[0])) throw new InvalidDataException();
         }
         var temp = state + "." + Guid.NewGuid().ToString("N");
         try
