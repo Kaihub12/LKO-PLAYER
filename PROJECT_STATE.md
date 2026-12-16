@@ -2,6 +2,8 @@
 
 > **Escopo vigente:** player pessoal/local, sem ativação, painel ou revenda. RF-05 foi retirado por decisão do usuário. O [ROADMAP.md](ROADMAP.md) prevalece sobre o escopo gerenciado da especificação original e sobre as pendências históricas deste arquivo.
 
+**Build 0.29.0 solicitado** — Compilação Windows x64 e publicação por GitHub Actions, sem testes ou benchmarks nesta execução. Manifesto, SHA-256 e verificação de procedência mantidos. Resultado ainda não confirmado.
+
 **0.29.0 (não testada)** — Player Experience: indicador de buffer com atraso visual de 350 ms durante reprodução, sincronização de estados e seleção, feedback de som, atalhos sem repetição e README reorganizado com downloads distintos. Sem compilação, testes, benchmarks ou CI manual por solicitação do usuário. Pacote Windows oficial continua na 0.26.0; aceite P0 permanece pendente.
 
 **0.28.0 (não testada)** — Smart Viewport: orçamento compartilhado de capas e logos de linhas, cancelamento de capas automáticas ao minimizar e retomada do destaque, preservação de imagens na consulta manual e saída rápida no modo somente cache. Cancelamento de galeria não exibe erro. Sem compilação, testes, benchmarks ou execução no Windows por solicitação do usuário. Aceite P0 e pacote binário continuam pendentes.

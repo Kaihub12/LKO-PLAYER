@@ -1,4 +1,4 @@
-name: Publicar ZIP Windows validado
+name: Publicar ZIP Windows
 on:
   workflow_run:
     workflows: [build]
@@ -80,7 +80,11 @@ jobs:
             unzip -Z1 "$file" | grep -Fx 'Desktop.App.exe' >/dev/null
             unzip -Z1 "$file" | grep -Fx 'Instalar.ps1' >/dev/null
             sha256sum "$file" > "$file.sha256"
-            printf '%s\n' "Pré-release oficial Windows x64. Versão sem teste manual no Windows. Extraia todo o ZIP e abra Desktop.App.exe." "CI: https://github.com/$REPO/actions/runs/$run" "Inclui instalador, manifesto e atestação de procedência do GitHub. Sem Authenticode ou aceite integral 1.0." > notes.md
+            local mode='CI completa executada; sem teste manual no Windows.'
+            if jq -e '.head_commit.message | contains("[build-only]")' run.json >/dev/null; then
+              mode='Somente compilação e empacotamento: sem testes, smoke ou benchmarks.'
+            fi
+            printf '%s\n' "Pré-release oficial Windows x64. $mode Extraia todo o ZIP e abra Desktop.App.exe." "CI: https://github.com/$REPO/actions/runs/$run" "Inclui instalador, manifesto e atestação de procedência do GitHub. Sem Authenticode ou aceite integral 1.0." > notes.md
             printf 'file=%s\nversion=%s\nsha=%s\ntag_sha=%s\n' "$file" "$version" "$sha" "$tag_sha" >> "$GITHUB_OUTPUT"
           }
           publish_run "$RUN_ID"
@@ -137,6 +141,13 @@ jobs:
               body, count = re.subn(rf"(?m)^\[{ref}\]: [^\r\n]+", f"[{ref}]: {target}", body)
               if count != 1:
                   raise ValueError("Referência de download ausente ou duplicada")
+          # A versão visível do botão acompanha o link publicado.
+          body = re.sub(r'(?<=Windows%20ZIP-)[0-9]+\.[0-9]+\.[0-9]+', version, body)
+          body = re.sub(r'(?<=BAIXAR_APLICATIVO-)[0-9]+\.[0-9]+\.[0-9]+', version, body)
+          body = re.sub(r'(?<=Baixar aplicativo Windows )[0-9]+\.[0-9]+\.[0-9]+', version, body)
+          body = re.sub(r'(?<=ZIP Windows x64 — )[0-9]+\.[0-9]+\.[0-9]+', version, body)
+          body = re.sub(r'(\[Aplicativo Windows x64\]\[zip-windows\] \| \*\*)[0-9]+\.[0-9]+\.[0-9]+', lambda m: m.group(1)+version, body)
+          body = re.sub(r'As versões 0\.27\.0–0\.29\.0 ainda não possuem pacote Windows validado\.', 'Consulte as notas da publicação para saber quais verificações foram executadas.', body)
           if body != original:
               update = dict(branch="main", sha=doc["sha"], message=f"docs: download oficial {version}",
                             content=base64.b64encode(body.encode("utf-8")).decode("ascii"))

@@ -2,6 +2,8 @@
 
 ## 0.29.0 — Player Experience (não testada)
 
+- Build Windows x64 e publicação solicitados posteriormente, sem testes ou benchmarks; resultado ainda não confirmado.
+
 - Indicador de buffer durante reprodução com atraso de 350 ms, evitando alternância visual em eventos breves; preserva indicação de abertura, pausa e reconexão.
 - Estado inicial, título e mídia selecionada sincronizados antes da abertura no motor.
 - Ícone e dica de som atualizados ao reproduzir, silenciar e ajustar volume.

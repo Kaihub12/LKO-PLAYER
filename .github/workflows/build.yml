@@ -10,11 +10,14 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with: { dotnet-version: 10.0.x }
-      - run: dotnet test tests/Unit
+      - if: !contains(github.event.head_commit.message || '', '[build-only]')
+        run: dotnet test tests/Unit
       - name: Testar DPAPI e reprodução local com LibVLC
+        if: !contains(github.event.head_commit.message || '', '[build-only]')
         timeout-minutes: 3
         run: dotnet run --project tests/PlaybackSmoke -c Release
       - name: Medir catálogos locais com 50 e 200 mil itens
+        if: !contains(github.event.head_commit.message || '', '[build-only]')
         timeout-minutes: 8
         run: |
           dotnet run --project tools/CatalogBenchmark -c Release -- 50000
@@ -22,6 +25,7 @@ jobs:
           dotnet run --project tools/CatalogBenchmark -c Release --no-build -- 200000
       - run: dotnet publish src/Desktop.App -c Release -r win-x64 --self-contained -o out
       - name: Verificar abertura do pacote Windows x64
+        if: !contains(github.event.head_commit.message || '', '[build-only]')
         shell: pwsh
         timeout-minutes: 2
         run: |
@@ -54,19 +58,24 @@ jobs:
             if (!$app.HasExited) { $app.Kill() }
           }
       - name: Testar galeria WPF com catálogo preenchido
+        if: !contains(github.event.head_commit.message || '', '[build-only]')
         timeout-minutes: 4
         run: dotnet run --project tests/GallerySmoke -c Release
-      - name: Gerar manifesto e testar instalação por usuário
+      - name: Gerar manifesto e testar instalação por usuário (quando habilitado)
+        env:
+          BUILD_ONLY: ${{ contains(github.event.head_commit.message || '', '[build-only]') }}
         shell: pwsh
         timeout-minutes: 4
         run: |
-          Copy-Item Instalar.ps1 out/
+          Copy-Item Abrir.cmd out/ -Force
+          Copy-Item Instalar.ps1 out/ -Force
           $root = (Resolve-Path out).Path
           $version = ([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version
           $files = @(Get-ChildItem -LiteralPath $root -Recurse -File | ForEach-Object {
             @{ path = [IO.Path]::GetRelativePath($root,$_.FullName); sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash }
           })
           @{ version = [string]$version; commit = $env:GITHUB_SHA; files = $files } | ConvertTo-Json -Depth 5 | Set-Content out/package-manifest.json -Encoding utf8
+          if ($env:BUILD_ONLY -eq 'true') { exit 0 }
           $testRoot = Join-Path $env:RUNNER_TEMP 'lko-install-test'
           & out/Instalar.ps1 -InstallRoot $testRoot -NoShortcut
           $state = Get-Content (Join-Path $testRoot 'install-state.json') -Raw | ConvertFrom-Json
@@ -86,12 +95,13 @@ jobs:
             if (!$app.CloseMainWindow() -or !$app.WaitForExit(15000) -or $app.ExitCode -ne 0) { throw 'Falha ao fechar executavel instalado.' }
           } finally { if (!$app.HasExited) { $app.Kill() } }
       - name: Testar upgrade, rollback e rejeição de pacote adulterado
+        if: !contains(github.event.head_commit.message || '', '[build-only]')
         shell: pwsh
         timeout-minutes: 3
         run: |
           & tests/InstallerSmoke.ps1 -Installer Instalar.ps1 -Root (Join-Path $env:RUNNER_TEMP 'lko-installer-regression')
       - name: Validar rollback com binários reais e abertura WPF
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message || '', '[build-only]')
         shell: pwsh
         timeout-minutes: 6
         run: |

@@ -30,7 +30,7 @@ Player pessoal para Windows · TV ao vivo · Filmes · Séries
 
 [zip-source]: https://github.com/Kaihub12/LKO-PLAYER/archive/refs/heads/main.zip
 
-> O ZIP de código-fonte não é o instalador. As versões 0.27.0–0.29.0 ainda não possuem pacote Windows validado. O atualizador do aplicativo continua usando as releases oficiais com verificação de integridade.
+> O ZIP de código-fonte não é o instalador. A compilação e publicação da 0.29.0 foram solicitadas sem testes; consulte as notas da release para saber se o pacote foi gerado. O atualizador do aplicativo continua usando as releases oficiais com verificação de integridade.
 
 ## Novidades da 0.29.0
 
@@ -64,7 +64,7 @@ O ZIP contém o aplicativo compilado, runtime .NET, LibVLC, instalador e manifes
 2. Extraia o ZIP inteiro em uma pasta.
 3. Abra **Desktop.App.exe** ou instale conforme a seção abaixo.
 
-A distribuição é pré-estável. Os links acima só avançam depois da publicação do pacote validado.
+A distribuição é pré-estável. Os links só avançam após a publicação e conferência da integridade do pacote. Uma compilação bem-sucedida não substitui testes.
 
 ### Instalação por usuário
 
