@@ -2,27 +2,43 @@
 
 <img src="docs/brand.svg" alt="LKO PLAYER — Purple Cinema" width="100%">
 
+# LKO PLAYER
+
 **Sua biblioteca. Seu player. Seu controle.**
 
-Reprodutor IPTV pessoal para Windows, com interface cinematográfica roxa,  
-TV ao vivo, filmes, séries e organização local da sua biblioteca.
+Player pessoal para Windows · TV ao vivo · Filmes · Séries
 
 [![Windows](https://img.shields.io/badge/Windows-x64-7854CF?style=flat-square)](#requisitos)
-[![.NET](https://img.shields.io/badge/.NET-10-512BD4?style=flat-square)](#desenvolvimento)
-[![Build](https://github.com/Kaihub12/LKO-PLAYER/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/Kaihub12/LKO-PLAYER/actions/workflows/build.yml)
+[![Código-fonte](https://img.shields.io/badge/MAIN-0.29.0%20n%C3%A3o%20testada-6D28D9?style=flat-square)](#versão-de-desenvolvimento)
+[![Pacote Windows](https://img.shields.io/badge/Windows%20ZIP-0.26.0-512BD4?style=flat-square)](#baixar-para-windows)
 
-[![Baixar ZIP Windows x64](https://img.shields.io/badge/BAIXAR_ZIP-Windows_x64-8B5CF6?style=for-the-badge)][zip-windows]
+[![Baixar aplicativo Windows 0.26.0](https://img.shields.io/badge/BAIXAR_APLICATIVO-0.26.0_Windows_x64-8B5CF6?style=for-the-badge)][zip-windows]
+[![Baixar código 0.29.0](https://img.shields.io/badge/BAIXAR_C%C3%93DIGO-0.29.0_main-4C1D95?style=for-the-badge)][zip-source]
 
-[**Releases**](https://github.com/Kaihub12/LKO-PLAYER/releases) · [Instalação](#baixar-para-windows) · [Recursos](#recursos) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)
+[Releases](https://github.com/Kaihub12/LKO-PLAYER/releases) · [Instalação](#baixar-para-windows) · [Recursos](#recursos) · [Novidades](#novidades-da-0290) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)
 
 </div>
 
 ---
 
+## Escolha seu download
 
-> **Código-fonte 0.28.0 não testado:** [baixar ZIP da main](https://github.com/Kaihub12/LKO-PLAYER/archive/refs/heads/main.zip). O botão de download Windows continua apontando para o último pacote publicado, não para a 0.28.0.
->
-> **0.27.0 não testada.** Atalhos novos no player: Page Up/Down troca de canal, ← → saltam 10 s em vídeos. Nas prateleiras, Shift + roda rola a fileira.
+| Pacote | Versão | Conteúdo |
+|---|---|---|
+| [Aplicativo Windows x64][zip-windows] | **0.26.0** | Executável, runtime, LibVLC, instalador e manifesto. Pré-release oficial. |
+| [Código-fonte da main][zip-source] | **0.29.0** | Arquivos do projeto, requer SDK .NET 10 e compilação. Não testado. |
+
+[zip-source]: https://github.com/Kaihub12/LKO-PLAYER/archive/refs/heads/main.zip
+
+> O ZIP de código-fonte não é o instalador. As versões 0.27.0–0.29.0 ainda não possuem pacote Windows validado. O atualizador do aplicativo continua usando as releases oficiais com verificação de integridade.
+
+## Novidades da 0.29.0
+
+**Player Experience** — indicação de buffer com atraso de 350 ms durante reprodução para evitar piscadas breves, estados de pausa/abertura/reconexão mais coerentes, ícone e dica de volume atualizados, atalhos de tela cheia e mute protegidos contra repetição involuntária. Inclui melhorias de capas e viewport das versões anteriores.
+
+## Versão de desenvolvimento
+
+Para usar o [ZIP da main][zip-source], extraia tudo em uma pasta no Windows e abra `Abrir.cmd`. É necessário o SDK .NET 10; o script orienta a instalação quando necessário. A compilação pode falhar: esta versão não foi testada. Para apenas instalar e usar, prefira o pacote Windows publicado.
 
 ## Conheça o LKO PLAYER
 
@@ -37,7 +53,7 @@ Um player independente para organizar e reproduzir suas fontes autorizadas, sem 
 
 ## Baixar para Windows
 
-[**Baixar o ZIP Windows x64**][zip-windows] · [SHA-256][sha-windows] · [Publicações e notas](https://github.com/Kaihub12/LKO-PLAYER/releases)
+[**Baixar o ZIP Windows x64 — 0.26.0**][zip-windows] · [SHA-256][sha-windows] · [Publicações e notas](https://github.com/Kaihub12/LKO-PLAYER/releases)
 
 [zip-windows]: https://github.com/Kaihub12/LKO-PLAYER/releases/download/v0.26.0/LKO-PLAYER-0.26.0-win-x64.zip
 [sha-windows]: https://github.com/Kaihub12/LKO-PLAYER/releases/download/v0.26.0/LKO-PLAYER-0.26.0-win-x64.zip.sha256
@@ -114,6 +130,9 @@ Desde a 0.24.0, a verificação ao abrir é opcional. Na 0.25.0 é possível aco
 | F / Alt+Enter | Alternar tela cheia |
 | Ctrl+P | Alternar o mini-player sempre visível durante a reprodução (0.25.0) |
 | Backspace | Voltar ao canal anterior |
+| Page Up / Page Down | Canal anterior / seguinte (desde 0.27.0) |
+| ← / → | Retroceder / avançar 10 s em VOD (desde 0.27.0) |
+| ↑ / ↓ | Ajustar volume (desde 0.27.0) |
 | Esc | Sair do mini-player, da tela cheia ou dos detalhes |
 | M | Silenciar |
 
@@ -184,6 +203,10 @@ dotnet publish src/Desktop.App -c Release -r win-x64 --self-contained -o out
 | 0.8 | Detalhes integrados e Minha lista |
 | 0.9 | Player & TV |
 | 0.10 | Backup por lista e distribuição local |
+| 0.26 | Atualização Xtream por seção, busca unificada e player externo |
+| 0.27 | Polimento Purple Cinema (código não testado) |
+| 0.28 | Smart Viewport (código não testado) |
+| 0.29 | Player Experience (código não testado) |
 | 1.0 | Meta de estabilidade — ainda não lançada |
 
 Ainda faltam aceite visual e teste prolongado de oito horas em Windows real, compatibilidade com provedores autorizados e assinatura Authenticode.

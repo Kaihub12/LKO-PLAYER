@@ -17,6 +17,23 @@ public partial class MainWindow
     bool _scrollToPlaying;
     PlaybackState _lastPlaybackState;
     ChannelRow? _previousChannel;
+    readonly DispatcherTimer _bufferLabelTimer = new() { Interval = TimeSpan.FromMilliseconds(350) };
+    bool _bufferingNow;
+
+    void ResetBufferLabel()
+    {
+        _bufferLabelTimer.Stop();
+        _bufferingNow = false;
+    }
+
+    string PlayingLabel => _playingRow?.Kind == MediaKind.Live ? "AO VIVO" : "REPRODUZINDO";
+
+    void ShowDelayedBufferLabel()
+    {
+        _bufferLabelTimer.Stop();
+        if (IsWatching && _bufferingNow && _lastPlaybackState == PlaybackState.Playing)
+            PlaybackStateLabel.Text = "CARREGANDO BUFFER";
+    }
 
     // Não carregar DLLs, plugins e decodificadores ao navegar pela biblioteca.
     LibVlcEngine CreateEngine()
@@ -44,9 +61,15 @@ public partial class MainWindow
     void OnBufferingChanged(bool buffering)
     {
         if (!IsWatching) return;
-        if (buffering) PlaybackStateLabel.Text = "CARREGANDO BUFFER";
-        else if (PlaybackStateLabel.Text == "CARREGANDO BUFFER")
-            PlaybackStateLabel.Text = _lastPlaybackState == PlaybackState.Playing ? (_playingRow?.Kind == MediaKind.Live ? "AO VIVO" : "REPRODUZINDO") : _lastPlaybackState == PlaybackState.Paused ? "PAUSADO" : "AGUARDANDO VÍDEO";
+        _bufferingNow = buffering;
+        _bufferLabelTimer.Stop();
+        if (_lastPlaybackState == PlaybackState.Playing)
+        {
+            if (buffering) _bufferLabelTimer.Start();
+            else PlaybackStateLabel.Text = PlayingLabel;
+        }
+        else if (_lastPlaybackState == PlaybackState.Opening)
+            PlaybackStateLabel.Text = buffering ? "CARREGANDO BUFFER" : "ABRINDO";
     }
 
     void OnPlaybackState(PlaybackState state)
@@ -54,6 +77,9 @@ public partial class MainWindow
         if (!IsWatching) return;
         if (state == PlaybackState.Error) LeaveMiniPlayer();
         _lastPlaybackState = state;
+        if (state is PlaybackState.Opening or PlaybackState.Reconnecting or PlaybackState.Error or PlaybackState.Ended or PlaybackState.Idle)
+            ResetBufferLabel();
+        else if (state == PlaybackState.Paused) _bufferLabelTimer.Stop();
         PlaybackStateLabel.Text = state switch
         {
             PlaybackState.Opening => "ABRINDO",
@@ -61,9 +87,14 @@ public partial class MainWindow
             PlaybackState.Reconnecting => "RECONECTANDO",
             PlaybackState.Paused => "PAUSADO",
             PlaybackState.Error => "FALHA NA REPRODUÇÃO",
-            PlaybackState.Playing => _playingRow?.Kind == MediaKind.Live ? "AO VIVO" : "REPRODUZINDO",
+            PlaybackState.Playing => PlayingLabel,
             _ => ""
         };
+        if (state == PlaybackState.Playing)
+        {
+            if (_bufferingNow) _bufferLabelTimer.Start();
+            UpdateSoundControl();
+        }
         if (state != PlaybackState.Buffering) TrackMenu.IsEnabled = _playingRow is not null;
         PlayingTitle.ToolTip = _engine.RequestedMode + " (configuração solicitada, não confirmação do decoder efetivo)";
         if (state == PlaybackState.Buffering) return;
@@ -129,15 +160,18 @@ public partial class MainWindow
             SetPlayerLayout(true);
             PlayingTitle.Text = row.Name;
             RetryPlayback.Visibility = Visibility.Collapsed;
+            ResetBufferLabel();
             _lastPlaybackState = PlaybackState.Opening;
             PlaybackStateLabel.Text = "ABRINDO";
+            Status.Text = "Abrindo…";
+            Pause.Content = "\uE769";
             TrackMenu.IsEnabled = false;
             if (TrackMenu.ContextMenu is { } menu) menu.IsOpen = false;
             TrackMenu.ContextMenu = null;
-            engine.Open(source, _performance.Playback, row.Kind);
-            PlayingTitle.ToolTip = _engine.RequestedMode + " (configuração solicitada)";
             _playingId = row.Id;
             _playingRow = row;
+            engine.Open(source, _performance.Playback, row.Kind);
+            PlayingTitle.ToolTip = _engine.RequestedMode + " (configuração solicitada)";
             TrackMenu.IsEnabled = true;
             StartPlaybackEpg(row);
             FindNextEpisode(row, _store, _episodeLookup);
@@ -164,6 +198,7 @@ public partial class MainWindow
         if (watching) _healthTimer.Start(); else _healthTimer.Stop();
         if (!watching)
         {
+            ResetBufferLabel();
             _playingId = null;
             _previousChannel = null;
             PreviousChannel.Visibility = Visibility.Collapsed;
@@ -323,7 +358,15 @@ public partial class MainWindow
     {
         if (!_engine.CanControl) return;
         _engine.Mute = !_engine.Mute;
-        Sound.Content = _engine.Mute ? "\uE74F" : "\uE767";
+        UpdateSoundControl();
+    }
+    void UpdateSoundControl()
+    {
+        if (!_engine.CanControl) return;
+        bool muted = _engine.Mute;
+        int volume = Math.Clamp(_engine.Volume, 0, 100);
+        Sound.Content = muted || volume == 0 ? "\uE74F" : "\uE767";
+        Sound.ToolTip = muted ? $"Som silenciado · volume {volume}%" : $"Volume {volume}% · silenciar";
     }
     void OnQuieter(object sender, RoutedEventArgs e) => ChangeVolume(-5);
     void OnLouder(object sender, RoutedEventArgs e) => ChangeVolume(5);
@@ -332,6 +375,7 @@ public partial class MainWindow
     {
         if (!_engine.CanControl) return;
         _engine.Volume += step;
+        UpdateSoundControl();
         Status.Text = $"Volume {Math.Clamp(_engine.Volume, 0, 100)}%";
     }
 
@@ -465,14 +509,14 @@ public partial class MainWindow
         {
             if (!e.IsRepeat) OnPreviousChannel(s, e);
         }
-        else if (key == Key.F) FullScreen(!_full);
+        else if (key == Key.F) { if (!e.IsRepeat) FullScreen(!_full); }
         else if (key is Key.PageUp or Key.PageDown && _playingRow?.Kind == MediaKind.Live)
         {
             if (!e.IsRepeat) Zap(key == Key.PageUp ? -1 : 1);
         }
         else if (key is Key.Left or Key.Right && Keyboard.FocusedElement is not Button && _playingRow?.Kind != MediaKind.Live)
             Seek(key == Key.Left ? -10000 : 10000);
-        else if (key == Key.M) OnMute(s, e);
+        else if (key == Key.M) { if (!e.IsRepeat) OnMute(s, e); }
         else if (key is Key.Up or Key.Down && Keyboard.FocusedElement is not ListBoxItem) ChangeVolume(key == Key.Up ? 5 : -5);
         else return;
         e.Handled = true;

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.29.0 — Player Experience (não testada)
+
+- Indicador de buffer durante reprodução com atraso de 350 ms, evitando alternância visual em eventos breves; preserva indicação de abertura, pausa e reconexão.
+- Estado inicial, título e mídia selecionada sincronizados antes da abertura no motor.
+- Ícone e dica de som atualizados ao reproduzir, silenciar e ajustar volume.
+- Atalhos F e M não alternam repetidamente ao manter a tecla pressionada.
+- README inicial reorganizado com downloads separados e versões explícitas: código-fonte 0.29.0 e aplicativo publicado 0.26.0.
+- Sem compilação, testes, benchmarks ou CI manual por solicitação do usuário. Não há pacote Windows 0.29.0 validado.
+
 ## 0.28.0 — Smart Viewport (não testada)
 
 - Capas e logos de linhas, incluindo Continuar assistindo, compartilham o orçamento de concorrência com pôsteres e só são solicitados no viewport.

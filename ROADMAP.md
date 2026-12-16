@@ -109,3 +109,6 @@ Sequência proposta, ajustável à CI e a regressões. Antes de lançar próxima
 
 
 - 0.28.0 — Smart Viewport: concorrência compartilhada de capas automáticas de linhas e pôsteres, cancelamento ao minimizar e retomada do destaque. Consulta manual reaproveita capas existentes. Sem testes ou compilação por solicitação do usuário; critérios P0 de aceite e distribuição permanecem pendentes.
+
+
+- 0.29.0 — Player Experience: estabilização visual do estado de buffer, feedback de som e atalhos, organização da página inicial do GitHub. Sem compilação ou testes por solicitação do usuário. Distribuição binária e aceite P0 permanecem pendentes.

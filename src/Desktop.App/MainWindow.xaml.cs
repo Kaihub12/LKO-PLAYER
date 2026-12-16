@@ -62,6 +62,7 @@ public partial class MainWindow : Window
         _timer.Tick += (_, _) => { _timer.Stop(); _limit = 200; Refresh(); };
         _progressTimer.Tick += (_, _) => SampleVideo();
         _healthTimer.Tick += (_, _) => _playback?.CheckHealth();
+        _bufferLabelTimer.Tick += (_, _) => ShowDelayedBufferLabel();
         _playbackEpgTimer.Tick += (_, _) => UpdatePlaybackEpg();
         Loaded += (_, _) => { StartEpgTimer(); StartSeriesSync(); };
         Closing += (_, _) => LeaveMiniPlayer();
@@ -78,6 +79,7 @@ public partial class MainWindow : Window
             InvalidateSearch();
             _sleep.Stop();
             _healthTimer.Stop();
+            ResetBufferLabel();
             FinishVideo();
             if (_playback is { } engine)
             {
