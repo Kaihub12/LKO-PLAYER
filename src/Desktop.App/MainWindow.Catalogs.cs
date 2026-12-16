@@ -335,13 +335,29 @@ public partial class MainWindow
         Catalogs.Focus();
     }
 
-    void OnXtream(object sender, RoutedEventArgs e)
+    async void OnXtream(object sender, RoutedEventArgs e)
     {
         if (_saving || _mode != EditorMode.Import) return;
-        var dialog = new XtreamWindow { Owner = this };
+        var store=_store;
+        bool empty;
+        try { empty=(await Task.Run(store.Summary)).Channels==0; }
+        catch(Exception) { EditorFeedback.Text="Não foi possível consultar a lista."; return; }
+        if(!IsLoaded || _saving || !Editor.IsVisible || !ReferenceEquals(store,_store)) return;
+        var dialog = new XtreamWindow(empty,RememberCatalogSource.IsChecked==true) { Owner = this };
         if (dialog.ShowDialog() != true) return;
         _xtreamSource = dialog.TakeLocation();
         if (_xtreamSource is null) return;
+        if(!empty && XtreamApiSource.IsLocation(_xtreamSource))
+        {
+            var previous=await Task.Run(store.ReadSavedCatalogSource);
+            if(previous is null || !XtreamApiSource.IsLocation(previous.Location))
+            {
+                _xtreamSource=null;
+                EditorFeedback.Text="Para mudar de M3U para API nativa, use Nova lista. A lista atual foi mantida.";
+                return;
+            }
+        }
+        RememberCatalogSource.IsChecked=dialog.Remember;
         Source.Clear();
         OnConfirmEdit(sender, e);
     }
@@ -425,7 +441,7 @@ public partial class MainWindow
             }
             // Não migrar chaves M3U de listas existentes: histórico e favoritos
             // referem-se às chaves antigas. Nessas listas o índice de capas é reparado à parte.
-            if (!refresh && remember && XtreamApiSource.TryPlaylistLocation(source) is { } nativeSource &&
+            if (!refresh && xtreamSource is null && remember && XtreamApiSource.TryPlaylistLocation(source) is { } nativeSource &&
                 (await Task.Run(store.Summary,cancellation.Token)).Channels == 0)
             {
                 source = nativeSource;

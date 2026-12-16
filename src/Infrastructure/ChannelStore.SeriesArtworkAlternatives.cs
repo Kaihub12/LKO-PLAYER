@@ -22,7 +22,7 @@ public partial class ChannelStore
                 SELECT m.series_id,m.generation,m.sample_id,m.candidates,m.retry_at,
                     (SELECT secret FROM catalog_source WHERE id=1)
                 FROM series_artwork_match m WHERE m.title=$p0 AND m.grp=$p1 AND
-                """+ValidArtworkState,title.Title,title.Group))
+                """+" "+ValidArtworkState,title.Title,title.Group))
             using(var r=cmd.ExecuteReader())
             {
                 if(!r.Read()) return [];

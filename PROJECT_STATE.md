@@ -1,5 +1,7 @@
 # Estado do projeto (16/12/2026)
 
+**0.35.0 — Xtream Connection:** CI 49861314749 da 0.34.0 reprovada por `ANDEXISTS` em consulta SQLite de alternativas de capa (344/346 testes aprovados); espaço corrigido. Nova consulta de conta, diagnóstico sem segredos, opção de lembrar fonte no formulário Xtream, API nativa sugerida em listas vazias e proteção contra troca de formato sobre biblioteca existente pelo formulário. Testes sintéticos adicionados; nova CI, pacote oficial e validação com fonte real pendentes. A release oficial anterior permanece 0.33.0 até confirmação.
+
 **0.34.0 — Series Artwork Fallback:** usuário relata que parte das séries agora carrega imagens, parte não. A 0.33.0 tem release e CI bem-sucedidas. Foi identificada ausência de fallback de URLs alternativas para séries identificadas; adicionados vínculo persistente por ID e consulta limitada dos campos de imagem de get_series_info, sem importação de episódios. Não resolve por si só homônimos ou conteúdo sem imagem válida no provedor. CI e aceite real pendentes; solicitar diagnóstico e exemplo de título se persistir.
 
 **0.33.0 — Series Artwork Repair:** usuário informa que as séries seguem sem capas após as versões anteriores. Release 0.32.0 disponível; causa real ainda não confirmada. Removida dependência da importação geral para consultar get_series; reparo explícito pode usar origem de episódios se não houver fonte lembrada, sem alterar lista; conciliação conservadora e contagem de capas efetivas no índice. CI e reprodução do caso real pendentes.

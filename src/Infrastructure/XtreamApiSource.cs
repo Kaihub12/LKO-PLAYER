@@ -139,7 +139,7 @@ public static partial class XtreamApiSource
         phase?.Report("Validando acesso Xtream…");
         using (var auth = await Document(http,access.Api(),DetailLimit,ct).ConfigureAwait(false))
         {
-            if (!auth.RootElement.TryGetProperty("user_info",out var user) || Field(user,"auth") != "1")
+            if (auth.RootElement.ValueKind != JsonValueKind.Object || !auth.RootElement.TryGetProperty("user_info",out var user) || !AccountAuthorized(user))
                 throw new HttpRequestException("Autenticação recusada.",null,HttpStatusCode.Unauthorized);
         }
 

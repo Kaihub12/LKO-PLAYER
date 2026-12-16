@@ -166,4 +166,50 @@ public sealed class XtreamApiTests
         }
         finally { folder.Delete(true); }
     }
+
+    sealed class AccountResponse(string body) : HttpMessageHandler
+    {
+        public int Calls { get; private set; }
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            Calls++;
+            Assert.DoesNotContain("action=",request.RequestUri!.Query);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new StringContent(body)});
+        }
+    }
+
+    [Fact]
+    public async Task Consulta_conta_sem_importar_catalogo()
+    {
+        using var handler=new AccountResponse("""{"user_info":{"auth":true,"status":"Active","exp_date":"1893456000","active_cons":"1","max_connections":3,"is_trial":"0","username":"private","password":"private"}}""");
+        using var client=new HttpClient(handler);
+        var source=XtreamApiSource.CreateLocation("https://example.test","u","p");
+        var account=await XtreamApiSource.CheckAccountAsync(source,false,client:client);
+        Assert.True(account.Authorized);
+        Assert.Equal("Ativa",account.Status);
+        Assert.Equal(1,account.ActiveConnections);
+        Assert.Equal(3,account.MaxConnections);
+        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1893456000),account.ExpiresAt);
+        Assert.Equal(false,account.Trial);
+        Assert.DoesNotContain("private",account.ToString());
+        Assert.Equal(1,handler.Calls);
+    }
+
+    [Fact]
+    public async Task Consulta_conta_rejeita_http_sem_consentimento_e_nao_expoe_status_arbitrario()
+    {
+        using var handler=new AccountResponse("""{"user_info":{"auth":0,"status":"private","exp_date":"invalid","active_cons":"-1"}}""");
+        using var client=new HttpClient(handler);
+        var http=XtreamApiSource.CreateLocation("http://example.test","u","p",true);
+        await Assert.ThrowsAsync<FormatException>(()=>XtreamApiSource.CheckAccountAsync(http,false,client:client));
+        Assert.Equal(0,handler.Calls);
+        var result=await XtreamApiSource.CheckAccountAsync(http,true,client:client);
+        Assert.False(result.Authorized);
+        Assert.Equal("Acesso recusado",result.Status);
+        Assert.Null(result.ExpiresAt);
+        Assert.Null(result.ActiveConnections);
+        Assert.Equal(1,handler.Calls);
+    }
+
 }

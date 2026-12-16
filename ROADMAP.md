@@ -30,6 +30,10 @@ Revisão de escopo aprovada pelo usuário em 15/12/2026. Substitui os requisitos
 
 - Validar alternativas por ID quando cover falta ou falha, inclusive persistência e identidade. Acompanhar diagnóstico das séries que permanecem sem imagem, sem misturar homônimos.
 
+## 0.35.0 — Xtream Connection
+
+- Corrigir SQL do fallback de capas da 0.34.0, validar diagnóstico de conta, modo nativo em listas novas, consentimento para lembrar fonte e proteção da biblioteca legada. Validar CI e uso real antes de declarar concluído.
+
 ## Próximas entregas — ordem proposta
 
 | Prioridade | Entrega | Critério de aceite |

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.0 — Xtream Connection (CI pendente)
+
+- Corrige concatenação SQL `ANDEXISTS` que bloqueou os dois testes de alternativas de capas na CI 49861314749 (344 aprovados, 2 reprovados).
+- Testar conexão Xtream antes da importação: autenticação, status, validade, conexões e conta de teste quando informadas pelo provedor; timeout de 20 s e mensagens sem credenciais.
+- API nativa recomendada por padrão em lista vazia, opção explícita de lembrar fonte com DPAPI no próprio diálogo; preservar escolha M3U explícita e impedir troca de modo legado/nativo sobre lista existente pelo formulário.
+- Aceita autenticação JSON booleana além de 1; testes sintéticos da consulta de conta. CI Windows e aceite real pendentes.
+
 ## 0.34.0 — Series Artwork Fallback (CI pendente)
 
 - Mantém o vínculo de identidade por series_id também quando o catálogo não contém cover; consulta campos alternativos de get_series_info sob demanda se o primeiro endereço não funcionar.
