@@ -48,8 +48,16 @@ static class Program
                     "series-"+i,"Série "+i+" S01E01","Séries","https://example.test/series/"+i+".mp4",Kind:MediaKind.Series, Artwork:"https://example.test/series-poster/"+i+".png")))) yield return item;
                 }
                 await store.ReplaceAsync(Items(),rememberedSource:XtreamApiSource.CreateLocation("https://example.invalid","fixture","fixture"));
-                await CheckArtworkTransport(folder.FullName);
+                // Preparar o disco antes do primeiro acesso do cache da aplicação:
+                // cada ArtworkDiskCache mantém seu próprio índice em memória.
                 SeedArtwork(folder.FullName,store);
+                await CheckArtworkTransport(folder.FullName);
+                var firstMovie = store.Search("","",false,1,kind:MediaKind.Movie).Single();
+                var firstCached = await Task.Run(() => PosterLoader.LoadAsync(
+                    store.ArtworkFor(firstMovie),CancellationToken.None,ChannelStore.ArtworkIdentity(firstMovie),340,false));
+                if (firstCached is not BitmapSource { IsFrozen: true, PixelWidth: 2, PixelHeight: 2 })
+                    throw new InvalidOperationException("Fixture de capa ausente no cache do player: "+PosterLoader.Diagnostics);
+                Console.WriteLine("Miniatura do catálogo disponível no cache do player antes da montagem WPF.");
                 store.SaveProgress("movie-1",new PlaybackProgress(15000,60000));
                 store.RecordPlayed("movie-1");
                 var open = Stopwatch.StartNew();

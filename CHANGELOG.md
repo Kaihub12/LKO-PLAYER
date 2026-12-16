@@ -2,6 +2,8 @@
 
 ## 0.30.0 — Artwork Recovery (validação pendente)
 
+- CI 49795719374: transporte simulado JPEG/PNG e cache passaram; a galeria não encontrou as miniaturas de fixture. Corrigida a ordem de preparação do cache sintético e adicionada verificação prévia pelo carregador real, mantendo a validação visual obrigatória. Nova CI pendente.
+
 - Ajuste após CI 49794217985: 338 testes, compilação e abertura passaram; a nova verificação da home falhou antes de confirmar que a prateleira estava visível. O teste agora rola até o cartão e verifica o Source, sem retirar a exigência. Adicionado teste de transporte HTTP 200 simulado para JPEG/PNG, decodificação e cache RAM/disco.
 - Antecipação limitada de 160 px para pôsteres próximos ao viewport, prioridade aos visíveis, reagendamento pelo contêiner e binding explícito OneWay.
 - Decodificação PNG materializada em uma única etapa com OnLoad e Freeze; contadores separados de cache e decodificação WPF. Nova CI pendente.
