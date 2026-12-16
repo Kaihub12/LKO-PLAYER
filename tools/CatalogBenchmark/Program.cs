@@ -58,6 +58,17 @@ static async Task RunAsync(DirectoryInfo dir, int count)
         var rows = store.Search($"estacao {index:D7}", "", false, page);
         return rows.Count == 1 && rows[0].Id == index + 1 && rows[0].Kind == MediaKind.Live;
     });
+    Measure("Prefixo frequente", _ =>
+    {
+        var rows = store.Search("est", "", false, page);
+        return rows.Count == page && rows[0].Id == 1 && rows[^1].Id == 82 && rows.All(row => row.Kind == MediaKind.Live);
+    });
+    Measure("Correção de grafia", i =>
+    {
+        var index = 10 * (i * (count / 10) / 20);
+        var rows = store.Search($"estacoa {index:D7}", "", false, page);
+        return rows.Count == 1 && rows[0].Id == index + 1 && rows[0].Kind == MediaKind.Live;
+    });
     Measure("Última página", _ =>
     {
         var rows = store.Search("", "", false, page, offset: count - page);

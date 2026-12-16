@@ -16,37 +16,56 @@ public partial class MainWindow
     void AddCatalog(int number) =>
         Catalogs.Items.Add(new ComboBoxItem { Content = _library.Label(number), Tag = number });
 
-    void OnNewCatalog(object sender, RoutedEventArgs e)
+    async void OnNewCatalog(object sender, RoutedEventArgs e)
     {
-        int number;
-        try { number = checked(_library.Numbers().Max() + 1); }
-        catch (Exception) { Status.Text = "Não foi possível criar uma lista."; return; }
-        AddCatalog(number);
-        Catalogs.SelectedIndex = Catalogs.Items.Count - 1;
-        if (_active != number) Catalogs.Items.RemoveAt(Catalogs.Items.Count - 1);
-        else OpenEditor(false);
+        if (!_saving && await ActivateCatalogAsync(null)) OpenEditor(false);
     }
 
-    void OnCatalog(object sender, SelectionChangedEventArgs e)
+    async void OnCatalog(object sender, SelectionChangedEventArgs e)
     {
-        if (Catalogs.SelectedItem is not ComboBoxItem { Tag: int number } || number == _active) return;
-        ChannelStore next;
-        List<string> groups;
+        if (_saving || Catalogs.SelectedItem is not ComboBoxItem { Tag: int number } || number == _active) return;
+        await ActivateCatalogAsync(number);
+    }
+
+    // Criação, seleção e restauração compartilham a abertura. A lista ativa
+    // continua válida se o SQLite não conseguir abrir a nova base.
+    async Task<bool> ActivateCatalogAsync(int? requested)
+    {
+        var saving = _saving;
+        var enabled = Shell.IsEnabled;
+        _saving = true;
+        Shell.IsEnabled = false;
+        Status.Text = "Abrindo lista…";
         try
         {
-            next = _library.Open(number);
-            groups = next.Groups();
+            var next = await Task.Run(() =>
+            {
+                int number = requested ?? checked(_library.Numbers().Max() + 1);
+                return (number, store: _library.Open(number));
+            });
+            if (!IsLoaded) return false;
+            if (requested is null) AddCatalog(next.number);
+            _epgCancellation?.Cancel();
+            _store = next.store;
+            _active = next.number;
+            Catalogs.SelectedItem = Catalogs.Items.Cast<ComboBoxItem>().First(i => (int)i.Tag == _active);
+            LoadGroups();
+            return true;
         }
         catch (Exception)
         {
-            Catalogs.SelectedItem = Catalogs.Items.Cast<ComboBoxItem>().First(i => (int)i.Tag == _active);
-            Status.Text = "Não foi possível abrir a lista selecionada.";
-            return;
+            if (IsLoaded)
+            {
+                Catalogs.SelectedItem = Catalogs.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (int)i.Tag == _active);
+                Status.Text = requested is null ? "Não foi possível criar uma lista." : "Não foi possível abrir a lista selecionada.";
+            }
+            return false;
         }
-        _epgCancellation?.Cancel();
-        _store = next;
-        _active = number;
-        LoadGroups(groups);
+        finally
+        {
+            _saving = saving;
+            Shell.IsEnabled = enabled;
+        }
     }
 
     async void OnDiagnose(object sender, RoutedEventArgs e)
@@ -213,18 +232,19 @@ public partial class MainWindow
         _saving = true;
         CancelEdit.IsEnabled = ConfirmEdit.IsEnabled = false;
         EditorFeedback.Text = "Excluindo lista…";
-        _timer.Stop();
-        ++_seq;
+        InvalidateSearch();
         bool deleted = false;
         try
         {
             var next = await Task.Run(() => _library.Delete(target));
             deleted = true;
             if (!IsLoaded) return;
-            _store = _library.Open(next);
+            var opened = await Task.Run(() => (store: _library.Open(next), numbers: _library.Numbers()));
+            if (!IsLoaded) return;
+            _store = opened.store;
             _active = next;
             Catalogs.Items.Clear();
-            foreach (var number in _library.Numbers()) AddCatalog(number);
+            foreach (var number in opened.numbers) AddCatalog(number);
             Catalogs.SelectedIndex = 0;
             CloseEditor();
             LoadGroups();

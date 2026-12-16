@@ -77,7 +77,7 @@ public partial class MainWindow
         Refresh();
     }
 
-    async Task LoadGallery(ChannelStore store, string text, string group, int seq, bool movies, bool fav, bool recent, bool alphabetical)
+    async Task LoadGallery(ChannelStore store, string text, string group, int seq, bool movies, bool fav, bool recent, bool alphabetical, CancellationToken token)
     {
         int offset = _galleryOffset;
         _galleryMore = false;
@@ -96,14 +96,14 @@ public partial class MainWindow
             if (movies)
             {
                 var rows = await Task.Run(() => store.Search(text, group, fav, ChannelStore.SeriesPageSize + 1,
-                    recent, alphabetical, MediaKind.Movie, offset));
+                    recent, alphabetical, MediaKind.Movie, offset, token), token);
                 more = rows.Count > ChannelStore.SeriesPageSize;
                 if (more) rows.RemoveAt(ChannelStore.SeriesPageSize);
                 cards = rows.Select(row => new VodCard(row)).ToList();
             }
             else
             {
-                var result = await Task.Run(() => store.ReadSeries(text, group, offset, favorites: fav));
+                var result = await Task.Run(() => store.ReadSeries(text, group, offset, favorites: fav, token: token), token);
                 cards = result.Titles.Select(title => new VodCard(title)).ToList();
                 more = result.HasMore;
                 ungrouped = result.Ungrouped;

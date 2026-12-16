@@ -14,25 +14,39 @@ jobs:
       - name: Testar DPAPI e reprodução local com LibVLC
         timeout-minutes: 3
         run: dotnet run --project tests/PlaybackSmoke -c Release
-      - name: Medir catálogo local com 50 mil itens
-        timeout-minutes: 5
-        run: dotnet run --project tools/CatalogBenchmark -c Release -- 50000
+      - name: Medir catálogos locais com 50 e 200 mil itens
+        timeout-minutes: 8
+        run: |
+          dotnet run --project tools/CatalogBenchmark -c Release -- 50000
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet run --project tools/CatalogBenchmark -c Release --no-build -- 200000
       - run: dotnet publish src/Desktop.App -c Release -r win-x64 --self-contained -o out
       - name: Verificar abertura do pacote Windows x64
         shell: pwsh
         timeout-minutes: 2
         run: |
           Copy-Item Abrir.cmd out/
+          $clock = [Diagnostics.Stopwatch]::StartNew()
           $app = Start-Process -FilePath (Resolve-Path out/Desktop.App.exe).Path -WorkingDirectory out -PassThru
           try {
             $deadline = (Get-Date).AddSeconds(45)
             do {
-              Start-Sleep -Milliseconds 500
+              Start-Sleep -Milliseconds 50
               $app.Refresh()
               if ($app.HasExited) { throw "O aplicativo encerrou durante o início." }
               if ($app.MainWindowTitle -eq 'LKO PLAYER' -and $app.Responding) { break }
               if ((Get-Date) -ge $deadline) { throw "A janela inicial não respondeu." }
             } while ($true)
+            Write-Host ("WPF responsiva, biblioteca vazia: {0} ms" -f $clock.ElapsedMilliseconds)
+            Start-Sleep -Seconds 3
+            $app.Refresh()
+            $startCpu = $app.TotalProcessorTime
+            $clock.Restart()
+            Start-Sleep -Seconds 10
+            $app.Refresh()
+            if ($app.HasExited -or !$app.Responding) { throw 'Janela deixou de responder.' }
+            $cpu = 100 * ($app.TotalProcessorTime - $startCpu).TotalSeconds / $clock.Elapsed.TotalSeconds / [Environment]::ProcessorCount
+            Write-Host ("WPF ociosa, biblioteca vazia: {0:N1} MiB working set, CPU {1:N2}% em 10 s" -f ($app.WorkingSet64 / 1MB), $cpu)
             if (!$app.CloseMainWindow() -or !$app.WaitForExit(15000) -or $app.ExitCode -ne 0) {
               throw "Falha ao fechar a janela."
             }

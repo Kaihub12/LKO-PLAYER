@@ -5,7 +5,8 @@ namespace Core.Domain;
 public static partial class M3uParser
 {
     public const int MaxItems = 2_000_000;
-    [GeneratedRegex("([\\w-]+)=\"([^\"]*)\"")] private static partial Regex Attr();
+    [GeneratedRegex("""(?:^|\s)([\w-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|((?![\w-]+\s*=)[^"'\s,][^\s,]*))""")]
+    private static partial Regex Attr();
 
     public static List<Channel> Parse(TextReader reader)
     {
@@ -53,7 +54,8 @@ public static partial class M3uParser
                 var comma = TitleComma(line);
                 var attrs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                 foreach (Match m in Attr().Matches(comma < 0 ? line : line[..comma]))
-                    attrs[m.Groups[1].Value] = m.Groups[2].Value;
+                    attrs[m.Groups[1].Value] = m.Groups[2].Success ? m.Groups[2].Value :
+                        m.Groups[3].Success ? m.Groups[3].Value : m.Groups[4].Value;
                 name = comma < 0 ? "" : line[(comma + 1)..].Trim();
                 if (name.Length == 0) name = attrs.GetValueOrDefault("tvg-name", "Sem nome");
                 group = attrs.GetValueOrDefault("group-title", "");
@@ -90,10 +92,21 @@ public static partial class M3uParser
 
     private static int TitleComma(string s)
     {
-        var quoted = false;
+        char quote = '\0';
+        bool afterEquals = false;
         for (var i = 0; i < s.Length; i++)
-            if (s[i] == '"') quoted = !quoted;
-            else if (s[i] == ',' && !quoted) return i;
+        {
+            var c = s[i];
+            if (quote != '\0')
+            {
+                if (c == quote) quote = '\0';
+                continue;
+            }
+            if (c == ',') return i;
+            if (char.IsWhiteSpace(c)) continue;
+            if (afterEquals && c is '"' or '\'') quote = c;
+            afterEquals = c == '=';
+        }
         return -1;
     }
 }

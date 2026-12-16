@@ -27,6 +27,8 @@ public partial class MainWindow
         var prompt = httpSource
             ? "Carregar automaticamente capas e logos das listas, incluindo imagens HTTP sem criptografia? Use somente fontes confiáveis. Você pode desativar em Desempenho."
             : "Carregar automaticamente capas e logos HTTPS fornecidos pelas listas? Você pode desativar em Desempenho.";
+        if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("LKO_TMDB_READ_TOKEN")))
+            prompt += "\n\nCom seu token TMDB configurado, filmes sem capa poderão consultar o TMDB pelo ID fornecido.";
         if (MessageBox.Show(this,prompt,"Capas e logos",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No) != MessageBoxResult.Yes) return;
         var next = _performance with { AutomaticArtwork=true, AllowHttpArtwork=_performance.AllowHttpArtwork || httpSource };
         try { PerformanceSettings.Save(_settingsFolder,next); }

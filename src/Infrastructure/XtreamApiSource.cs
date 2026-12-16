@@ -103,8 +103,22 @@ public static partial class XtreamApiSource
         if (name.Length == 0) throw new FormatException("Título ausente na resposta Xtream.");
         return name;
     }
-    static ContentMetadata Metadata(JsonElement item) =>
-        ContentMetadata.FromSource(Field(item,"plot"),Field(item,"year"));
+    static ContentMetadata Metadata(JsonElement item)
+    {
+        var year = Field(item,"year");
+        if (year.Length == 0) year = Field(item,"release_date");
+        if (year.Length == 0) year = Field(item,"releasedate");
+        if (year.Length >= 5 && year[4] == '-') year = year[..4];
+        return ContentMetadata.FromSource(Field(item,"plot") is { Length: > 0 } plot ? plot :
+            Field(item,"description"), year);
+    }
+
+    static bool IdConflicts(JsonElement item,string field,string requested) =>
+        Field(item,field) is { Length: > 0 } supplied && supplied != requested;
+
+    static readonly string[] SeriesArtwork = ["cover","cover_big","stream_icon","poster","movie_image","image","poster_url","cover_url"];
+    static readonly string[] StreamArtwork = ["stream_icon","movie_image","cover_big","cover","poster","icon","logo","image","poster_url","cover_url"];
+
     static string Artwork(JsonElement item,Uri endpoint,params string[] fields)
     {
         foreach (var field in fields)
@@ -155,14 +169,14 @@ public static partial class XtreamApiSource
                     if (++count > M3uParser.MaxItems) throw TooMany();
                     yield return new Channel($"xtream|{prefix}|{id}",title,group,
                         access.Media(kind == MediaKind.Live ? "live" : "movie",id,ext),tvg,kind,
-                        Artwork(item,access.Endpoint,"stream_icon","movie_image","cover_big","cover","poster","icon","logo","image"),Metadata(item));
+                        Artwork(item,access.Endpoint,StreamArtwork),Metadata(item));
                     continue;
                 }
                 if (deferredSeries)
                 {
                     if (++count > M3uParser.MaxItems) throw TooMany();
                     yield return new Channel("xtream|series-index|" + Id(item,"series_id"),title,group,"","",
-                        MediaKind.Series,Artwork(item,access.Endpoint,"cover","cover_big","stream_icon","poster","movie_image","image"),Metadata(item));
+                        MediaKind.Series,Artwork(item,access.Endpoint,SeriesArtwork),Metadata(item));
                     continue;
                 }
                 pending.Add((item,title,group));
@@ -222,7 +236,7 @@ public static partial class XtreamApiSource
         JsonElement item,string title,string group,CancellationToken ct)
     {
         return await ReadSeriesEpisodesCore(http,access,Id(item,"series_id"),title,group,
-            Artwork(item,access.Endpoint,"cover","cover_big","stream_icon","poster","movie_image","image"),Metadata(item),ct).ConfigureAwait(false);
+            Artwork(item,access.Endpoint,SeriesArtwork),Metadata(item),ct).ConfigureAwait(false);
     }
 
     internal static Task<List<Channel>> FetchSeriesEpisodesAsync(string location,string seriesId,string title,string group,
@@ -241,9 +255,13 @@ public static partial class XtreamApiSource
         if (!root.TryGetProperty("episodes",out var seasons) ||
             seasons.ValueKind is not (JsonValueKind.Object or JsonValueKind.Array))
             throw new FormatException("Episódios ausentes na resposta Xtream.");
+        if (IdConflicts(root,"series_id",seriesId))
+            throw new FormatException("Identidade da série divergente.");
         if (root.TryGetProperty("info",out var info))
         {
-            if (Artwork(info,access.Endpoint,"cover","cover_big","stream_icon","poster","movie_image","image") is { Length: > 0 } cover) artwork = cover;
+            if (IdConflicts(info,"series_id",seriesId))
+                throw new FormatException("Identidade da série divergente.");
+            if (Artwork(info,access.Endpoint,SeriesArtwork) is { Length: > 0 } cover) artwork = cover;
             var more = Metadata(info);
             metadata = new(more.Synopsis.Length > 0 ? more.Synopsis : metadata.Synopsis,more.Year ?? metadata.Year);
         }

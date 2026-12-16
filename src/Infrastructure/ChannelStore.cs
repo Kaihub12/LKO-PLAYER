@@ -124,7 +124,7 @@ public partial class ChannelStore
             {
                 if (rememberedSource is null || !XtreamApiSource.IsLocation(rememberedSource))
                     throw new FormatException("O catálogo híbrido exige fonte lembrada.");
-                InsertDeferredSeries(db,ch);
+                if (!InsertDeferredSeries(db,ch)) continue;
                 deferred = true;
             }
             else InsertChannel(insert, episode, ++id, ch, metadataCache);
@@ -225,52 +225,92 @@ public partial class ChannelStore
         new(r.GetInt64(first), r.GetString(first + 1), r.GetString(first + 2), r.GetString(first + 3),
             r.GetBoolean(first + 4), ReadProgress(r, first + 5), r.GetString(first + 7), (MediaKind)r.GetInt32(first + 8));
 
-    public List<ChannelRow> Search(string text, string group, bool favorites, int limit, bool recents = false, bool alphabetical = false, MediaKind? kind = null, int offset = 0)
+    // Uma conexão exclusiva por consulta. A inscrição é descartada antes de fechar
+    // o handle nativo e nunca pode interromper uma importação ou a próxima busca.
+    static CancellationTokenRegistration InterruptOnCancellation(SqliteConnection db, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        return token.CanBeCanceled
+            ? token.Register(static handle => SQLitePCL.raw.sqlite3_interrupt((SQLitePCL.sqlite3)handle!), db.Handle)
+            : default;
+    }
+
+    public List<ChannelRow> Search(string text, string group, bool favorites, int limit, bool recents = false,
+        bool alphabetical = false, MediaKind? kind = null, int offset = 0, CancellationToken token = default)
     {
         if (offset < 0) throw new ArgumentOutOfRangeException(nameof(offset));
-        var match = string.Join(" ", text.Split(' ', StringSplitOptions.RemoveEmptyEntries)
-            .Select(w => $"\"{w.Replace("\"", "\"\"")}\"*"));
-        // Paginação padrão: selecione IDs primeiro, antes de consultar histórico/progresso.
-        // A seleção externa é limitada a uma página, inclusive para offsets grandes.
+        token.ThrowIfCancellationRequested();
+        if (text.Length > 2048 || text.Contains('\0')) return [];
+        var words = text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length > 64) return [];
+        var expressions = words.Select(word => $"\"{word.Replace("\"", "\"\"")}\"*").ToArray();
+        using var db = Open();
+        using var registration = InterruptOnCancellation(db, token);
+        if (alphabetical)
+            db.CreateCollation("PTBR", (a, b) => string.Compare(a, b, true, System.Globalization.CultureInfo.GetCultureInfo("pt-BR")));
+
+        // Limitar os IDs antes de consultar favoritos/progresso. O cursor FTS5 já
+        // entrega rowids em ordem e pode parar na primeira página, sem um IN
+        // com todas as correspondências de um prefixo comum.
+        string sql;
         if (!favorites && !recents && !alphabetical)
         {
-            var where = " WHERE 1=1";
-            if (match.Length>0) where += " AND id IN (SELECT rowid FROM search WHERE search MATCH $p0)";
-            if (group.Length>0) where += " AND grp=$p1";
-            if (kind is not null) where += " AND media_kind=$p3";
-            using var pageDb = Open();
-            var pageSql = "WITH page AS MATERIALIZED (SELECT id FROM channels"+where+
-                " ORDER BY id LIMIT $p2 OFFSET $p4)\n"+
-                ChannelSelect.Replace("FROM channels c","FROM page CROSS JOIN channels c ON c.id=page.id")+
+            var ids = words.Length == 0 ? "SELECT id FROM channels WHERE 1=1" :
+                group.Length == 0 && kind is null ? "SELECT rowid AS id FROM search WHERE search MATCH $p0" :
+                "SELECT search.rowid AS id FROM search CROSS JOIN channels c ON c.id=search.rowid WHERE search MATCH $p0";
+            if (group.Length > 0) ids += words.Length == 0 ? " AND grp=$p1" : " AND c.grp=$p1";
+            if (kind is not null) ids += " AND media_kind=$p3";
+            var orderBy = words.Length == 0 ? "id" : "search.rowid";
+            sql = $"WITH page AS MATERIALIZED ({ids} ORDER BY {orderBy} LIMIT $p2 OFFSET $p4)\n" +
+                ChannelSelect.Replace("FROM channels c", "FROM page CROSS JOIN channels c ON c.id=page.id") +
                 " ORDER BY c.id";
-            using var pageCmd = Cmd(pageDb,pageSql,match,group,limit,(int)(kind ?? MediaKind.Unknown),offset);
-            using var pageReader = pageCmd.ExecuteReader();
-            List<ChannelRow> pageRows = [];
-            while (pageReader.Read()) pageRows.Add(ReadRow(pageReader));
-            return pageRows;
         }
-        // Favoritos e histórico costumam ter muito menos linhas que o catálogo.
-        // Forçar a tabela pequena no laço externo evita examinar milhões de itens sem correspondência.
-        var select = favorites
-            ? ChannelSelect.Replace("FROM channels c\nLEFT JOIN favorites f ON f.key = c.key",
-                "FROM favorites f CROSS JOIN channels c ON c.key = f.key")
-            : recents
-                ? ChannelSelect.Replace("FROM channels c","FROM history h CROSS JOIN channels c ON c.key=h.key")
-                : ChannelSelect;
-        var sql = select + (recents && favorites ? " JOIN history h ON h.key=c.key" : "") + " WHERE 1=1";
-        if (match.Length > 0) sql += " AND c.id IN (SELECT rowid FROM search WHERE search MATCH $p0)";
-        if (group.Length > 0) sql += " AND c.grp=$p1";
-        if (favorites) sql += " AND f.key IS NOT NULL";
-        if (kind is not null) sql += " AND c.media_kind=$p3";
-        using var db = Open();
-        db.CreateCollation("PTBR", (a, b) => string.Compare(a, b, true, System.Globalization.CultureInfo.GetCultureInfo("pt-BR")));
-        var order = alphabetical ? " ORDER BY c.name COLLATE PTBR, c.id" :
-            recents ? RecentOrder : " ORDER BY c.id";
-        using var rCommand = Cmd(db, sql + order + " LIMIT $p2 OFFSET $p4", match, group, limit, (int)(kind ?? MediaKind.Unknown), offset);
-        using var r = rCommand.ExecuteReader();
-        var rows = new List<ChannelRow>();
-        while (r.Read()) rows.Add(ReadRow(r));
-        return rows;
+        else
+        {
+            // Favoritos e histórico costumam ter muito menos linhas que o catálogo.
+            // Forçar a tabela pequena no laço externo evita varrer o catálogo inteiro.
+            var select = favorites
+                ? ChannelSelect.Replace("FROM channels c\nLEFT JOIN favorites f ON f.key = c.key",
+                    "FROM favorites f CROSS JOIN channels c ON c.key = f.key")
+                : recents
+                    ? ChannelSelect.Replace("FROM channels c", "FROM history h CROSS JOIN channels c ON c.key=h.key")
+                    : ChannelSelect;
+            sql = select + (recents && favorites ? " JOIN history h ON h.key=c.key" : "") + " WHERE 1=1";
+            if (words.Length > 0) sql += " AND c.id IN (SELECT rowid FROM search WHERE search MATCH $p0)";
+            if (group.Length > 0) sql += " AND c.grp=$p1";
+            if (favorites) sql += " AND f.key IS NOT NULL";
+            if (kind is not null) sql += " AND c.media_kind=$p3";
+            sql += alphabetical ? " ORDER BY c.name COLLATE PTBR, c.id" : recents ? RecentOrder : " ORDER BY c.id";
+            sql += " LIMIT $p2 OFFSET $p4";
+        }
+
+        List<ChannelRow> ReadPage()
+        {
+            token.ThrowIfCancellationRequested();
+            using var cmd = Cmd(db, sql, string.Join(" AND ", expressions), group, limit, (int)(kind ?? MediaKind.Unknown), offset);
+            using var reader = cmd.ExecuteReader();
+            List<ChannelRow> rows = [];
+            while (reader.Read())
+            {
+                token.ThrowIfCancellationRequested();
+                rows.Add(ReadRow(reader));
+            }
+            return rows;
+        }
+
+        try
+        {
+            using var snapshot = db.BeginTransaction(deferred: true);
+            var rows = ReadPage();
+            if (rows.Count == 0 && CatalogSpelling.TryCorrect(db, words, expressions, token))
+                rows = ReadPage();
+            token.ThrowIfCancellationRequested();
+            return rows;
+        }
+        catch (SqliteException ex) when (ex.SqliteErrorCode == SQLitePCL.raw.SQLITE_INTERRUPT && token.IsCancellationRequested)
+        {
+            throw new OperationCanceledException(null, ex, token);
+        }
     }
 
     // Prateleira limitada de posições reais, sem descriptografar fontes.
@@ -300,11 +340,10 @@ public partial class ChannelStore
         // consulta channels_key, preservando duplicatas e ignorando itens removidos.
         using var cmd = Cmd(db, $"""
             WITH totals AS (
-                SELECT COUNT(*) + (SELECT COUNT(*) FROM deferred_series d WHERE NOT EXISTS(SELECT 1 FROM series_episodes s JOIN channels c ON c.id=s.channel_id WHERE s.series_title=d.title AND c.grp=d.grp)),
-                    (SELECT COUNT(DISTINCT grp) FROM (SELECT grp FROM channels WHERE grp<>'' UNION SELECT grp FROM deferred_series WHERE grp<>'')),
+                SELECT (SELECT COUNT(*) FROM channels) + (SELECT COUNT(*) FROM deferred_series d WHERE NOT EXISTS(SELECT 1 FROM series_episodes s JOIN channels c ON c.id=s.channel_id WHERE s.series_title=d.title AND c.grp=d.grp)),
+                    (SELECT COUNT(*) FROM (SELECT grp FROM channels WHERE grp<>'' GROUP BY grp UNION SELECT grp FROM deferred_series WHERE grp<>'')),
                     (SELECT COUNT(*) FROM favorites f CROSS JOIN channels c WHERE c.key = f.key),
                     (SELECT COUNT(*) FROM history h CROSS JOIN channels c WHERE c.key = h.key)
-                FROM channels
             ), latest AS (
                 {ChannelSelect}
                 WHERE c.id = (

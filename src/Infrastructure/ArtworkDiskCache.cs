@@ -7,7 +7,8 @@ public sealed class ArtworkDiskCache
     readonly string _folder;
     readonly object _gate = new();
     readonly Dictionary<string, Entry> _entries = new(StringComparer.Ordinal);
-    sealed record Entry(string Key, long Size, DateTime Access);
+    readonly LinkedList<string> _lru = new();
+    sealed record Entry(LinkedListNode<string> Node, long Size);
     long _budget, _used;
     bool _initialized;
 
@@ -27,13 +28,16 @@ public sealed class ArtworkDiskCache
             throw new IOException("Diretório de cache inválido.");
         if (_initialized) return true;
         _entries.Clear();
+        _lru.Clear();
         _used = 0;
-        foreach (var file in new DirectoryInfo(_folder).EnumerateFiles("*.thumb"))
+        // Ordenar uma vez ao reabrir. Leituras e descartes movem somente um nó.
+        foreach (var file in new DirectoryInfo(_folder).EnumerateFiles("*.thumb")
+            .OrderBy(file => file.LastWriteTimeUtc).ThenBy(file => file.Name, StringComparer.Ordinal))
         {
             string key = Path.GetFileNameWithoutExtension(file.Name);
             if (!IsKey(key) || !SafeFile(file)) continue;
             if (file.Length is <= 0 or > MaxEntryBytes) { file.Delete(); continue; }
-            _entries[key] = new(key, file.Length, file.LastWriteTimeUtc);
+            _entries[key] = new(_lru.AddLast(key), file.Length);
             _used += file.Length;
         }
         _initialized = true;
@@ -63,13 +67,18 @@ public sealed class ArtworkDiskCache
             var file = new FileInfo(PathFor(key));
             if (!file.Exists) { Forget(key); return null; }
             if (!SafeFile(file)) { Forget(key); return null; }
-            using var stream = new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.Read);
-            if (stream.Length is <= 0 or > MaxEntryBytes) return null;
-            var data = new byte[(int)stream.Length];
-            stream.ReadExactly(data);
-            var now = DateTime.UtcNow;
-            File.SetLastWriteTimeUtc(file.FullName, now);
-            _entries[key] = entry with { Access = now };
+            byte[] data;
+            using (var stream = new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                if (stream.Length is <= 0 or > MaxEntryBytes) return null;
+                data = new byte[(int)stream.Length];
+                stream.ReadExactly(data);
+            }
+            _lru.Remove(entry.Node);
+            _lru.AddLast(entry.Node);
+            // Uma falha ao atualizar a data não invalida o PNG já lido.
+            try { File.SetLastWriteTimeUtc(file.FullName, DateTime.UtcNow); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
             return data;
         }
     }
@@ -91,8 +100,7 @@ public sealed class ArtworkDiskCache
                     stream.Write(data);
                 // Não substituir um link ou arquivo desconhecido.
                 File.Move(temp, path);
-                var now = DateTime.UtcNow;
-                _entries.Add(key, new(key, data.LongLength, now));
+                _entries.Add(key, new(_lru.AddLast(key), data.LongLength));
                 _used += data.LongLength;
             }
             finally { File.Delete(temp); }
@@ -115,12 +123,7 @@ public sealed class ArtworkDiskCache
     }
     void Trim(long target)
     {
-        if (_used <= target) return;
-        foreach (var entry in _entries.Values.OrderBy(e => e.Access).ThenBy(e => e.Key).ToArray())
-        {
-            if (_used <= target) break;
-            Remove(entry.Key);
-        }
+        while (_used > target && _lru.First is { } oldest) Remove(oldest.Value);
     }
     void Remove(string key)
     {
@@ -131,6 +134,8 @@ public sealed class ArtworkDiskCache
     }
     void Forget(string key)
     {
-        if (_entries.Remove(key, out var entry)) _used -= entry.Size;
+        if (!_entries.Remove(key, out var entry)) return;
+        _lru.Remove(entry.Node);
+        _used -= entry.Size;
     }
 }

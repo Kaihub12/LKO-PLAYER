@@ -1,3 +1,5 @@
+using System.Collections.Specialized;
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -28,21 +30,74 @@ static class Program
             MainWindow? window = null;
             try
             {
-                var store = new CatalogLibrary(folder.FullName,new Dpapi()).Open(1);
+                var library = new CatalogLibrary(folder.FullName,new Dpapi());
+                var store = library.Open(1);
+                library.Open(2);
                 store.Replace(Enumerable.Range(1,120).Select(i => new Channel(
                     "movie-"+i,"Filme "+i,"Filmes","https://example.test/movie/"+i+".mp4",Kind:MediaKind.Movie))
                     .Concat(Enumerable.Range(1,60).Select(i => new Channel(
                     "series-"+i,"Série "+i+" S01E01","Séries","https://example.test/series/"+i+".mp4",Kind:MediaKind.Series))));
                 store.SaveProgress("movie-1",new PlaybackProgress(15000,60000));
-                window = new MainWindow(folder.FullName) { Width=1200,Height=740,WindowState=WindowState.Normal };
+                store.RecordPlayed("movie-1");
+                var open = Stopwatch.StartNew();
+                window = await MainWindow.CreateAsync(folder.FullName);
+                window.ContentRendered += (_, _) => open.Stop();
+                window.Width = 1200;
+                window.Height = 740;
+                window.WindowState = WindowState.Normal;
                 app.MainWindow = window;
                 window.Show();
                 await Wait(() => ((ItemsControl)window.FindName("HomeShelves")).Items.Count>0);
+                await Wait(() => !open.IsRunning && ((ComboBox)window.FindName("Groups")).IsEnabled);
+                if (((ProgressBar)window.FindName("HomeProgress")).Value != 0.25)
+                    throw new InvalidOperationException("Progresso da tela inicial incorreto.");
+                Click(window,"HeroDetails");
+                await Wait(() => ((Button)window.FindName("DetailWatch")).IsEnabled &&
+                    ((ProgressBar)window.FindName("DetailProgress")).Value == 0.25);
+                Click(window,"DetailBack");
+
+                var query = (TextBox)window.FindName("Query");
+                var results = (ListBox)window.FindName("List");
+                var search = new Stopwatch();
+                bool Found() => results.Items.Count == 1 && results.Items[0] is ChannelRow { Key: "movie-120" };
+                ((INotifyCollectionChanged)results.Items).CollectionChanged += (_, _) =>
+                {
+                    if (search.IsRunning && Found()) search.Stop();
+                };
+                Click(window,"ChannelsNav");
+                query.Text = "Série";
+                query.Text = "Filme 1";
+                search.Start();
+                query.Text = "Filme 120";
+                await Wait(() => Found() && !search.IsRunning);
+                Click(window,"ClearQuery");
+                await Wait(() => query.Text.Length == 0 && results.Items.Count == 180);
+                Console.WriteLine($"WPF sintético (180 itens), janela até ContentRendered: {open.ElapsedMilliseconds} ms, " +
+                    $"digitação até resultado da busca: {search.ElapsedMilliseconds} ms.");
+
+                var catalogs = (ComboBox)window.FindName("Catalogs");
+                query.Text = "Filme 120";
+                catalogs.SelectedIndex = 1;
+                await Wait(() => ((FrameworkElement)window.FindName("FirstSteps")).IsVisible &&
+                    ((ComboBox)window.FindName("Groups")).Items.Count == 1);
+                if (query.Text.Length != 0 || results.Items.Count != 0 ||
+                    ((ProgressBar)window.FindName("HomeProgress")).IsVisible)
+                    throw new InvalidOperationException("A troca de lista preservou dados da consulta anterior.");
+                catalogs.SelectedIndex = 0;
+                await Wait(() => ((ItemsControl)window.FindName("HomeShelves")).Items.Count > 0 &&
+                    ((ProgressBar)window.FindName("HomeProgress")).Value == 0.25);
+
                 var gallery = (ListBox)window.FindName("SeriesCards");
                 for (int round=0;round<3;round++)
                 {
                     Click(window,"MoviesNav");
                     await Wait(() => gallery.IsVisible && gallery.Items.Count>0 && Find<ProgressBar>(gallery) is not null);
+                    if (round == 0)
+                    {
+                        var progress = Find<ProgressBar>(gallery);
+                        if (progress?.Value != 0.25 || !progress.IsVisible)
+                            throw new InvalidOperationException("Binding do progresso do primeiro filme incorreto.");
+                    }
                     window.Width = round switch { 0 => 720, 1 => 910, _ => 1366 };
                     window.Height = round == 0 ? 480 : 700;
                     await Wait(() => gallery.Tag is PosterLayout layout && layout == PosterLayout.Fit(gallery.ActualWidth));
@@ -52,9 +107,12 @@ static class Program
                     await Wait(() => gallery.Items.Count>0 && ((TextBlock)window.FindName("SeriesPageLabel")).Text.Contains("2"));
                     Click(window,"SeriesNav");
                     await Wait(() => gallery.IsVisible && gallery.Items.Count>0 && Find<ProgressBar>(gallery) is not null);
+                    query.Text = "Série 2";
                     Click(window,"HomeNav");
                     await Wait(() => ((ItemsControl)window.FindName("HomeShelves")).Items.Count>0);
                 }
+                if (gallery.IsVisible || query.Text.Length != 0)
+                    throw new InvalidOperationException("Consulta anterior reabriu a galeria.");
                 Console.WriteLine("Galeria WPF preenchida: filmes, séries, paginação, tamanhos lógicos 720/910/1366 e retorno ao início aprovados.");
                 window.Close();
                 app.Shutdown(0);

@@ -11,6 +11,7 @@ public sealed class XtreamConcurrencyTests
         int _active,_peak;
         public int Peak => Volatile.Read(ref _peak);
         public bool Fail { get; init; }
+        public Func<string, CancellationToken, Task>? BeforeDetail { get; init; }
         public ConcurrentBag<string> Requested { get; } = [];
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken ct)
         {
@@ -35,7 +36,8 @@ public sealed class XtreamConcurrencyTests
                 while (Interlocked.CompareExchange(ref _peak,active,prev)!=prev);
                 try
                 {
-                    await Task.Delay(id=="1"?100:40,ct);
+                    if (BeforeDetail is not null) await BeforeDetail(id, ct);
+                    else await Task.Delay(id=="1"?100:40,ct);
                     if (Fail && id=="2") return new(HttpStatusCode.ServiceUnavailable);
                     json = """{"episodes":{"1":[{"id":""" + id + ""","episode_num":1,"container_extension":"mp4"}]}}""";
                 }
@@ -116,6 +118,106 @@ public sealed class XtreamConcurrencyTests
                 store.EnsureSeriesAsync(title,CancellationToken.None,client));
             Assert.Equal("1",Assert.Single(handler.Requested));
             Assert.Single(store.ReadEpisodes(title,1).Episodes);
+        }
+        finally { dir.Delete(true); }
+    }
+
+    [Fact]
+    public async Task Capa_lenta_nao_bloqueia_selecao_e_cancelamento_permite_retomada()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            using var viewport = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
+            var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var handler = new Fake
+            {
+                BeforeDetail = (id, token) => id == "1" && started.TrySetResult()
+                    ? Task.Delay(Timeout.Infinite, token) : Task.CompletedTask
+            };
+            using var client = new HttpClient(handler);
+            var source = XtreamApiSource.CreateLocation("https://example.test","u","p");
+            var store = new ChannelStore(Path.Combine(dir.FullName,"catalog.db"), new Protector());
+            await store.ReplaceAsync(XtreamApiSource.StreamAsync(source,client:client,deferredSeries:true),rememberedSource:source);
+            var page = store.ReadSeries("","").Titles;
+            var cover = store.EnsureSeriesArtworkAsync(page[0], viewport.Token, client);
+            await started.Task.WaitAsync(stop.Token);
+            await store.EnsureSeriesAsync(page[1], stop.Token, client);
+            Assert.Equal(2, handler.Peak);
+            viewport.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cover);
+            Assert.Empty(store.ReadSeasons(page[0]));
+            Assert.Single(store.ReadSeasons(page[1]));
+            Assert.True(await store.SyncNextSeriesAsync("Series 1", stop.Token, client));
+            Assert.Single(store.ReadSeasons(page[0]));
+            Assert.Equal(2, handler.Requested.Count(id => id == "1"));
+        }
+        finally { dir.Delete(true); }
+    }
+
+    [Fact]
+    public async Task Capa_respeita_retry_persistente_e_selecao_explicita_pode_tentar_antes()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            using var handler = new Fake { Fail = true };
+            using var client = new HttpClient(handler);
+            var source = XtreamApiSource.CreateLocation("https://example.test","u","p");
+            var path = Path.Combine(dir.FullName,"catalog.db");
+            var store = new ChannelStore(path,new Protector());
+            await store.ReplaceAsync(XtreamApiSource.StreamAsync(source,client:client,deferredSeries:true),rememberedSource:source);
+            var title = Assert.Single(store.ReadSeries("Series 2","").Titles);
+            await Assert.ThrowsAsync<HttpRequestException>(() => store.EnsureSeriesArtworkAsync(title, default, client));
+            store = new ChannelStore(path,new Protector());
+            await store.EnsureSeriesArtworkAsync(title, default, client);
+            Assert.Single(handler.Requested);
+            await Assert.ThrowsAsync<HttpRequestException>(() => store.EnsureSeriesAsync(title, default, client));
+            Assert.Equal(2, handler.Requested.Count);
+        }
+        finally { dir.Delete(true); }
+    }
+
+    static async IAsyncEnumerable<Channel> Titles(params string[] names)
+    {
+        await Task.Yield();
+        foreach (var name in names)
+            yield return new("xtream|series-index|1", name, "Series", "", Kind: MediaKind.Series,
+                Metadata: new("Sinopse", 2025));
+    }
+
+    [Fact]
+    public async Task Indice_deduplica_repeticoes_rejeita_conflitos_e_descarta_resposta_de_outra_geracao()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var handler = new Fake
+            {
+                BeforeDetail = (_, token) => { started.TrySetResult(); return release.Task.WaitAsync(token); }
+            };
+            using var client = new HttpClient(handler);
+            var source = XtreamApiSource.CreateLocation("https://example.test","u","p");
+            var store = new ChannelStore(Path.Combine(dir.FullName,"catalog.db"),new Protector());
+            Assert.Equal(1, await store.ReplaceAsync(Titles("A","A"),rememberedSource:source));
+            await Assert.ThrowsAsync<FormatException>(() => store.ReplaceAsync(Titles("B","C"),rememberedSource:source));
+            var title = Assert.Single(store.ReadSeries("","").Titles);
+            Assert.Equal("A", title.Title);
+            Assert.Equal(new ContentMetadata("Sinopse", 2025), store.ReadSeriesMetadata(title));
+            var old = store.SyncNextSeriesAsync("", stop.Token, client);
+            await started.Task.WaitAsync(stop.Token);
+            await store.ReplaceAsync(Titles("B"),rememberedSource:source);
+            release.SetResult();
+            await old;
+            Assert.Equal("B", Assert.Single(store.ReadSeries("","").Titles).Title);
+            Assert.Empty(store.Search("","",false,10));
+            Assert.True(await store.SyncNextSeriesAsync("", stop.Token, client));
+            Assert.Single(store.Search("","",false,10));
+            Assert.Throws<OperationCanceledException>(() => store.ReadSeries("","",token:new CancellationToken(true)));
         }
         finally { dir.Delete(true); }
     }

@@ -39,7 +39,7 @@ public partial class MainWindow
             var result=await Task.Run(()=>_library.RestoreAllAsNew(dialog.FileName));
             if(!IsLoaded) return;
             foreach(int number in result.Numbers) AddCatalog(number);
-            Catalogs.SelectedIndex=Catalogs.Items.Count-1;
+            if (!await ActivateCatalogAsync(result.Numbers[^1])) return;
             Status.Text=$"{result.Numbers.Count} listas restauradas. Originais preservadas.";
             if(MessageBox.Show(this,"Aplicar também as preferências de desempenho do backup? As permissões atuais de rede serão mantidas.",
                 "Restaurar preferências",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes)
@@ -99,7 +99,7 @@ public partial class MainWindow
             var number = await Task.Run(() => _library.RestoreAsNew(dialog.FileName));
             if (!IsLoaded) return;
             AddCatalog(number);
-            Catalogs.SelectedIndex = Catalogs.Items.Count-1;
+            if (!await ActivateCatalogAsync(number)) return;
             Status.Text = "Backup restaurado como nova lista. As anteriores foram mantidas.";
         }
         catch (Exception) { if (IsLoaded) Status.Text = "Não foi possível restaurar. Confira a integridade, versão e usuário Windows do backup."; }

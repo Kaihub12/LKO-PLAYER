@@ -24,3 +24,50 @@ public sealed class GithubUpdateTests
     public void Rejeita_caminhos_perigosos(string path) =>
         Assert.Throws<InvalidDataException>(()=>GithubUpdate.SafePath(Path.GetTempPath(),path));
 }
+
+public sealed class UpdateOriginTests
+{
+    [Fact]
+    public void Exige_push_aprovado_e_digest_da_ci()
+    {
+        var sha = new string('a',40);
+        var hash = new string('b',64);
+        var run = new { head_sha=sha, head_branch="main", head_repository=new { full_name="Kaihub12/LKO-PLAYER" },
+            path=".github/workflows/build.yml", status="completed", conclusion="success", @event="push" };
+        bool Trusted(object value) => GithubUpdate.TrustedBuild(System.Text.Json.JsonSerializer.SerializeToElement(value),sha);
+        Assert.True(Trusted(run));
+        Assert.False(Trusted(run with { conclusion="failure" }));
+        Assert.False(Trusted(run with { head_branch="other" }));
+        Assert.False(Trusted(run with { @event="pull_request" }));
+        var data = System.Text.Json.JsonSerializer.SerializeToElement(new { artifacts = new[]{new { name="iptv-"+sha, digest="sha256:"+hash }} });
+        GithubUpdate.VerifyArtifact(data,sha,hash);
+        Assert.Throws<InvalidDataException>(()=>GithubUpdate.VerifyArtifact(data,sha,new string('c',64)));
+    }
+
+    [Fact]
+    public void Ativacao_preserva_rollback_e_impede_downgrade_silencioso()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            var a = "0.23.0-"+new string('a',40);
+            var b = "0.24.0-"+new string('b',40);
+            var first = new string('1',64);
+            var second = new string('2',64);
+            var state = Path.Combine(dir.FullName,"install-state.json");
+            GithubUpdate.SaveActivation(dir.FullName,a,first);
+            GithubUpdate.SaveActivation(dir.FullName,b,second);
+            GithubUpdate.SaveActivation(dir.FullName,b,second);
+            Assert.Throws<InvalidDataException>(()=>GithubUpdate.SaveActivation(dir.FullName,a,first));
+            Assert.Throws<InvalidDataException>(()=>GithubUpdate.SaveActivation(dir.FullName,b,first));
+            using var json = System.Text.Json.JsonDocument.Parse(File.ReadAllText(state));
+            Assert.Equal(b,json.RootElement.GetProperty("current").GetString());
+            Assert.Equal(a,json.RootElement.GetProperty("previous").GetString());
+            Assert.Equal(first,json.RootElement.GetProperty("previousManifestSha256").GetString());
+            Assert.False(PerformanceSettings.Load(dir.FullName).CheckForUpdates);
+            PerformanceSettings.Save(dir.FullName,new(false,CheckForUpdates:true));
+            Assert.True(PerformanceSettings.Load(dir.FullName).CheckForUpdates);
+        }
+        finally { dir.Delete(true); }
+    }
+}

@@ -7,7 +7,7 @@ public partial class PerformanceWindow : Window
 {
     public PerformanceMode SelectedMode => new(Economy.IsChecked == true,
         BufferMode.SelectedIndex switch { 0 => 500, 2 => 3000, _ => 1500 },
-        DecoderMode.SelectedIndex == 1, AutoArtwork.IsChecked == true, HttpArtwork.IsChecked == true, AutoNext.IsChecked == true);
+        DecoderMode.SelectedIndex == 1, AutoArtwork.IsChecked == true, HttpArtwork.IsChecked == true, AutoNext.IsChecked == true, AutoUpdate.IsChecked == true);
     public bool ClearCache => Clear.IsChecked == true;
     public bool UpdateRequested { get; private set; }
 
@@ -16,7 +16,10 @@ public partial class PerformanceWindow : Window
         InitializeComponent();
         UpdateVersion.Text = "Versão instalada: " + Infrastructure.GithubUpdate.CurrentVersion;
         AutoNext.IsChecked = current.AutoNextEpisode;
+        AutoUpdate.IsChecked = current.CheckForUpdates;
         AutoArtwork.IsChecked = current.AutomaticArtwork;
+        if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("LKO_TMDB_READ_TOKEN")))
+            TmdbCredit.Visibility = Visibility.Visible;
         HttpArtwork.IsChecked = current.AllowHttpArtwork;
         ArtworkDiagnostics.Text = PosterLoader.Diagnostics;
         Economy.IsChecked = current.Economy;

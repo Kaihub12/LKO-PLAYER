@@ -39,7 +39,9 @@
                Text="Buffer maior pode reduzir interrupções e aumentar o atraso. O modo automático permite uma tentativa por software em caso de falha inicial. As alterações valem ao abrir a próxima mídia."/>
     <CheckBox x:Name="AutoNext" Content="Reproduzir próximo episódio automaticamente" Foreground="{StaticResource ThemeInk}" Margin="0,10,0,5"/>
     <CheckBox x:Name="AutoArtwork" Content="Carregar capas da lista automaticamente" Foreground="{StaticResource ThemeInk}" Margin="0,12,0,0"/>
-    <TextBlock Text="Autoriza conexões aos servidores de imagens informados nas suas listas. Desative quando quiser. Nenhuma busca externa." TextWrapping="Wrap" Foreground="{StaticResource ThemeMuted}" FontSize="12" Margin="0,4,0,0"/>
+    <TextBlock Text="Autoriza conexões aos servidores de imagens informados nas suas listas. Desative quando quiser. Com LKO_TMDB_READ_TOKEN configurado, filmes sem capa podem consultar o TMDB pelo ID fornecido." TextWrapping="Wrap" Foreground="{StaticResource ThemeMuted}" FontSize="12" Margin="0,4,0,0"/>
+    <TextBlock x:Name="TmdbCredit" Visibility="Collapsed" Text="This product uses the TMDB API but is not endorsed or certified by TMDB."
+               TextWrapping="Wrap" Foreground="{StaticResource ThemeMuted}" FontSize="12" Margin="0,4,0,0"/>
     <CheckBox x:Name="HttpArtwork" Content="Permitir capas HTTP (sem criptografia)" Foreground="{StaticResource ThemeInk}" Margin="0,8,0,0"/>
     <TextBlock Text="Use somente com fontes de confiança. HTTP pode expor endereços e dados de acesso à rede. HTTPS é preferencial." TextWrapping="Wrap" Foreground="{StaticResource ThemeMuted}" FontSize="12" Margin="0,4,0,0"/>
     <TextBlock x:Name="ArtworkDiagnostics" TextWrapping="Wrap" Foreground="{StaticResource ThemeMuted}" FontSize="12" Margin="0,8,0,0"/>
@@ -47,8 +49,9 @@
     <CheckBox x:Name="Clear" Content="Limpar cache de capas ao salvar" Foreground="{StaticResource ThemeInk}"/>
     <TextBlock Text="As listas, os favoritos e o histórico não serão apagados." TextWrapping="Wrap" Foreground="{StaticResource ThemeMuted}" Margin="0,8,0,16"/>
     <TextBlock x:Name="UpdateVersion" Margin="0,6,0,4" Foreground="{StaticResource ThemeMuted}"/>
+    <CheckBox x:Name="AutoUpdate" Content="Verificar atualizações ao abrir o player" Foreground="{StaticResource ThemeInk}" Margin="0,4,0,6"/>
     <Button Content="Atualizar pelo GitHub" Click="OnUpdate" HorizontalAlignment="Left" Margin="0,4,0,8"/>
-    <TextBlock Text="Baixa somente um ZIP oficial publicado, verifica SHA-256 e instala em pasta separada. As listas ficam intactas." TextWrapping="Wrap" Foreground="{StaticResource ThemeMuted}" FontSize="12" Margin="0,0,0,12"/>
+    <TextBlock Text="A instalação pede confirmação. O player confere o SHA-256 com o build aprovado no GitHub e preserva a versão anterior até a nova janela responder." TextWrapping="Wrap" Foreground="{StaticResource ThemeMuted}" FontSize="12" Margin="0,0,0,12"/>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
       <Button Content="Cancelar" IsCancel="True" Margin="0,0,10,0"/>
       <Button Content="Salvar" Style="{StaticResource Primary}" IsDefault="True" Click="OnSave"/>

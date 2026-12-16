@@ -215,8 +215,43 @@ static void Play(ChannelStore store, ChannelRow row, Uri uri, string nextAddress
             if (engine.MediaGeneration != generation || retries != retryCount || state == PlaybackState.Error)
                 throw new InvalidDataException("Retry antigo afetou a nova mídia.");
         }
-        engine.Stop();
         Console.WriteLine("Reconexão pendente cancelada ao trocar de mídia; geração e quadros novos verificados.");
+
+        // Sem bombear o dispatcher, nem o término de Stop nem callbacks antigos podem abrir
+        // uma das seleções intermediárias. O último pedido é o único que deve produzir vídeo.
+        for (int i = 0; i < 25; i++) engine.Open(inputs[i % inputs.Length], options, MediaKind.Live);
+        if (engine.CanControl || engine.CanSelectTracks || engine.MediaGeneration != generation + 25)
+            throw new InvalidDataException("A mídia em encerramento ainda recebeu controles.");
+        state = PlaybackState.Idle;
+        int starts = 0;
+        engine.StateChanged += value => { if (value == PlaybackState.Playing) starts++; };
+        WaitFor("última seleção", () => state == PlaybackState.Playing);
+        frameCount = Volatile.Read(ref frames);
+        WaitFor("vídeo da última seleção", () => Volatile.Read(ref frames) > frameCount);
+        engine.Open(uri, options, MediaKind.Live);
+        engine.Stop();
+        settle.Restart();
+        while (settle.Elapsed < TimeSpan.FromMilliseconds(400)) ui.Step();
+        if (state != PlaybackState.Idle || engine.CanControl || starts != 1 || retries != retryCount || ends != endsBefore)
+            throw new InvalidDataException("Mídia cancelada reaberta.");
+        Console.WriteLine("25 seleções em sequência e cancelamento durante a troca aprovados.");
+
+        // Rota local ausente: em modo automático uma falha antes de Playing deve
+        // testar software dentro do mesmo orçamento de três reconexões.
+        engine.Open(new Uri(uri, "/missing.ts"), new PlaybackOptions(500), MediaKind.Live);
+        WaitFor("fallback de abertura", () => state == PlaybackState.Reconnecting);
+        if (!engine.UsingSoftwareFallback || retries != retryCount + 1)
+            throw new InvalidDataException("Fallback de abertura ausente.");
+        settle.Restart();
+        while (state != PlaybackState.Error && settle.Elapsed < TimeSpan.FromSeconds(20))
+        {
+            ui.Step();
+            engine.CheckHealth();
+        }
+        if (state != PlaybackState.Error || engine.CanControl || retries != retryCount + 3)
+            throw new InvalidDataException("Falha persistente sem limite de tentativas.");
+        engine.Stop();
+        Console.WriteLine("Falha HTTP local, fallback por software e limite de três reconexões aprovados.");
     }
     finally
     {

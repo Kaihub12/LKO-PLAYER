@@ -1,20 +1,44 @@
 namespace Core.Domain;
 
-// Relógio monotônico fornecido pelo consumidor. Pausa e espera de reconexão
-// não contam como travamento, nem a reprodução normal sem mudança de posição.
+// Relógio monotônico fornecido pelo consumidor. Só reprodução sem interrupção
+// devolve o orçamento de reconexões. Tempo em pausa ou em buffer não conta.
 public sealed class PlaybackWatchdog
 {
-    long? _opening, _buffering;
-    public void Start(long now) { _opening=now; _buffering=null; }
-    public void Reset() { _opening=_buffering=null; }
-    public void Playing() { _opening=null; }
-    public void Buffering(bool active,long now)
+    long? _opening, _buffering, _playing;
+    bool _started;
+
+    public void Start(long now) { Reset(); _opening = now; }
+    public void Reset()
     {
-        if (active) _buffering ??= now;
-        else _buffering=null;
+        _opening = _buffering = _playing = null;
+        _started = false;
     }
-    public bool Expired(long now,bool paused,bool retrying)
+
+    public void Playing(long now)
+    {
+        _opening = null;
+        _started = true;
+        if (_buffering is null) _playing ??= now;
+    }
+
+    public void Buffering(bool active, long now)
+    {
+        if (active)
+        {
+            _buffering ??= now;
+            _playing = null;
+        }
+        else
+        {
+            _buffering = null;
+            if (_started) _playing ??= now;
+        }
+    }
+
+    public bool Stable(long now) => _playing is long since && now - since >= 30000;
+
+    public bool Expired(long now, bool paused, bool retrying)
         => !paused && !retrying &&
-            ((_opening is long opening && now-opening>=30000) ||
-             (_buffering is long buffering && now-buffering>=45000));
+            ((_opening is long opening && now - opening >= 30000) ||
+             (_buffering is long buffering && now - buffering >= 45000));
 }

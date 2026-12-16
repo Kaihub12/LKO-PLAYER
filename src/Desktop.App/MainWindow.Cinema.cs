@@ -23,7 +23,7 @@ public partial class MainWindow
     bool HomeCurrent(ChannelStore store, int seq) =>
         IsLoaded && seq == _seq && ReferenceEquals(store, _store) && Home.Visibility == Visibility.Visible;
 
-    async Task PopulateHomeShelves(ChannelStore store, int seq)
+    async Task PopulateHomeShelves(ChannelStore store, int seq, CancellationToken token)
     {
         var last = _lastPlayed;
         var data = await Task.Run(() =>
@@ -35,19 +35,19 @@ public partial class MainWindow
                 if (list.Length > 0) shelves.Add(new(title, filter, list));
             }
             Add("Minha lista", "favorites", ShelfSelection.Merge(
-                store.Search("", "", true, 12).Select(row => new VodCard(row)),
-                store.ReadSeries("", "", favorites: true).Titles.Select(title => new VodCard(title)),12));
-            Add("Filmes da biblioteca", "movies", store.Search("", "", false, 12, kind: MediaKind.Movie).Select(row => new VodCard(row)));
-            Add("Séries da biblioteca", "series", store.ReadSeries("", "").Titles.Select(title => new VodCard(title)));
-            Add("TV ao vivo", "live", store.Search("", "", false, 12, kind: MediaKind.Live).Select(row => new VodCard(row)));
-            Add("Assistidos recentemente", "recent", store.Search("", "", false, 12, recents: true).Select(row => new VodCard(row)));
+                store.Search("", "", true, 12, token: token).Select(row => new VodCard(row)),
+                store.ReadSeries("", "", favorites: true, token: token).Titles.Select(title => new VodCard(title)),12));
+            Add("Filmes da biblioteca", "movies", store.Search("", "", false, 12, kind: MediaKind.Movie, token: token).Select(row => new VodCard(row)));
+            Add("Séries da biblioteca", "series", store.ReadSeries("", "", token: token).Titles.Select(title => new VodCard(title)));
+            Add("TV ao vivo", "live", store.Search("", "", false, 12, kind: MediaKind.Live, token: token).Select(row => new VodCard(row)));
+            Add("Assistidos recentemente", "recent", store.Search("", "", false, 12, recents: true, token: token).Select(row => new VodCard(row)));
             var featured = last ?? shelves.SelectMany(s => s.Cards).Select(c => c.Movie)
                 .FirstOrDefault(row => row is not null && row.Kind == MediaKind.Movie);
             return (Shelves: shelves, Featured: featured, Details: featured is null ? null : store.ReadDetails(featured));
-        });
+        }, token);
         if (!HomeCurrent(store, seq)) return;
         HomeShelves.ItemsSource = data.Shelves;
-        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded,new Action(SchedulePosterScan));
+        _ = Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded,new Action(SchedulePosterScan));
         if (data.Featured is { } featured)
         {
             _heroCard = new VodCard(featured);
@@ -89,9 +89,7 @@ public partial class MainWindow
 
     void OnHeroDetails(object sender, RoutedEventArgs e)
     {
-        if (_heroCard is null || sender is not Button button) return;
-        button.DataContext = _heroCard;
-        OnGalleryDetails(button, e);
+        if (_heroCard is { } card) OpenDetailsPage(card);
     }
 
     void OnHomeCategory(object sender, RoutedEventArgs e)

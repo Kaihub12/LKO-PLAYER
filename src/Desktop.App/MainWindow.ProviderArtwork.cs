@@ -6,20 +6,21 @@ namespace Desktop.App;
 
 public partial class MainWindow
 {
-    static async Task<ImageSource?> LoadCardArtwork(ChannelStore store,VodCard card,PerformanceMode mode,bool allowNetwork,CancellationToken token)
+    static async Task<ImageSource?> LoadCardArtwork(ChannelStore store,VodCard card,PerformanceMode mode,bool allowNetwork,CancellationToken token,int? requestedDimension = null)
     {
+        int dimension = requestedDimension ?? mode.ArtworkMaxDimension;
         var address = card.Movie is { } row ? store.ArtworkFor(row) :
             card.Series is { } series ? store.ArtworkFor(series) : null;
-        var image = await PosterLoader.LoadAsync(address,token,mode.ArtworkMaxDimension,allowNetwork).ConfigureAwait(false);
+        var image = await PosterLoader.LoadAsync(address,token,dimension,allowNetwork).ConfigureAwait(false);
         if (image is not null || !allowNetwork) return image;
         if (card.Series is { } seriesTitle)
         {
             try
             {
-                await store.EnsureSeriesAsync(seriesTitle,token).ConfigureAwait(false);
+                await store.EnsureSeriesArtworkAsync(seriesTitle,token).ConfigureAwait(false);
                 var updated=store.ArtworkFor(seriesTitle);
                 if (!string.IsNullOrEmpty(updated) && updated!=address)
-                    return await PosterLoader.LoadAsync(updated,token,mode.ArtworkMaxDimension,true).ConfigureAwait(false);
+                    return await PosterLoader.LoadAsync(updated,token,dimension,true).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
             catch (Exception) { }
@@ -29,8 +30,22 @@ public partial class MainWindow
         try
         {
             var info = await store.ProviderMovieInfoAsync(movie,mode.AllowHttpArtwork,token).ConfigureAwait(false);
-            if (info is null || info.Artwork.Length == 0 || info.Artwork == address) return null;
-            return await PosterLoader.LoadAsync(info.Artwork,token,mode.ArtworkMaxDimension,true).ConfigureAwait(false);
+            if (info is null) return null;
+            async Task<ImageSource?> TryCandidate(string candidate)
+            {
+                if (candidate == address) return null;
+                var loaded = await PosterLoader.LoadAsync(candidate,token,dimension,true).ConfigureAwait(false);
+                return loaded is not null && store.SaveMovieArtwork(movie,info,candidate,token) ? loaded : null;
+            }
+            foreach (var candidate in info.ArtworkCandidates)
+                if (await TryCandidate(candidate).ConfigureAwait(false) is { } poster) return poster;
+            if (!mode.AutomaticArtwork) return null;
+            var extra = await XtreamApiSource.TmdbMoviePosterAsync(info,
+                Environment.GetEnvironmentVariable("LKO_TMDB_READ_TOKEN"),token).ConfigureAwait(false);
+            // O cache guarda somente a miniatura. Sem token na próxima sessão não reutilizar
+            // o endereço externo como se tivesse sido fornecido pela própria lista.
+            if (extra is null || extra == address || info.ArtworkCandidates.Contains(extra)) return null;
+            return await PosterLoader.LoadAsync(extra,token,dimension,true).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
         catch (Exception) { return null; } // Nunca exibir endereço de acesso nem exceção de transporte.

@@ -4,6 +4,7 @@ using System.Windows.Input;
 using System.Windows.Threading;
 using Core.Domain;
 using Infrastructure;
+using Playback.LibVlc;
 
 namespace Desktop.App;
 
@@ -14,6 +15,30 @@ public partial class MainWindow
     long? _playingId;
     bool _scrollToPlaying;
     PlaybackState _lastPlaybackState;
+    ChannelRow? _previousChannel;
+
+    // Não carregar DLLs, plugins e decodificadores ao navegar pela biblioteca.
+    LibVlcEngine CreateEngine()
+    {
+        var engine = new LibVlcEngine();
+        try
+        {
+            Video.MediaPlayer = engine.Player;
+            engine.StateChanged += OnPlaybackState;
+            engine.BufferingChanged += OnBufferingChanged;
+            return engine;
+        }
+        catch
+        {
+            engine.Dispose();
+            throw;
+        }
+    }
+
+    void OnPreviousChannel(object sender, RoutedEventArgs e)
+    {
+        if (IsWatching && _previousChannel is { } previous) Play(previous);
+    }
 
     void OnBufferingChanged(bool buffering)
     {
@@ -89,6 +114,11 @@ public partial class MainWindow
         try
         {
             var source = new Uri(_store.Url(row.Id));
+            var engine = _engine;
+            if (row.Kind != MediaKind.Live) _previousChannel = null;
+            else if (_playingRow is { Kind: MediaKind.Live } prior && prior.Id != row.Id)
+                _previousChannel = prior;
+            PreviousChannel.Visibility = _previousChannel is null ? Visibility.Collapsed : Visibility.Visible;
             bool fromHome = Home.Visibility == Visibility.Visible;
             bool refreshProgress = _session is not null;
             FinishVideo();
@@ -101,7 +131,7 @@ public partial class MainWindow
             PlaybackStateLabel.Text = "ABRINDO";
             TrackMenu.IsEnabled = false;
             if (TrackMenu.ContextMenu is { } menu) menu.IsOpen = false;
-            _engine.Open(source, _performance.Playback, row.Kind);
+            engine.Open(source, _performance.Playback, row.Kind);
             PlayingTitle.ToolTip = _engine.RequestedMode + " (configuração solicitada)";
             _playingId = row.Id;
             _playingRow = row;
@@ -130,6 +160,8 @@ public partial class MainWindow
         if (!watching)
         {
             _playingId = null;
+            _previousChannel = null;
+            PreviousChannel.Visibility = Visibility.Collapsed;
             StopPlaybackEpg();
             ResetNextEpisode();
             _scrollToPlaying = false;
@@ -163,6 +195,7 @@ public partial class MainWindow
 
     void Seek(int offset)
     {
+        if (!_engine.CanControl) return;
         var player = _engine.Player;
         var length = player.Length;
         var current = player.Time;
@@ -171,10 +204,10 @@ public partial class MainWindow
             Status.Text = "Este conteúdo não permite saltos neste momento.";
             return;
         }
-        var target = Math.Clamp(current + offset, 0L, length - 1);
+        var target = PlaybackSeek.Relative(current, offset, length);
         _session?.SeekRequested(target);
         player.Time = target;
-        Status.Text = $"Posição solicitada: {TimeSpan.FromMilliseconds(target):g}";
+        Status.Text = $"Posição solicitada: {new PlaybackProgress(target, length).TimeLabel}";
     }
 
     void OnTracks(object sender, RoutedEventArgs e)
@@ -224,6 +257,7 @@ public partial class MainWindow
     void OnStop(object sender, RoutedEventArgs e) => ShowHome();
     void OnMute(object sender, RoutedEventArgs e)
     {
+        if (!_engine.CanControl) return;
         _engine.Mute = !_engine.Mute;
         Sound.Content = _engine.Mute ? "\uE74F" : "\uE767";
     }
@@ -280,6 +314,10 @@ public partial class MainWindow
         else if (key == Key.Escape && _full) FullScreen(false);
         else if (Keyboard.FocusedElement is TextBox or ComboBox or ComboBoxItem or Slider) return;
         else if (key == Key.Space && Keyboard.FocusedElement is not (Button or CheckBox)) _engine.TogglePause();
+        else if (key == Key.Back && _previousChannel is not null)
+        {
+            if (!e.IsRepeat) OnPreviousChannel(s, e);
+        }
         else if (key == Key.F) FullScreen(!_full);
         else if (key == Key.M) OnMute(s, e);
         else if (key is Key.Up or Key.Down && Keyboard.FocusedElement is not ListBoxItem) _engine.Volume += key == Key.Up ? 5 : -5;

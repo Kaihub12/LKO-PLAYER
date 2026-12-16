@@ -1,14 +1,12 @@
 using System.IO.Compression;
-using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text.Json;
-using System.Reflection;
 
 namespace Infrastructure;
 
 public sealed record GithubRelease(Version Version,string Zip,string Checksum);
 
-public static class GithubUpdate
+public static partial class GithubUpdate
 {
     const string Repo="Kaihub12/LKO-PLAYER";
     const string Base="https://github.com/"+Repo+"/releases/download/";
@@ -25,7 +23,7 @@ public static class GithubUpdate
             if(release.GetProperty("draft").GetBoolean()) continue;
             var tag=release.GetProperty("tag_name").GetString() ?? "";
             if(!tag.StartsWith("v",StringComparison.Ordinal) || !Version.TryParse(tag[1..],out var version) ||
-                version.Build<0 || version.Revision!=-1 || version<=current || (best is not null && version<=best.Version)) continue;
+                tag!="v"+version || version.Build<0 || version.Revision!=-1 || version<=current || (best is not null && version<=best.Version)) continue;
             var name=$"LKO-PLAYER-{version}-win-x64.zip";
             string zip=Base+tag+"/"+name, hash=zip+".sha256";
             var urls=release.GetProperty("assets").EnumerateArray()
@@ -99,9 +97,13 @@ public static class GithubUpdate
             throw new InvalidDataException("SHA-256 divergente.");
     }
 
-    static string VerifyPackage(string folder,Version version)
+    internal static string VerifyPackage(string folder,Version version, CancellationToken ct = default)
     {
         var manifest=Path.Combine(folder,"package-manifest.json");
+        RejectLink(folder);
+        RejectLink(manifest);
+        // Não seguir uma junção até o destino antes de validar a árvore.
+        RejectLinkedEntries(folder);
         if(new FileInfo(manifest).Length>4*1024*1024) throw new InvalidDataException();
         using var doc=JsonDocument.Parse(File.ReadAllText(manifest));
         var root=doc.RootElement;
@@ -110,22 +112,22 @@ public static class GithubUpdate
         var files=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach(var entry in root.GetProperty("files").EnumerateArray())
         {
+            ct.ThrowIfCancellationRequested();
             var path=SafePath(folder,entry.GetProperty("path").GetString() ?? "");
             if(!files.Add(path) || files.Count>20000) throw new InvalidDataException();
             if((File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0) throw new InvalidDataException();
             VerifyHash(path,entry.GetProperty("sha256").GetString() ?? "");
         }
         if(!files.Contains(Path.Combine(folder,"Desktop.App.exe")) ||
-            Directory.EnumerateFileSystemEntries(folder,"*",SearchOption.AllDirectories).Any(p=>(File.GetAttributes(p)&FileAttributes.ReparsePoint)!=0) ||
             Directory.EnumerateFiles(folder,"*",SearchOption.AllDirectories).Any(p=>p!=manifest && !files.Contains(p))) throw new InvalidDataException();
         return version+"-"+commit;
     }
 
-    public static async Task<string> InstallAsync(GithubRelease release,CancellationToken ct)
+    public static async Task<PreparedUpdate> PrepareAsync(GithubRelease release,CancellationToken ct)
     {
         var expected=Base+"v"+release.Version+"/LKO-PLAYER-"+release.Version+"-win-x64.zip";
         if(release.Version<=CurrentVersion || release.Zip!=expected || release.Checksum!=expected+".sha256") throw new InvalidDataException();
-        var root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"LKO Player");
+        var root=InstallRoot;
         var versions=Path.Combine(root,"versions");
         Directory.CreateDirectory(versions);
         if((File.GetAttributes(root)&FileAttributes.ReparsePoint)!=0 || (File.GetAttributes(versions)&FileAttributes.ReparsePoint)!=0) throw new InvalidDataException();
@@ -136,6 +138,7 @@ public static class GithubUpdate
         {
             using var hashResponse=await Get(new Uri(release.Checksum),ct);
             string hash=(await ReadSmall(hashResponse,4096,ct)).Split((char[]?)null,StringSplitOptions.RemoveEmptyEntries).First();
+            string commit = await VerifyOriginAsync(release.Version,hash,ct);
             var zip=Path.Combine(work,"package.zip");
             using(var response=await Get(new Uri(release.Zip),ct))
             {
@@ -173,45 +176,17 @@ public static class GithubUpdate
                     if(actual!=entry.Length) throw new InvalidDataException();
                 }
             }
-            var key=VerifyPackage(stage,release.Version);
-            var target=Path.Combine(versions,key);
-            if(Directory.Exists(target))
+            var key=VerifyPackage(stage,release.Version,ct);
+            if (key != release.Version+"-"+commit) throw new InvalidDataException();
+            var digest = ManifestDigest(stage);
+            var target = Path.Combine(versions,key);
+            if (Directory.Exists(target))
             {
-                if((File.GetAttributes(target)&FileAttributes.ReparsePoint)!=0 || VerifyPackage(target,release.Version)!=key) throw new InvalidDataException();
+                if (VerifyPackage(target,release.Version,ct)!=key || ManifestDigest(target)!=digest)
+                    throw new InvalidDataException();
             }
             else Directory.Move(stage,target);
-            var state=Path.Combine(root,"install-state.json");
-            string previous="";
-            if(File.Exists(state))
-            {
-                using var old=JsonDocument.Parse(File.ReadAllText(state));
-                previous=old.RootElement.GetProperty("current").GetString() ?? "";
-                if(!System.Text.RegularExpressions.Regex.IsMatch(previous,@"^\d+\.\d+\.\d+-[a-fA-F0-9]{40}$")) throw new InvalidDataException();
-            }
-            var exe=Path.Combine(target,"Desktop.App.exe");
-            ct.ThrowIfCancellationRequested();
-            if(previous!=key)
-            {
-                var temp=Path.Combine(work,"state.json");
-                File.WriteAllText(temp,JsonSerializer.Serialize(new{current=key,previous}));
-                File.Move(temp,state,true);
-            }
-            // Instalação por usuário; atalho .lnk via COM do Windows, sem scripts baixados.
-            if(OperatingSystem.IsWindows())
-            {
-                try
-                {
-                    var type=Type.GetTypeFromProgID("WScript.Shell");
-                    if(type is not null)
-                    {
-                        dynamic shell=Activator.CreateInstance(type)!;
-                        dynamic shortcut=shell.CreateShortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),"LKO PLAYER.lnk"));
-                        shortcut.TargetPath=exe; shortcut.WorkingDirectory=target; shortcut.Save();
-                    }
-                }
-                catch(Exception) { /* versão instalada e caminho retornado continuam válidos */ }
-            }
-            return exe;
+            return new PreparedUpdate(key,digest,Path.Combine(target,"Desktop.App.exe"));
         }
         finally { try { Directory.Delete(work,true); } catch(Exception) {} }
     }

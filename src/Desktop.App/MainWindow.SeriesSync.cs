@@ -5,31 +5,75 @@ namespace Desktop.App;
 
 public partial class MainWindow
 {
-    readonly DispatcherTimer _seriesSyncTimer = new() { Interval=TimeSpan.FromSeconds(2) };
+    readonly DispatcherTimer _seriesSyncTimer = new();
     CancellationTokenSource? _seriesSyncCancellation;
+    bool _seriesSyncEnabled;
+
     void StartSeriesSync()
     {
+        if (_seriesSyncEnabled) return;
+        _seriesSyncEnabled = true;
         _seriesSyncTimer.Tick += SeriesSyncTick;
-        _seriesSyncTimer.Start();
+        Query.TextChanged += OnSeriesPriorityChanged;
+        Catalogs.SelectionChanged += OnSeriesPriorityChanged;
+        Editor.IsVisibleChanged += OnSeriesVisibilityChanged;
+        PlayerPane.IsVisibleChanged += OnSeriesVisibilityChanged;
+        ScheduleSeriesSync(2000);
     }
+
     void StopSeriesSync()
     {
+        _seriesSyncEnabled = false;
         _seriesSyncTimer.Stop();
+        _seriesSyncTimer.Tick -= SeriesSyncTick;
+        Query.TextChanged -= OnSeriesPriorityChanged;
+        Catalogs.SelectionChanged -= OnSeriesPriorityChanged;
+        Editor.IsVisibleChanged -= OnSeriesVisibilityChanged;
+        PlayerPane.IsVisibleChanged -= OnSeriesVisibilityChanged;
         _seriesSyncCancellation?.Cancel();
     }
-    async void SeriesSyncTick(object? sender,EventArgs e)
+
+    void OnSeriesPriorityChanged(object sender, RoutedEventArgs args) => ResetSeriesSync();
+    void OnSeriesVisibilityChanged(object sender, DependencyPropertyChangedEventArgs args) => ResetSeriesSync();
+
+    void ResetSeriesSync()
     {
-        if(!IsLoaded || _saving || IsWatching || Editor.Visibility==Visibility.Visible ||
-            _seriesSyncCancellation is not null) return;
-        using var ct=new CancellationTokenSource();
-        _seriesSyncCancellation=ct;
-        var store=_store;
-        // Durante reprodução ou troca de lista, cancelar cooperativamente a tarefa de fundo.
-        var check=new DispatcherTimer { Interval=TimeSpan.FromMilliseconds(500) };
-        check.Tick += (_,_) => { if(!IsLoaded || IsWatching || _saving || Editor.Visibility==Visibility.Visible || !ReferenceEquals(store,_store)) ct.Cancel(); };
-        check.Start();
-        try { await store.SyncNextSeriesAsync(Query.Text,ct.Token); }
-        catch(Exception) { /* Erro isolado; retry persistente no banco, sem segredos no log. */ }
-        finally { check.Stop(); if(ReferenceEquals(_seriesSyncCancellation,ct)) _seriesSyncCancellation=null; }
+        _seriesSyncCancellation?.Cancel();
+        ScheduleSeriesSync(400);
+    }
+
+    void ScheduleSeriesSync(int delayMs)
+    {
+        _seriesSyncTimer.Stop();
+        if (!_seriesSyncEnabled || IsWatching || Editor.Visibility == Visibility.Visible) return;
+        _seriesSyncTimer.Interval = TimeSpan.FromMilliseconds(delayMs);
+        _seriesSyncTimer.Start();
+    }
+
+    async void SeriesSyncTick(object? sender, EventArgs e)
+    {
+        _seriesSyncTimer.Stop();
+        if (!_seriesSyncEnabled || _seriesSyncCancellation is not null) return;
+        if (_saving || IsWatching || Editor.Visibility == Visibility.Visible)
+        {
+            ScheduleSeriesSync(2000);
+            return;
+        }
+        using var ct = new CancellationTokenSource();
+        _seriesSyncCancellation = ct;
+        int delay = 2000;
+        try
+        {
+            bool loaded = await _store.SyncNextSeriesAsync(Query.Text, ct.Token);
+            // Evita reabrir o SQLite a cada dois segundos em listas sem pendências.
+            delay = !loaded ? 30000 : _performance.Economy ? 2000 : 500;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (Exception) { /* O atraso para repetir a consulta é persistido no banco. */ }
+        finally
+        {
+            _seriesSyncCancellation = null;
+            if (!_seriesSyncTimer.IsEnabled) ScheduleSeriesSync(ct.IsCancellationRequested ? 400 : delay);
+        }
     }
 }

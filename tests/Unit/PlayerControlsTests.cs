@@ -12,6 +12,13 @@ public sealed class PlayerControlsTests
     [InlineData(2,10000,9999)]
     public void Salto_respeita_duracao(double fraction,long duration,long expected)
         => Assert.Equal(expected,PlaybackSeek.Target(fraction,duration));
+    [Theory]
+    [InlineData(15000, 10000, 18000, 17999)]
+    [InlineData(5000, -10000, 18000, 0)]
+    [InlineData(long.MaxValue - 5000, 10000, long.MaxValue, long.MaxValue - 1)]
+    public void Salto_relativo_protege_limites(long position, int offset, long duration, long expected)
+        => Assert.Equal(expected, PlaybackSeek.Relative(position, offset, duration));
+
     [Fact] public void Salto_invalido_nao_e_aplicado()
     {
         Assert.Null(PlaybackSeek.Target(double.NaN,100));

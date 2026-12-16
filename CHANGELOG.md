@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.24.0 — Biblioteca, reprodução e distribuição
+
+- Abertura do SQLite fora da interface, pesquisa FTS cancelável com correção de grafia e sincronização de séries priorizada por seleção.
+- Capas M3U/Xtream com validação de identidade, alternativas, miniaturas em cache e TMDB opcional por ID de filme.
+- LibVLC sob demanda, parada assíncrona, canal anterior por Backspace e limite de reconexões.
+- Verificação opcional ao abrir, validação contra o artefato da CI e ativação após resposta da nova janela. Instalador preserva o hash do manifesto no rollback. Publicação com consulta de tags corrigida e atestação GitHub.
+
 ## 0.23.0 — Capas integradas e atualizador GitHub
 
 - Reagenda a fila de capas após importação e montagem das prateleiras; consulta de séries visíveis pode completar metadados faltantes; fallback de filmes Xtream explícitos mesmo sem fonte lembrada, na mesma origem, mediante consentimento. Persiste capa recuperada no SQLite protegido.

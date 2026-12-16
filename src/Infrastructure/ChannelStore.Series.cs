@@ -57,10 +57,20 @@ public partial class ChannelStore
         cmd.ExecuteNonQuery();
     }
 
-    public SeriesPage ReadSeries(string text, string group, int offset = 0, bool favorites = false)
+    public SeriesPage ReadSeries(string text, string group, int offset = 0, bool favorites = false, CancellationToken token = default)
     {
         if (offset < 0) throw new ArgumentOutOfRangeException(nameof(offset));
+        token.ThrowIfCancellationRequested();
         using var db = Open();
+        using var registration = InterruptOnCancellation(db, token);
+        try { return ReadSeriesPage(db, text, group, offset, favorites, token); }
+        catch (SqliteException ex) when (token.IsCancellationRequested && ex.SqliteErrorCode == 9)
+        { throw new OperationCanceledException(null, ex, token); }
+    }
+
+    static SeriesPage ReadSeriesPage(SqliteConnection db, string text, string group, int offset,
+        bool favorites, CancellationToken token)
+    {
         using var tx = db.BeginTransaction(deferred: true);
         var normalized = EpgGuide.NormalizeName(text);
         long ungrouped = 0;
@@ -72,6 +82,7 @@ public partial class ChannelStore
                 """ + (group.Length>0 ? " AND c.grp=$p1" : ""), (int)MediaKind.Series, group);
             ungrouped = Convert.ToInt64(count.ExecuteScalar());
         }
+        token.ThrowIfCancellationRequested();
         var episodeFilter = (normalized.Length>0 ? " AND instr(s.normalized_title,$p0)>0" : "") +
             (group.Length>0 ? " AND c.grp=$p1" : "") +
             (favorites ? " AND EXISTS(SELECT 1 FROM series_favorites f WHERE f.series_title=s.series_title AND f.grp=c.grp)" : "");
@@ -95,6 +106,7 @@ public partial class ChannelStore
             GROUP BY t.title,t.grp ORDER BY t.normalized,t.title,t.grp
             LIMIT $p2 OFFSET $p3
             """,normalized,group,SeriesPageSize+1,offset);
+        token.ThrowIfCancellationRequested();
         using var reader = cmd.ExecuteReader();
         List<SeriesTitle> rows = [];
         while (reader.Read())
@@ -102,6 +114,20 @@ public partial class ChannelStore
         bool more = rows.Count > SeriesPageSize;
         if (more) rows.RemoveAt(SeriesPageSize);
         return new(rows.AsReadOnly(), more, ungrouped);
+    }
+
+    public ContentMetadata? ReadSeriesMetadata(SeriesTitle title)
+    {
+        using var db = Open();
+        using var cmd = Cmd(db, """
+            SELECT synopsis,release_year FROM deferred_series WHERE title=$p0 AND grp=$p1 LIMIT 2
+            """, title.Title, title.Group);
+        using var reader = cmd.ExecuteReader();
+        if (!reader.Read()) return null;
+        var synopsis = reader.IsDBNull(0) ? null : (byte[])reader.GetValue(0);
+        var year = reader.IsDBNull(1) ? null : reader.GetInt32(1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (reader.Read()) return null; // Não atribuir a sinopse de um dos homônimos.
+        return ContentMetadata.FromSource(synopsis is null ? null : _secret.Unprotect(synopsis), year);
     }
 
     public bool SetSeriesFavorite(SeriesTitle title, bool favorite)

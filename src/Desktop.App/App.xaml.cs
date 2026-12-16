@@ -7,20 +7,31 @@ public partial class App : Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        ShutdownMode=ShutdownMode.OnExplicitShutdown;
-        if(e.Args.Length==2 && e.Args[0]=="--wait-for-player" && int.TryParse(e.Args[1],out var pid))
+        ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        try
         {
-            try
+            // Compatibilidade com o reinício solicitado pela versão 0.23.
+            if (e.Args is ["--wait-for-player", var id] && int.TryParse(id, out var pid))
             {
-                using var old=Process.GetProcessById(pid);
-                using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(30));
-                await old.WaitForExitAsync(timeout.Token);
+                try
+                {
+                    using var old = Process.GetProcessById(pid);
+                    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+                    await old.WaitForExitAsync(timeout.Token);
+                }
+                catch (ArgumentException) { }
             }
-            catch(ArgumentException) { }
-            catch(Exception) { MessageBox.Show("Feche a versão anterior e abra o novo atalho.","LKO PLAYER"); Shutdown(1); return; }
+
+            var window = await Desktop.App.MainWindow.CreateAsync();
+            MainWindow = window;
+            ShutdownMode = ShutdownMode.OnMainWindowClose;
+            window.Show();
+            window.CheckForUpdatesOnStartup();
         }
-        ShutdownMode=ShutdownMode.OnMainWindowClose;
-        MainWindow=new MainWindow();
-        MainWindow.Show();
+        catch (Exception)
+        {
+            MessageBox.Show("Não foi possível iniciar o LKO PLAYER. Verifique se há outra instância aberta e se a pasta de dados está acessível.", "LKO PLAYER");
+            Shutdown(1);
+        }
     }
 }

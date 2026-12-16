@@ -10,6 +10,7 @@ public partial class MainWindow
     readonly DispatcherTimer _progressTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     VideoSession? _session;
     string? _progressKey;
+    ChannelStore? _progressStore;
     PlaybackProgress? _storedProgress;
     long _lastSave;
 
@@ -17,6 +18,7 @@ public partial class MainWindow
     {
         if (!VodPolicy.IsVideo(source, row.Kind)) return;
         _progressKey = row.Key;
+        _progressStore = _store;
         _lastSave = Environment.TickCount64;
         // Uma linha exibida pode ser anterior ao último salvamento.
         try { _storedProgress = _store.LoadProgress(row.Key); }
@@ -35,6 +37,7 @@ public partial class MainWindow
                 break;
             case PlaybackState.Paused:
                 SampleVideo();
+                _progressTimer.Stop();
                 SaveVideo();
                 break;
             case PlaybackState.Reconnecting:
@@ -48,7 +51,8 @@ public partial class MainWindow
 
     void SampleVideo()
     {
-        if (_session is null || !_progressTimer.IsEnabled) return;
+        if (_session is null || (!_progressTimer.IsEnabled && _lastPlaybackState != PlaybackState.Paused) ||
+            !_engine.CanControl) return;
         var player = _engine.Player;
         var duration = player.Length;
         var position = player.Time;
@@ -64,12 +68,12 @@ public partial class MainWindow
     void SaveVideo(bool finished = false)
     {
         _lastSave = Environment.TickCount64;
-        if (_progressKey is null || _session is null) return;
+        if (_progressKey is null || _session is null || _progressStore is null) return;
         var mark = finished ? null : _session.Checkpoint;
         if (mark == _storedProgress) return;
         try
         {
-            _store.SaveProgress(_progressKey, mark);
+            _progressStore.SaveProgress(_progressKey, mark);
             _storedProgress = mark;
         }
         catch (Exception) { Status.Text = "Não foi possível salvar o progresso do vídeo."; }
@@ -82,6 +86,7 @@ public partial class MainWindow
         SaveVideo(finished);
         _session = null;
         _progressKey = null;
+        _progressStore = null;
         _storedProgress = null;
         Timeline.DataContext = null;
         SeekBar.Value = 0;
@@ -96,15 +101,16 @@ public partial class MainWindow
     }
     void SeekToFraction()
     {
+        if (_session is null || !_engine.CanControl) return;
         var player = _engine.Player;
-        if (_session is null || !player.IsSeekable || PlaybackSeek.Target(SeekBar.Value,player.Length) is not long target) return;
+        if (!player.IsSeekable || PlaybackSeek.Target(SeekBar.Value,player.Length) is not long target) return;
         _session.SeekRequested(target);
         player.Time = target;
     }
 
     void OnRestart(object sender, RoutedEventArgs e)
     {
-        if (_session is null || !_engine.Player.IsSeekable) return;
+        if (_session is null || !_engine.CanControl || !_engine.Player.IsSeekable) return;
         _session.SeekRequested(0);
         _engine.Player.Time = 0;
         Status.Text = "Voltando ao início do vídeo…";

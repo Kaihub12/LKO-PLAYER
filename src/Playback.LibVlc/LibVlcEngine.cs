@@ -6,13 +6,18 @@ namespace Playback.LibVlc;
 public sealed class LibVlcEngine : IPlaybackEngine
 {
     readonly LibVLC _vlc;
-    readonly SynchronizationContext _ui = SynchronizationContext.Current!;
+    readonly SynchronizationContext _ui = SynchronizationContext.Current
+        ?? throw new InvalidOperationException("O player requer uma thread com dispatcher.");
     Uri? _source;
     bool _isVideo;
-    volatile int _generation;
+    int _generation;
+    volatile int _nativeGeneration;
+    bool _nativeActive;
+    Task? _stopping;
+    bool _stopFailed;
     int _attempts;
-    bool _retrying, _disposed;
-    DateTime _playingSince;
+    bool _retrying;
+    volatile bool _disposed;
     PlaybackOptions _options = new();
     bool _everPlayed, _softwareFallback;
     int _buffering;
@@ -25,7 +30,8 @@ public sealed class LibVlcEngine : IPlaybackEngine
         (_options.SoftwareDecoding || _softwareFallback ? "Software solicitado" : "Aceleração automática solicitada");
     public MediaPlayer Player { get; }
     public int MediaGeneration => _generation;
-    public bool CanSelectTracks => !_disposed && !_retrying && _source is not null && Player.State is VLCState.Playing or VLCState.Paused;
+    public bool CanControl => _nativeActive && !_disposed && !_retrying && _source is not null;
+    public bool CanSelectTracks => CanControl && Player.State is VLCState.Playing or VLCState.Paused;
     public event Action<PlaybackState>? StateChanged;
     public event Action<bool>? BufferingChanged;
 
@@ -33,15 +39,22 @@ public sealed class LibVlcEngine : IPlaybackEngine
     {
         LibVLCSharp.Shared.Core.Initialize();
         _vlc = new LibVLC("--network-caching=1500", "--quiet", "--no-video-title-show");
-        Player = new MediaPlayer(_vlc) { EnableHardwareDecoding = true };
+        try { Player = new MediaPlayer(_vlc); }
+        catch { _vlc.Dispose(); throw; }
         Player.Opening += (_, _) => Post(PlaybackState.Opening);
         Player.Buffering += (_, e) =>
         {
+            int generation = _nativeGeneration;
+            if (generation == 0) return;
             int active = e.Cache < 100 ? 1 : 0;
             if (Interlocked.Exchange(ref _buffering,active) != active)
             {
-                int generation = _generation;
-                _ui.Post(_ => { if (generation == _generation && _source is not null && !_retrying) { _watchdog.Buffering(active == 1,Environment.TickCount64); BufferingChanged?.Invoke(active == 1); } },null);
+                _ui.Post(_ =>
+                {
+                    if (generation != _generation || !CanControl) return;
+                    _watchdog.Buffering(active == 1, Environment.TickCount64);
+                    BufferingChanged?.Invoke(active == 1);
+                }, null);
             }
         };
         Player.Paused += (_, _) => Post(PlaybackState.Paused);
@@ -53,16 +66,17 @@ public sealed class LibVlcEngine : IPlaybackEngine
     // Os callbacks nativos só enfileiram eventos. A interface descarta os da mídia anterior.
     void Post(PlaybackState state)
     {
-        var generation = _generation;
+        var generation = _nativeGeneration;
+        if (generation == 0) return;
         _ui.Post(_ =>
         {
-            if (generation != _generation || _source is null || _retrying) return;
+            if (generation != _generation || !CanControl) return;
             if (state == PlaybackState.Error || (state == PlaybackState.Ended && !_isVideo))
             {
                 Retry(generation);
                 return;
             }
-            if (state == PlaybackState.Playing) { _playingSince = DateTime.UtcNow; _everPlayed = true; _paused=false; _watchdog.Playing(); }
+            if (state == PlaybackState.Playing) { _everPlayed = true; _paused=false; _watchdog.Playing(Environment.TickCount64); }
             if (state == PlaybackState.Paused) { _paused=true; _watchdog.Reset(); }
             if (state == PlaybackState.Ended) { _source = null; _watchdog.Reset(); }
             StateChanged?.Invoke(state);
@@ -73,10 +87,10 @@ public sealed class LibVlcEngine : IPlaybackEngine
     async void Retry(int generation)
     {
         if (_disposed || _retrying || _source is null || generation != _generation) return;
+        if (_watchdog.Stable(Environment.TickCount64)) _attempts = 0;
         _watchdog.Reset();
         _paused=false;
-        if (_playingSince != default && DateTime.UtcNow - _playingSince > TimeSpan.FromSeconds(30))
-            _attempts = 0;
+        BeginStop();
         if (_attempts >= 3)
         {
             _source = null;
@@ -119,22 +133,59 @@ public sealed class LibVlcEngine : IPlaybackEngine
         Start(source);
     }
 
+    // Stop do VLC 3 aguarda as threads nativas, inclusive em falhas de rede.
+    // Só há uma parada em voo. Enquanto ela drena, nenhum controle acessa a mídia.
+    void BeginStop()
+    {
+        if (!_nativeActive) return;
+        _nativeActive = false;
+        _nativeGeneration = 0;
+        _stopping = Task.Run(() =>
+        {
+            bool failed = false;
+            try { Player.Stop(); }
+            catch (Exception) { failed = true; }
+            if (_disposed) return;
+            _ui.Post(_ =>
+            {
+                _stopping = null;
+                _stopFailed = failed;
+                StartPending();
+            }, null);
+        });
+    }
+
     void Start(Uri source)
     {
-        // Stop aguarda as threads do VLC. Só depois a nova geração pode receber eventos.
-        Player.Stop();
-        _generation++;
-        _playingSince = default;
-        Interlocked.Exchange(ref _buffering,0);
-        _retrying = false;
+        ++_generation;
+        BeginStop();
         _source = source;
-        _paused=false;
+        _paused = _retrying = false;
+        StartPending();
+    }
+
+    void StartPending()
+    {
+        // Novas seleções durante a parada substituem a anterior sem abrir intermediárias.
+        if (_disposed || _stopping is not null || _retrying || _source is not { } source) return;
+        if (_stopFailed)
+        {
+            _source = null;
+            StateChanged?.Invoke(PlaybackState.Error);
+            return;
+        }
+        Interlocked.Exchange(ref _buffering, 0);
         _watchdog.Start(Environment.TickCount64);
-        // Configuração por sessão, antes de entregar a mídia ao LibVLC.
-        Player.NetworkCaching = (uint)_options.NetworkBufferMs;
-        Player.EnableHardwareDecoding = !_options.SoftwareDecoding && !_softwareFallback;
-        using var media = new Media(_vlc, source);
-        if (!Player.Play(media)) Post(PlaybackState.Error);
+        _nativeGeneration = _generation;
+        _nativeActive = true;
+        try
+        {
+            Player.NetworkCaching = (uint)_options.NetworkBufferMs;
+            Player.EnableHardwareDecoding = !_options.SoftwareDecoding && !_softwareFallback;
+            using var media = new Media(_vlc, source);
+            if (!Player.Play(media)) Post(PlaybackState.Error);
+        }
+        catch (Exception) { Post(PlaybackState.Error); }
     }
 
     public IReadOnlyList<PlaybackTrack> GetTracks(PlaybackTrackKind kind)
@@ -154,7 +205,10 @@ public sealed class LibVlcEngine : IPlaybackEngine
 
     public void CheckHealth()
     {
-        if (!_disposed && _source is not null && _watchdog.Expired(Environment.TickCount64,_paused,_retrying)) Retry(_generation);
+        if (!CanControl) return;
+        long now = Environment.TickCount64;
+        if (_watchdog.Stable(now)) _attempts = 0;
+        if (_watchdog.Expired(now, _paused, _retrying)) Retry(_generation);
     }
     void CancelRetry()
     {
@@ -163,18 +217,18 @@ public sealed class LibVlcEngine : IPlaybackEngine
         _retrying=false;
         _watchdog.Reset();
     }
-    public void TogglePause() { if (!_disposed && !_retrying && _source is not null) Player.Pause(); }
+    public void TogglePause() { if (CanControl) Player.Pause(); }
     public void Stop()
     {
         if (_disposed) return;
         CancelRetry();
         _source = null;
         _generation++;
-        Player.Stop();
+        BeginStop();
         StateChanged?.Invoke(PlaybackState.Idle);
     }
-    public int Volume { get => Player.Volume; set => Player.Volume = Math.Clamp(value, 0, 100); }
-    public bool Mute { get => Player.Mute; set => Player.Mute = value; }
+    public int Volume { get => CanControl ? Player.Volume : 0; set { if (CanControl) Player.Volume = Math.Clamp(value, 0, 100); } }
+    public bool Mute { get => CanControl && Player.Mute; set { if (CanControl) Player.Mute = value; } }
     public void Dispose()
     {
         if (_disposed) return;
@@ -182,6 +236,9 @@ public sealed class LibVlcEngine : IPlaybackEngine
         CancelRetry();
         _source = null;
         _generation++;
+        // Não liberar o handle enquanto Stop ainda o utiliza. A tarefa não usa o dispatcher.
+        BeginStop();
+        _stopping?.GetAwaiter().GetResult();
         Player.Dispose();
         _vlc.Dispose();
     }

@@ -372,3 +372,9 @@ categorias, pesquisa assíncrona com atraso de 250 ms, favoritos, histórico (fi
 
 - Corrige fila de viewport interrompida enquanto importação está ativa; reagendamento após montagem e liberação. Fallback de filme com rota Xtream explícita e consentimento, sem transferir credenciais para outra origem; grava endereço cifrado se mídia ainda corresponder. Séries visíveis podem solicitar detalhes faltantes.
 - Atualizador opt-in consulta somente releases do repositório fixo, verifica checksum e manifesto, extrai com limites e instala em pasta versionada por usuário, mantendo a anterior. Não há assinatura de editor nem garantia de rollback automático. CI 0.22.0 passou (49675496562), mas publicação falhou (49676160828) na verificação de tag; normalização de null adicionada, causa exata não comprovada. CI 0.23.0 e teste de provedor pendentes.
+
+## 0.24.0 — Núcleo e distribuição
+
+- Base 9d03b5a. CI 0.23 aprovada, publicação 49678241670 falhou porque a resposta JSON de tag ausente foi tratada como SHA. A rotina usa matching-refs com filtro exato e atesta o ZIP antes da publicação.
+- Abertura, biblioteca, capas, sincronização, reprodução e atualização descritas no changelog. Debian x64, .NET 10.0.405, 305 testes aprovados, compilação cruzada WPF, PlaybackSmoke LibVLC 3.0.24 e InstallerSmoke PowerShell 7.7.1 com fixtures aprovados. FTS p95 de 1,90 e 4,75 ms com 50 e 200 mil itens sintéticos, sem WPF ou DPAPI. Trocas de mídia locais p95 de 212 ms em 20 amostras.
+- CI Windows, atestação, publicação, atualização real entre binários, hardware alvo, provedor, TMDB e ensaio de 8 h ainda pendentes. O README aponta para a lista de releases e mantém a alternativa 0.19.0.

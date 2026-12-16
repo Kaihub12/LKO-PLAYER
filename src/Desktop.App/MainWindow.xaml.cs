@@ -16,25 +16,39 @@ public partial class MainWindow : Window
     readonly CatalogLibrary _library;
     ChannelStore _store;
     int _active;
-    readonly LibVlcEngine _engine = new();
-    readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    LibVlcEngine? _playback;
+    LibVlcEngine _engine => _playback ??= CreateEngine();
+    readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(85) };
     int _limit = 200, _seq;
+    CancellationTokenSource? _searchCancellation;
+    int _groupsGeneration;
     bool _ready, _full;
     MediaKind? _mediaKind;
     bool IsWatching => PlayerPane.Visibility == Visibility.Visible;
     ChannelRow? _lastPlayed;
 
-    public MainWindow() : this(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "IptvDesktop")) { }
-
-    internal MainWindow(string folder)
+    // Abertura e migrações SQLite podem aguardar outro escritor. Somente a construção
+    // dos controles deve ocorrer de volta no dispatcher.
+    internal static async Task<MainWindow> CreateAsync(string? folder = null)
     {
-        Directory.CreateDirectory(folder);
+        folder ??= Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "IptvDesktop");
+        var initial = await Task.Run(() =>
+        {
+            Directory.CreateDirectory(folder);
+            var library = new CatalogLibrary(folder, new Dpapi());
+            var numbers = library.Numbers();
+            return (library, numbers, store: library.Open(numbers[0]), mode: PerformanceSettings.Load(folder));
+        });
+        return new MainWindow(folder, initial.library, initial.numbers, initial.store, initial.mode);
+    }
+
+    MainWindow(string folder, CatalogLibrary library, List<int> numbers, ChannelStore store, PerformanceMode mode)
+    {
         _settingsFolder = folder;
-        _performance = PerformanceSettings.Load(folder);
-        _library = new CatalogLibrary(folder, new Dpapi());
-        var numbers = _library.Numbers();
+        _performance = mode;
+        _library = library;
         _active = numbers[0];
-        _store = _library.Open(_active);
+        _store = store;
         _posterScan.Tick += (_, _) => ScanPosterViewport();
         InitializeComponent();
         ApplyPerformanceMode();
@@ -47,11 +61,9 @@ public partial class MainWindow : Window
         };
         _timer.Tick += (_, _) => { _timer.Stop(); _limit = 200; Refresh(); };
         _progressTimer.Tick += (_, _) => SampleVideo();
-        _healthTimer.Tick += (_, _) => _engine.CheckHealth();
+        _healthTimer.Tick += (_, _) => _playback?.CheckHealth();
         _playbackEpgTimer.Tick += (_, _) => UpdatePlaybackEpg();
-        _engine.StateChanged += OnPlaybackState;
-        _engine.BufferingChanged += OnBufferingChanged;
-        Loaded += (_, _) => { Video.MediaPlayer = _engine.Player; StartEpgTimer(); StartSeriesSync(); };
+        Loaded += (_, _) => { StartEpgTimer(); StartSeriesSync(); };
         Closed += (_, _) =>
         {
             StopSeriesSync();
@@ -61,20 +73,23 @@ public partial class MainWindow : Window
             _epgTimer.Stop();
             _epgCancellation?.Cancel();
             _importCancellation?.Cancel();
-            ++_seq;
-            _timer.Stop();
+            ++_groupsGeneration;
+            InvalidateSearch();
             _sleep.Stop();
             _healthTimer.Stop();
             FinishVideo();
-            _engine.StateChanged -= OnPlaybackState;
-            _engine.BufferingChanged -= OnBufferingChanged;
-            Video.MediaPlayer = null;
-            _engine.Dispose();
+            if (_playback is { } engine)
+            {
+                engine.StateChanged -= OnPlaybackState;
+                engine.BufferingChanged -= OnBufferingChanged;
+                Video.MediaPlayer = null;
+                engine.Dispose();
+            }
         };
         PreviewKeyDown += OnKey;
         foreach (var n in numbers) AddCatalog(n);
         Catalogs.SelectedIndex = 0;
-        LoadGroups();
+        Loaded += (_, _) => LoadGroups();
     }
 
     [DllImport("dwmapi.dll")]
@@ -89,12 +104,46 @@ public partial class MainWindow : Window
         DwmSetWindowAttribute(new WindowInteropHelper(this).Handle, immersiveDarkMode, ref dark, sizeof(int));
     }
 
-    void LoadGroups(List<string>? groups = null)
+    async void LoadGroups()
     {
+        var generation = ++_groupsGeneration;
+        var store = _store;
         _ready = false;
-        List.ItemsSource = null;
-        Groups.ItemsSource = (groups ?? _store.Groups()).Prepend(AllGroups).ToList();
+        Groups.IsEnabled = false;
+        Groups.ItemsSource = new[] { AllGroups };
         ShowHome();
+        try
+        {
+            var groups = await Task.Run(() => store.Groups().Prepend(AllGroups).ToList());
+            // É permitido pesquisar enquanto a lista de categorias carrega.
+            if (generation != _groupsGeneration || !ReferenceEquals(store, _store)) return;
+            _ready = false;
+            try
+            {
+                Groups.ItemsSource = groups;
+                Groups.SelectedIndex = 0;
+                Groups.IsEnabled = true;
+                if (Home.Visibility == Visibility.Visible) RenderCategories();
+            }
+            finally { _ready = true; }
+        }
+        catch (Exception)
+        {
+            if (generation == _groupsGeneration) Status.Text = "Não foi possível carregar as categorias.";
+        }
+    }
+
+    void RenderCategories()
+    {
+        HomeCategories.ItemsSource = Groups.Items.Cast<string>().Skip(1).Take(24).ToArray();
+        CategoryShelf.Visibility = HomeCategories.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    void InvalidateSearch()
+    {
+        ++_seq;
+        _timer.Stop();
+        _searchCancellation?.Cancel();
     }
 
     void ResetFilters(string filter = "all")
@@ -128,7 +177,7 @@ public partial class MainWindow : Window
         {
             FullScreen(false);
             FinishVideo();
-            _engine.Stop();
+            _playback?.Stop();
             SetPlayerLayout(false);
         }
         CancelArtwork();
@@ -143,29 +192,42 @@ public partial class MainWindow : Window
         _lastPlayed = null;
         WatchLast.Visibility = Visibility.Collapsed;
         HomeShelves.ItemsSource = null;
-        HomeCategories.ItemsSource = Groups.Items.Cast<object>().OfType<string>().Skip(1).Take(24).ToArray();
-        CategoryShelf.Visibility = HomeCategories.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        RenderCategories();
+        HeroLabel.Text = "BIBLIOTECA";
+        HeroTitle.Text = "Carregando lista…";
+        HeroBody.Text = HomeInfo.Text = ChannelCount.Text = FavoriteCount.Text = RecentCount.Text = "";
+        FirstSteps.Visibility = WatchActions.Visibility = HomeProgress.Visibility = Visibility.Collapsed;
+        HomeProgress.DataContext = null;
         HeroArtwork.Source = null;
         HeroDetails.Visibility = Visibility.Collapsed;
         ContinueCards.ItemsSource = null;
         ContinueShelf.Visibility = Visibility.Collapsed;
-        var seq = ++_seq;
+        InvalidateSearch();
+        var seq = _seq;
         var store = _store;
+        using var load = new CancellationTokenSource();
+        _searchCancellation = load;
         try
         {
-            var summary = await Task.Run(store.Summary);
+            var summary = await Task.Run(store.Summary, load.Token);
             if (seq != _seq) return;
             RenderHome(summary);
-            var continuing = await Task.Run(() => store.ReadContinueWatching());
+            var continuing = await Task.Run(() => store.ReadContinueWatching(), load.Token);
             if (seq != _seq || !ReferenceEquals(store, _store)) return;
             ContinueCards.ItemsSource = continuing;
             ContinueShelf.Visibility = continuing.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-            if (summary.Channels > 0) await PopulateHomeShelves(store, seq);
+            if (summary.Channels > 0) await PopulateHomeShelves(store, seq, load.Token);
         }
         catch (Exception)
         {
-            if (seq == _seq) Status.Text = "Não foi possível carregar o resumo da lista.";
+            if (seq == _seq)
+            {
+                Status.Text = "Não foi possível carregar o resumo da lista.";
+                if (WatchActions.Visibility != Visibility.Visible && FirstSteps.Visibility != Visibility.Visible)
+                    HeroTitle.Text = "Resumo indisponível";
+            }
         }
+        finally { if (ReferenceEquals(_searchCancellation, load)) _searchCancellation = null; }
     }
 
     static string CountLabel(long n, string singular, string plural) => $"{n:N0} {(n == 1 ? singular : plural)}";
@@ -189,9 +251,9 @@ public partial class MainWindow : Window
             : _lastPlayed is null ? "Escolha um canal na sua biblioteca para começar a assistir."
             : "Abra o último canal que você acessou ou explore outros canais da lista.";
         HomeInfo.Text = empty ? "" : CountLabel(summary.Groups, "categoria", "categorias");
-        ChannelCount.Text = empty ? "Explorar a lista" : CountLabel(summary.Channels, "canal", "canais");
-        FavoriteCount.Text = empty ? "Canais salvos" : CountLabel(summary.Favorites, "canal salvo", "canais salvos");
-        RecentCount.Text = empty ? "Últimos acessos" : CountLabel(summary.Recent, "canal acessado", "canais acessados");
+        ChannelCount.Text = empty ? "Explorar a lista" : CountLabel(summary.Channels, "item", "itens");
+        FavoriteCount.Text = empty ? "Itens salvos" : CountLabel(summary.Favorites, "item salvo", "itens salvos");
+        RecentCount.Text = empty ? "Últimos acessos" : CountLabel(summary.Recent, "item acessado", "itens acessados");
     }
 
     void OnCinemaSearch(object sender, RoutedEventArgs e)
@@ -220,7 +282,8 @@ public partial class MainWindow : Window
         if (!_ready) return;
         CloseDetailsPage();
         CancelArtwork();
-        var seq = ++_seq;
+        InvalidateSearch();
+        var seq = _seq;
         var store = _store;
         var (text, limit) = (Query.Text, _limit);
         var group = Groups.SelectedIndex > 0 ? Groups.SelectedItem as string ?? "" : "";
@@ -251,17 +314,22 @@ public partial class MainWindow : Window
         if (!grouped && !movieGallery) ClearPosterGallery();
         List.ItemsSource = null;
         List.Visibility = grouped || movieGallery ? Visibility.Collapsed : Visibility.Visible;
-        if (grouped || movieGallery)
-        {
-            More.Visibility = Empty.Visibility = ClearHistory.Visibility = Visibility.Collapsed;
-            await LoadGallery(store, text, group, seq, movieGallery, fav, recent, alphabetical);
-            return;
-        }
-        ClearHistory.Visibility = recent ? Visibility.Visible : Visibility.Collapsed;
+        More.Visibility = Empty.Visibility = Visibility.Collapsed;
         if (!IsWatching) Status.Text = "";
+        using var search = new CancellationTokenSource();
+        _searchCancellation = search;
+        var token = search.Token;
         try
         {
-            var rows = await Task.Run(() => store.Search(text, group, fav, limit + 1, recent, alphabetical, kind));
+            if (grouped || movieGallery)
+            {
+                ClearHistory.Visibility = Visibility.Collapsed;
+                await LoadGallery(store, text, group, seq, movieGallery, fav, recent, alphabetical, token);
+                return;
+            }
+            ClearHistory.Visibility = recent ? Visibility.Visible : Visibility.Collapsed;
+            Results.Text = "Buscando…";
+            var rows = await Task.Run(() => store.Search(text, group, fav, limit + 1, recent, alphabetical, kind, token: token), token);
             if (seq != _seq) return;
             bool hasMore = rows.Count > limit;
             if (hasMore) rows.RemoveAt(limit);
@@ -288,7 +356,8 @@ public partial class MainWindow : Window
             EmptyAction.Content = import ? "Importar lista" : "Ver todos os conteúdos";
             EmptyAction.Tag = import ? "import" : "all";
         }
-        catch (Exception) { if (seq == _seq) Status.Text = "Não foi possível buscar os canais."; }
+        catch (Exception) { if (seq == _seq) Results.Text = "Não foi possível buscar os conteúdos."; }
+        finally { if (ReferenceEquals(_searchCancellation, search)) _searchCancellation = null; }
     }
 
     void OnEmptyAction(object sender, RoutedEventArgs e)
@@ -297,11 +366,22 @@ public partial class MainWindow : Window
         else OnShortcut(sender, e);
     }
 
+    void OnClearQuery(object sender, RoutedEventArgs e)
+    {
+        Query.Clear();
+        Query.Focus();
+    }
+
     void OnFilter(object s, RoutedEventArgs e)
     {
         if (!_ready) return;
         _galleryOffset = 0;
-        if (s == Query) { ++_seq; _timer.Stop(); _timer.Start(); return; }
+        if (s == Query)
+        {
+            InvalidateSearch();
+            _timer.Start();
+            return;
+        }
         _timer.Stop();
         _limit = 200;
         Refresh();
@@ -309,10 +389,20 @@ public partial class MainWindow : Window
 
     void OnMore(object s, RoutedEventArgs e) { _limit += 200; Refresh(); }
 
-    void OnFavorite(object s, RoutedEventArgs e)
+    readonly HashSet<(ChannelStore, string)> _pendingFavorites = [];
+
+    async void OnFavorite(object s, RoutedEventArgs e)
     {
-        if (s is not Button { DataContext: ChannelRow row }) return;
-        try { _store.ToggleFavorite(row.Key); Refresh(); }
-        catch (Exception) { Status.Text = "Não foi possível atualizar o favorito."; }
+        if (_saving || s is not Button { DataContext: ChannelRow row }) return;
+        var store = _store;
+        var seq = _seq;
+        if (!_pendingFavorites.Add((store, row.Key))) return;
+        try
+        {
+            await Task.Run(() => store.ToggleFavorite(row.Key));
+            if (seq == _seq && ReferenceEquals(store, _store)) Refresh();
+        }
+        catch (Exception) { if (seq == _seq) Status.Text = "Não foi possível atualizar o favorito."; }
+        finally { _pendingFavorites.Remove((store, row.Key)); }
     }
 }

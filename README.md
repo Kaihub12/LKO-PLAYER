@@ -11,7 +11,7 @@ TV ao vivo, filmes, séries e organização local da sua biblioteca.
 [![.NET](https://img.shields.io/badge/.NET-10-512BD4?style=flat-square)](#desenvolvimento)
 [![Build](https://github.com/Kaihub12/LKO-PLAYER/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/Kaihub12/LKO-PLAYER/actions/workflows/build.yml)
 
-[![Baixar ZIP Windows x64](https://img.shields.io/badge/BAIXAR_ZIP-Windows_x64-8B5CF6?style=for-the-badge)](https://github.com/Kaihub12/LKO-PLAYER/releases/download/v0.19.0/LKO-PLAYER-0.19.0-win-x64.zip)
+[![Baixar ZIP Windows x64](https://img.shields.io/badge/BAIXAR_ZIP-Windows_x64-8B5CF6?style=for-the-badge)](https://github.com/Kaihub12/LKO-PLAYER/releases)
 
 [**Releases**](https://github.com/Kaihub12/LKO-PLAYER/releases) · [Instalação](#baixar-para-windows) · [Recursos](#recursos) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)
 
@@ -32,7 +32,11 @@ Um player independente para organizar e reproduzir suas fontes autorizadas, sem 
 
 ## Baixar para Windows
 
-**LKO PLAYER 0.19.0 — pré-estável, Windows x64**
+**[Baixar a versão publicada mais recente para Windows x64](https://github.com/Kaihub12/LKO-PLAYER/releases)**
+
+Abra a publicação mais recente e selecione o arquivo `LKO-PLAYER-…-win-x64.zip` em **Assets**. A versão 0.24.0 depende da aprovação do build e da publicação pelo GitHub Actions.
+
+**Alternativa já publicada · 0.19.0**
 
 [**Baixar ZIP compilado**](https://github.com/Kaihub12/LKO-PLAYER/releases/download/v0.19.0/LKO-PLAYER-0.19.0-win-x64.zip) · [Releases oficiais](https://github.com/Kaihub12/LKO-PLAYER/releases) · [CI aprovada](https://github.com/Kaihub12/LKO-PLAYER/actions/runs/49671154999)
 
@@ -79,13 +83,13 @@ O LKO PLAYER **não fornece conteúdo, assinaturas, listas ou credenciais**, nã
 
 - Na home, escolha **Abrir arquivo** ou **Usar link**. No importador, selecione **Xtream** para informar servidor, usuário e senha.
 - Prefira HTTPS. HTTP sem criptografia deve ser permitido apenas para fontes confiáveis.
-- Para capas e logos automáticos, abra **Mais e configurações > Desempenho** e habilite a opção correspondente. Imagens dependem do provedor; não há busca externa.
+- Para capas e logos automáticos, abra **Mais e configurações > Desempenho** e habilite a opção correspondente. Para consultar o TMDB quando faltarem capas de filmes Xtream, configure também a variável local `LKO_TMDB_READ_TOKEN` com seu token de leitura. Só há consulta com ID de filme fornecido pelo provedor. This product uses the TMDB API but is not endorsed or certified by TMDB.
 - Para TV, importe um guia XMLTV local ou remoto no menu **Importar EPG**. O guia pode ser atualizado automaticamente enquanto o aplicativo estiver aberto, se a fonte for lembrada.
 - Para manter bibliotecas separadas, use **Nova lista**. Ao alternar de M3U para Xtream JSON, prefira criar outra lista para preservar as associações anteriores de progresso e favoritos.
 
 ### Atualizar dentro do aplicativo
 
-A partir da 0.23.0, abra **Desempenho > Atualizar pelo GitHub**. O aplicativo verifica versões publicadas com ZIP e SHA-256, instala lado a lado em `%LOCALAPPDATA%\\LKO Player` e reinicia. Os dados de biblioteca permanecem em `IptvDesktop`. O checksum e o manifesto não equivalem a assinatura digital; confie somente no repositório oficial. A primeira versão com o botão precisa ser instalada manualmente.
+Na 0.24.0, a verificação ao abrir é opcional. O player exige confirmação e compara o ZIP ao artefato do build aprovado. Se os metadados da CI expirarem, use a publicação oficial para instalação manual. Para verificar agora, abra **Desempenho > Atualizar pelo GitHub**. O aplicativo verifica versões publicadas com ZIP e SHA-256, instala lado a lado em `%LOCALAPPDATA%\\LKO Player` e reinicia. Os dados de biblioteca permanecem em `IptvDesktop`. O checksum e o manifesto não equivalem a assinatura digital; confie somente no repositório oficial. A primeira versão com o botão precisa ser instalada manualmente.
 
 ### Atalhos
 

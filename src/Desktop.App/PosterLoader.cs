@@ -24,6 +24,8 @@ static class PosterLoader
     public static string Diagnostics => $"Nesta sessão: {Interlocked.Read(ref _loaded)} downloads; {Interlocked.Read(ref _missing)} sem endereço; {Interlocked.Read(ref _blocked)} bloqueadas; {Interlocked.Read(ref _network)} falhas de rede; {Interlocked.Read(ref _invalid)} imagens inválidas; {Interlocked.Read(ref _suppressed)} consultas repetidas evitadas; {Interlocked.Read(ref _retry)} novas tentativas. Contagem de tentativas, não de títulos únicos.";
     static readonly BoundedLruCache<ImageSource> Cache = new(new PerformanceMode(false).ArtworkCacheBytes);
     static readonly SemaphoreSlim Slots = new(3, 3);
+    static readonly SemaphoreSlim DiskSlots = new(2, 2);
+    static readonly string UserAgent = "LKO-PLAYER/" + typeof(PosterLoader).Assembly.GetName().Version?.ToString(3);
     // Faixas fixas: a mesma chave não faz dois downloads simultâneos, sem dicionário crescente.
     static readonly SemaphoreSlim[] KeySlots = Enumerable.Range(0,64).Select(_=>new SemaphoreSlim(1,1)).ToArray();
     static readonly object CacheGate = new();
@@ -76,11 +78,11 @@ static class PosterLoader
         try
         {
             if (Cache.TryGet(key,out cached)) return cached;
-            if (Economy) { await EcoSlot.WaitAsync(token).ConfigureAwait(false); ecoSlot = true; }
-            await Slots.WaitAsync(token).ConfigureAwait(false);
-            slot = true;
-            if (Cache.TryGet(key, out cached)) return cached;
-            var diskImage = ReadDisk(key, dimension);
+            // Um download lento não deve bloquear miniaturas que já estão no disco.
+            await DiskSlots.WaitAsync(token).ConfigureAwait(false);
+            BitmapSource? diskImage;
+            try { diskImage = ReadDisk(key, dimension); }
+            finally { DiskSlots.Release(); }
             if (diskImage is not null)
             {
                 token.ThrowIfCancellationRequested();
@@ -89,6 +91,9 @@ static class PosterLoader
             }
             if (!allowNetwork) return null;
             if (RecentFailure(key)) { Interlocked.Increment(ref _suppressed); return null; }
+            if (Economy) { await EcoSlot.WaitAsync(token).ConfigureAwait(false); ecoSlot = true; }
+            await Slots.WaitAsync(token).ConfigureAwait(false);
+            slot = true;
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
             timeout.CancelAfter(TimeSpan.FromSeconds(12));
             using var response = await GetImageWithRetry(new Uri(url),allowHttp,timeout.Token).ConfigureAwait(false);
@@ -145,7 +150,7 @@ static class PosterLoader
             if (ArtworkAddress.Accept(address.AbsoluteUri,allowHttp && AllowHttp) is null) return null;
             using var request = new HttpRequestMessage(HttpMethod.Get,address);
             request.Headers.Accept.ParseAdd("image/jpeg, image/png, image/webp, image/*;q=0.8, */*;q=0.1");
-            request.Headers.UserAgent.ParseAdd("LKO-PLAYER/0.22.0");
+            request.Headers.UserAgent.ParseAdd(UserAgent);
             var response = await Http.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,token).ConfigureAwait(false);
             if ((int)response.StatusCode is not (301 or 302 or 303 or 307 or 308)) return response;
             var next = ArtworkAddress.Redirect(address,response.Headers.Location,allowHttp && AllowHttp);

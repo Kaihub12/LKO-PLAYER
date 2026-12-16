@@ -36,7 +36,7 @@ public partial class MainWindow
         bool fromHome = Home.Visibility == Visibility.Visible;
         CloseDetailsPage();
         CancelArtwork();
-        ++_seq; _timer.Stop();
+        InvalidateSearch();
         _detailFromHome = fromHome;
         _detailCard = card; _detailStore = _store; _detailRow = null;
         int seq = ++_detailSeq;
@@ -49,7 +49,7 @@ public partial class MainWindow
         DetailType.Text = card.KindLabel;
         DetailTitle.Text = card.Title;
         DetailInfo.Text = card.Group;
-        DetailSynopsis.Text = "Consultando detalhes…";
+        DetailSynopsis.Text = card.Series is null ? "Consultando detalhes…" : "";
         DetailFeedback.Text = "";
         DetailWatch.IsEnabled = false;
         DetailWatch.Content = "Assistir";
@@ -71,14 +71,28 @@ public partial class MainWindow
                 DetailFeedback.Text = "Consultando temporadas da série…";
                 using var seriesCancel = new CancellationTokenSource();
                 _detailInfoCancellation = seriesCancel;
-                try { await store.EnsureSeriesAsync(title,seriesCancel.Token); }
+                try
+                {
+                    if (title.Episodes == 0)
+                    {
+                        var metadata = await Task.Run(() => store.ReadSeriesMetadata(title), seriesCancel.Token);
+                        if (!DetailCurrent(seq)) return;
+                        if (metadata is not null)
+                        {
+                            DetailInfo.Text = string.Join(" · ", new[] { title.Group, metadata.Year?.ToString() }
+                                .Where(x => !string.IsNullOrEmpty(x)));
+                            DetailSynopsis.Text = metadata.Synopsis;
+                        }
+                    }
+                    await store.EnsureSeriesAsync(title, seriesCancel.Token);
+                }
                 finally { if (ReferenceEquals(_detailInfoCancellation,seriesCancel)) _detailInfoCancellation = null; }
                 if (!DetailCurrent(seq)) return;
                 var seasons = await Task.Run(() => store.ReadSeasons(title));
                 if (!DetailCurrent(seq)) return;
                 DetailSeason.ItemsSource = seasons;
                 if (seasons.Count > 0) { DetailSeason.SelectedIndex = 0; DetailInfo.Text = $"{title.Group} · {seasons.Count} temporada(s)"; }
-                else { DetailSynopsis.Text = ""; DetailFeedback.Text = "Nenhum episódio disponível."; }
+                else { DetailFeedback.Text = "Nenhum episódio disponível."; }
             }
             else if (card.Movie is { } row)
             {
@@ -93,7 +107,11 @@ public partial class MainWindow
         }
         catch (Exception)
         {
-            if (DetailCurrent(seq)) { DetailSynopsis.Text = ""; DetailFeedback.Text = "Não foi possível consultar os detalhes."; }
+            if (DetailCurrent(seq))
+            {
+                if (card.Series is null) DetailSynopsis.Text = "";
+                DetailFeedback.Text = "Não foi possível consultar os detalhes.";
+            }
         }
     }
 

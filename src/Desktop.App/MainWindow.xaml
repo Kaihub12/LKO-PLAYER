@@ -4,6 +4,26 @@
         Title="LKO PLAYER" Icon="{StaticResource Logo}" Width="1200" Height="740" MinWidth="680" MinHeight="440"
         Background="{StaticResource ThemeBackground}" Foreground="{StaticResource ThemeInk}" FontFamily="Segoe UI" FontSize="14" Language="pt-BR"
         WindowStartupLocation="CenterScreen" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+  <Window.Resources>
+    <Style x:Key="PosterPlaceholder" TargetType="StackPanel">
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="HorizontalAlignment" Value="Center"/>
+      <Setter Property="Visibility" Value="Collapsed"/>
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding Artwork, Mode=OneWay}" Value="{x:Null}">
+          <Setter Property="Visibility" Value="Visible"/>
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="PosterProgress" TargetType="ProgressBar" BasedOn="{StaticResource WatchProgress}">
+      <Setter Property="Value" Value="{Binding ProgressFraction, Mode=OneWay}"/>
+      <Setter Property="VerticalAlignment" Value="Bottom"/>
+      <Setter Property="Margin" Value="8,0,8,5"/>
+      <Style.Triggers>
+        <Trigger Property="Value" Value="0"><Setter Property="Visibility" Value="Collapsed"/></Trigger>
+      </Style.Triggers>
+    </Style>
+  </Window.Resources>
   <Grid>
     <DockPanel x:Name="Shell">
       <Border x:Name="Rail" DockPanel.Dock="Top" Background="{StaticResource ThemeSurface}" BorderBrush="{StaticResource ThemeLine}" BorderThickness="0,0,0,1" Padding="24,9,24,6">
@@ -60,12 +80,12 @@
               <Path Style="{StaticResource Icon}" Data="M21,12 H3 M11,4 L3,12 11,20" Margin="0"/>
             </Button>
             <Grid MaxWidth="310" HorizontalAlignment="Right" x:Name="SearchBox" Width="300">
-              <TextBox x:Name="Query" Height="40" Padding="36,5,58,5" TextChanged="OnFilter" AutomationProperties.Name="Buscar conteúdos"/>
+              <TextBox x:Name="Query" MaxLength="2048" Height="40" Padding="36,5,58,5" TextChanged="OnFilter" AutomationProperties.Name="Buscar conteúdos"/>
               <Path Data="M16,9 A7,7 0 1 1 2,9 A7,7 0 1 1 16,9 M14,14 L21,21" Stroke="{StaticResource ThemeMuted}"
                     StrokeThickness="1.7" Width="23" Height="23" HorizontalAlignment="Left" Margin="11,0" IsHitTestVisible="False"/>
-              <TextBlock Foreground="{StaticResource ThemeMuted}" Text="Buscar conteúdos" VerticalAlignment="Center" Margin="39,0,0,0" IsHitTestVisible="False">
-                <TextBlock.Style>
-                  <Style TargetType="TextBlock">
+              <Grid IsHitTestVisible="False">
+                <Grid.Style>
+                  <Style TargetType="Grid">
                     <Setter Property="Visibility" Value="Collapsed"/>
                     <Style.Triggers>
                       <DataTrigger Binding="{Binding Text, ElementName=Query}" Value="">
@@ -73,10 +93,22 @@
                       </DataTrigger>
                     </Style.Triggers>
                   </Style>
-                </TextBlock.Style>
-              </TextBlock>
-              <TextBlock Foreground="{StaticResource ThemeMuted}" Text="Ctrl+K" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center"
-                         Margin="0,0,13,0" IsHitTestVisible="False"/>
+                </Grid.Style>
+                <TextBlock Foreground="{StaticResource ThemeMuted}" Text="Buscar conteúdos" VerticalAlignment="Center" Margin="39,0,0,0"/>
+                <TextBlock Foreground="{StaticResource ThemeMuted}" Text="Ctrl+K" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,13,0"/>
+              </Grid>
+              <Button x:Name="ClearQuery" Click="OnClearQuery" ToolTip="Limpar busca" AutomationProperties.Name="Limpar busca"
+                      HorizontalAlignment="Right" Margin="0,3,4,3" Padding="8,0" Content="×" FontSize="20">
+                <Button.Style>
+                  <Style TargetType="Button" BasedOn="{StaticResource Ghost}">
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding Text, ElementName=Query}" Value="">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                      </DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </Button.Style>
+              </Button>
             </Grid>
           </DockPanel>
           <Grid>
@@ -112,7 +144,7 @@
                       <WrapPanel x:Name="WatchActions" Visibility="Collapsed">
                         <Button x:Name="WatchLast" Click="OnWatchLast" Style="{StaticResource Primary}" Content="▶  Assistir" Height="44" Margin="0,0,10,4"/>
                         <Button x:Name="HeroDetails" Content="Mais informações" Click="OnHeroDetails" Visibility="Collapsed" Height="44" Margin="0,0,10,4"/>
-                        <Button x:Name="ViewAll" Content="Ver canais" Tag="all" Click="OnShortcut" Height="44"/>
+                        <Button x:Name="ViewAll" Content="Ver biblioteca" Tag="all" Click="OnShortcut" Height="44"/>
                       </WrapPanel>
                     </StackPanel>
                   </Grid>
@@ -170,13 +202,14 @@
                                 <DataTemplate>
                                   <Button Click="OnOpenSeries" Style="{StaticResource Ghost}" Width="142" Margin="0,0,10,4" Padding="0" HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding Title}">
                                     <StackPanel>
-                                      <Border Background="{StaticResource ThemeRaised}" CornerRadius="6" Height="198" ClipToBounds="True">
+                                      <Border Background="{StaticResource ThemeRaised}" CornerRadius="6" Height="210" ClipToBounds="True">
                                         <Grid>
-                                          <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                          <StackPanel Style="{StaticResource PosterPlaceholder}">
                                             <TextBlock Text="▷" FontSize="32" Foreground="{StaticResource ThemeHighlight}" HorizontalAlignment="Center"/>
                                             <TextBlock Text="{Binding KindLabel}" FontSize="10" Foreground="{StaticResource ThemeMuted}"/>
                                           </StackPanel>
                                           <Image Source="{Binding Artwork}" Stretch="Uniform" Loaded="OnPosterArtworkLoaded" Unloaded="OnPosterArtworkUnloaded" DataContextChanged="OnPosterArtworkChanged" IsVisibleChanged="OnPosterArtworkVisible"/>
+                                          <ProgressBar Style="{StaticResource PosterProgress}"/>
                                         </Grid>
                                       </Border>
                                       <TextBlock Text="{Binding Title}" FontSize="13" Foreground="{StaticResource ThemeInk}" TextTrimming="CharacterEllipsis" Margin="0,8,0,0" ToolTip="{Binding Title}"/>
@@ -197,10 +230,10 @@
                   <TextBlock x:Name="HomeInfo" Foreground="{StaticResource ThemeMuted}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                 </DockPanel>
                 <UniformGrid Columns="3">
-                  <Button Style="{StaticResource Tile}" Click="OnShortcut" Tag="all" Margin="0,0,10,0" AutomationProperties.Name="Ver canais">
+                  <Button Style="{StaticResource Tile}" Click="OnShortcut" Tag="all" Margin="0,0,10,0" AutomationProperties.Name="Ver biblioteca">
                     <StackPanel>
                       <Path Style="{StaticResource TileIcon}" Data="{StaticResource TvIcon}" Stroke="{StaticResource ThemeHighlight}"/>
-                      <TextBlock FontSize="17" Text="Canais"/>
+                      <TextBlock FontSize="17" Text="Conteúdos"/>
                       <TextBlock x:Name="ChannelCount" Style="{StaticResource TileInfo}" Text="Explorar a lista"/>
                     </StackPanel>
                   </Button>
@@ -223,7 +256,10 @@
             </ScrollViewer>
             <DockPanel x:Name="Browser" Visibility="Collapsed">
               <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,6">
-                <ComboBox x:Name="Groups" Width="222" Margin="0,0,16,8" SelectionChanged="OnFilter" AutomationProperties.Name="Categoria"/>
+                <ComboBox x:Name="Groups" Width="222" Margin="0,0,16,8" SelectionChanged="OnFilter" AutomationProperties.Name="Categoria"
+                          VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+                  <ComboBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate></ComboBox.ItemsPanel>
+                </ComboBox>
                 <CheckBox x:Name="Alphabetical" Content="A–Z" ToolTip="Ordenar de A a Z" Click="OnFilter" Margin="0,0,14,8" VerticalAlignment="Center"/>
                 <CheckBox x:Name="OnlyFavorites" Content="Favoritos" Click="OnFilter" Margin="0,0,14,8" VerticalAlignment="Center"/>
                 <CheckBox x:Name="OnlyRecent" Content="Recentes" Click="OnFilter" Margin="0,0,0,8" VerticalAlignment="Center"/>
@@ -278,7 +314,7 @@
                                 <Button Click="OnOpenSeries" Style="{StaticResource CinemaPoster}" AutomationProperties.Name="{Binding Title}" ToolTip="{Binding Title}" Height="{Binding Tag.CardHeight, RelativeSource={RelativeSource AncestorType=ListBox}, FallbackValue=252}">
                                   <Border Background="{StaticResource ThemeRaised}" CornerRadius="8" ClipToBounds="True">
                                     <Grid>
-                                      <StackPanel VerticalAlignment="Center" Margin="12">
+                                      <StackPanel Style="{StaticResource PosterPlaceholder}" Margin="12">
                                         <TextBlock Text="▷" FontSize="36" Foreground="{StaticResource ThemeHighlight}" HorizontalAlignment="Center"/>
                                         <TextBlock Text="{Binding KindLabel}" FontSize="11" Foreground="{StaticResource ThemeMuted}" HorizontalAlignment="Center"/>
                                       </StackPanel>
@@ -289,13 +325,7 @@
                                       </Border>
                                       <TextBlock Text="{Binding Title}" Foreground="{StaticResource ThemeInk}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" MaxHeight="42"
                                                  TextTrimming="CharacterEllipsis" VerticalAlignment="Bottom" Margin="10,0,10,14"/>
-                                      <ProgressBar Value="{Binding ProgressFraction, Mode=OneWay}" Maximum="1" VerticalAlignment="Bottom" Margin="8,0,8,5">
-                                        <ProgressBar.Style>
-                                          <Style TargetType="ProgressBar" BasedOn="{StaticResource WatchProgress}">
-                                            <Style.Triggers><DataTrigger Binding="{Binding ProgressFraction}" Value="0"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
-                                          </Style>
-                                        </ProgressBar.Style>
-                                      </ProgressBar>
+                                      <ProgressBar Style="{StaticResource PosterProgress}"/>
                                     </Grid>
                                   </Border>
                                 </Button>
@@ -314,7 +344,8 @@
                 </DockPanel>
                 <ListBox x:Name="List" Background="Transparent" SelectedValuePath="Id" BorderThickness="0" ItemContainerStyle="{StaticResource ChannelItem}"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
-                         VirtualizingPanel.VirtualizationMode="Recycling" AutomationProperties.Name="Canais" KeyDown="OnListKey">
+                         VirtualizingPanel.IsVirtualizing="True" ScrollViewer.CanContentScroll="True" VirtualizingPanel.ScrollUnit="Pixel"
+                         VirtualizingPanel.VirtualizationMode="Recycling" AutomationProperties.Name="Conteúdos" KeyDown="OnListKey">
                   <ListBox.ItemTemplate>
                     <DataTemplate>
                       <DockPanel>
@@ -349,8 +380,19 @@
                           <DockPanel>
                             <Border Background="{StaticResource ThemeRaised}" Width="48" Height="36" CornerRadius="6" Margin="0,0,10,0" ClipToBounds="True">
                               <Grid>
-                                <Path Data="M0,0 L10,6 0,12 Z" Fill="{StaticResource ThemeHighlight}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="3,0,0,0"/>
-                                <Image Stretch="Uniform" Loaded="OnRowArtworkLoaded" Unloaded="OnRowArtworkUnloaded"
+                                <Path Data="M0,0 L10,6 0,12 Z" Fill="{StaticResource ThemeHighlight}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="3,0,0,0">
+                                  <Path.Style>
+                                    <Style TargetType="Path">
+                                      <Setter Property="Visibility" Value="Collapsed"/>
+                                      <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Source, ElementName=RowLogo}" Value="{x:Null}">
+                                          <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                      </Style.Triggers>
+                                    </Style>
+                                  </Path.Style>
+                                </Path>
+                                <Image x:Name="RowLogo" Stretch="Uniform" Loaded="OnRowArtworkLoaded" Unloaded="OnRowArtworkUnloaded"
                                        DataContextChanged="OnRowArtworkChanged" IsVisibleChanged="OnRowArtworkVisible"/>
                               </Grid>
                             </Border>
@@ -470,6 +512,8 @@
             <Button Style="{StaticResource MediaButton}" ToolTip="Ativar ou desativar som" x:Name="Sound" Content="&#xE767;" Click="OnMute"/>
             <Button Style="{StaticResource MediaButton}" ToolTip="Diminuir volume" Content="&#xE738;" Click="OnQuieter"/>
             <Button Style="{StaticResource MediaButton}" ToolTip="Aumentar volume" Content="&#xE710;" Click="OnLouder"/>
+            <Button x:Name="PreviousChannel" Style="{StaticResource MediaButton}" ToolTip="Canal anterior (Backspace)"
+                    Content="&#xE892;" Visibility="Collapsed" Click="OnPreviousChannel"/>
             <Button x:Name="NextEpisode" Style="{StaticResource MediaButton}" FontFamily="Segoe UI" FontSize="13"
                     Content="Próximo ▶" Width="98" Visibility="Collapsed" Click="OnNextEpisode"
                     AutomationProperties.Name="Reproduzir próximo episódio disponível"/>

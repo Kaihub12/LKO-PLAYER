@@ -13,6 +13,8 @@ on:
 permissions:
   contents: write
   actions: read
+  id-token: write
+  attestations: write
 concurrency:
   group: publish-validated-zip
   cancel-in-progress: false
@@ -26,7 +28,8 @@ jobs:
       REPO: ${{ github.repository }}
       RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
     steps:
-      - name: Verificar e publicar ZIP da CI
+      - name: Verificar ZIP e origem do build
+        id: verify
         shell: bash
         run: |
           set -euo pipefail
@@ -35,7 +38,7 @@ jobs:
             local run="$1" sha artifact digest file version tag target tag_sha main_sha
             [[ "$run" =~ ^[0-9]+$ ]]
             gh api "repos/$REPO/actions/runs/$run" > run.json
-            jq -e --arg repo "$REPO" '.status=="completed" and .conclusion=="success" and .event=="push" and .head_branch=="main" and .head_repository.full_name==$repo and .name=="build"' run.json >/dev/null
+            jq -e --arg repo "$REPO" '.status=="completed" and .conclusion=="success" and .event=="push" and .head_branch=="main" and .head_repository.full_name==$repo and .name=="build" and .path==".github/workflows/build.yml"' run.json >/dev/null
             sha="$(jq -er '.head_sha' run.json)"
             [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
             # Obtém a versão do código do mesmo commit, não do branch atual.
@@ -52,9 +55,13 @@ jobs:
             # O token padrão não pode criar tags históricas quando workflows divergem.
             # Uma tag preexistente só é aceita se apontar exatamente para o build.
             main_sha="$(gh api "repos/$REPO/branches/main" --jq .commit.sha)"
-            tag_sha="$(gh api "repos/$REPO/git/ref/tags/$tag" --jq '.object.sha // empty' 2>/dev/null || true)"
-            if [[ "$tag_sha" == "null" ]]; then tag_sha=""; fi
-            if [[ -n "$tag_sha" && ! "$tag_sha" =~ ^[0-9a-f]{40}$ ]]; then echo "::error::Resposta de tag inválida."; return 1; fi
+            # A consulta por prefixo retorna [] quando a tag não existe. Filtrar a ref exata
+            # evita tratar a mensagem JSON de um HTTP 404 como SHA ou ignorar falhas de API.
+            tag_sha="$(gh api "repos/$REPO/git/matching-refs/tags/$tag" |
+              jq -r --arg ref "refs/tags/$tag" '[.[] | select(.ref==$ref)] |
+                if length==0 then empty elif length==1 and .[0].object.type=="commit"
+                then .[0].object.sha else error("Tag ambígua ou anotada") end')"
+            [[ -z "$tag_sha" || "$tag_sha" =~ ^[0-9a-f]{40}$ ]] || exit 1
             if [[ -n "$tag_sha" ]]; then
               [[ "$tag_sha" == "$sha" ]] || { echo "::error::Tag existente não aponta para o commit do build."; return 1; }
             elif [[ "$sha" != "$main_sha" ]]; then
@@ -73,19 +80,37 @@ jobs:
             unzip -Z1 "$file" | grep -Fx 'Desktop.App.exe' >/dev/null
             unzip -Z1 "$file" | grep -Fx 'Instalar.ps1' >/dev/null
             sha256sum "$file" > "$file.sha256"
-            printf '%s\n' "Pré-release oficial Windows x64. Extraia todo o ZIP e abra Desktop.App.exe." "CI: https://github.com/$REPO/actions/runs/$run" "Inclui instalador e manifesto; sem assinatura digital e sem aceite integral 1.0." > notes.md
-            if [[ -z "$tag_sha" ]]; then
-              # Conferir novamente a main antes de criar a tag, sem apontar a release para outro commit.
-              [[ "$(gh api "repos/$REPO/branches/main" --jq .commit.sha)" == "$sha" ]] || { echo "::error::Main avançou; criar tag histórica autorizada antes de repetir."; return 1; }
-              gh api --method POST "repos/$REPO/git/refs" -f ref="refs/tags/$tag" -f sha="$sha" >/dev/null
-            fi
-            [[ "$(gh api "repos/$REPO/git/ref/tags/$tag" --jq '.object.sha')" == "$sha" ]]
-            gh release create "$tag" "$file" "$file.sha256" --repo "$REPO" --verify-tag --title "LKO PLAYER $version — Windows x64" --notes-file notes.md --prerelease --latest=false --draft
-            # Só tornar visível após envio dos dois arquivos. Não sobrescrever releases.
-            gh release view "$tag" --repo "$REPO" --json assets | jq -e --arg zip "$file" '([.assets[]|select(.name==$zip or .name==($zip+".sha256"))]|length)==2' >/dev/null
-            gh release edit "$tag" --repo "$REPO" --draft=false --latest=false
-            rm -f "$file" "$file.sha256"
+            printf '%s\n' "Pré-release oficial Windows x64. Extraia todo o ZIP e abra Desktop.App.exe." "CI: https://github.com/$REPO/actions/runs/$run" "Inclui instalador, manifesto e atestação de procedência do GitHub. Sem Authenticode ou aceite integral 1.0." > notes.md
+            printf 'file=%s\nversion=%s\nsha=%s\ntag_sha=%s\n' "$file" "$version" "$sha" "$tag_sha" >> "$GITHUB_OUTPUT"
           }
-          # Cada execução trata somente seu build. Releases antigas não bloqueiam novas.
-          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
           publish_run "$RUN_ID"
+      - name: Atestar a procedência do ZIP validado
+        if: steps.verify.outputs.file != ''
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ${{ steps.verify.outputs.file }}
+      - name: Publicar somente após verificar a atestação
+        if: steps.verify.outputs.file != ''
+        shell: bash
+        env:
+          ZIP: ${{ steps.verify.outputs.file }}
+          VERSION: ${{ steps.verify.outputs.version }}
+          SHA: ${{ steps.verify.outputs.sha }}
+          TAG_SHA: ${{ steps.verify.outputs.tag_sha }}
+        run: |
+          set -euo pipefail
+          file="$ZIP" version="$VERSION" sha="$SHA" tag_sha="$TAG_SHA" tag="v$VERSION"
+          gh attestation verify "$file" --repo "$REPO" --signer-workflow "$REPO/.github/workflows/publish-zip.yml"
+          if [[ -z "$tag_sha" ]]; then
+            # Conferir novamente a main antes de criar a tag, sem apontar a release para outro commit.
+            [[ "$(gh api "repos/$REPO/branches/main" --jq .commit.sha)" == "$sha" ]] || { echo "::error::Main avançou; criar tag histórica autorizada antes de repetir."; return 1; }
+            gh api --method POST "repos/$REPO/git/refs" -f ref="refs/tags/$tag" -f sha="$sha" >/dev/null
+          fi
+          [[ "$(gh api "repos/$REPO/git/ref/tags/$tag" --jq '.object.sha')" == "$sha" ]]
+          gh release create "$tag" "$file" "$file.sha256" --repo "$REPO" --verify-tag --title "LKO PLAYER $version — Windows x64" --notes-file notes.md --prerelease --latest=false --draft
+          # Só tornar visível após envio dos dois arquivos. Não sobrescrever releases.
+          gh api "repos/$REPO/releases?per_page=100" | jq -e --arg tag "$tag" --arg zip "$file" --arg digest "sha256:$(sha256sum "$file" | cut -d' ' -f1)" '
+            .[] | select(.tag_name==$tag and .draft) |
+            any(.assets[]; .name==$zip and .digest==$digest and .state=="uploaded") and
+            any(.assets[]; .name==($zip+".sha256") and .state=="uploaded")' >/dev/null
+          gh release edit "$tag" --repo "$REPO" --draft=false --latest=false

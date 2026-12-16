@@ -4,10 +4,24 @@ using Core.Domain;
 
 namespace Infrastructure;
 
-public sealed class ProviderMovieInfo(string artwork,ContentMetadata metadata)
+public sealed class ProviderMovieInfo
 {
-    public string Artwork { get; } = artwork;
-    public ContentMetadata Metadata { get; } = metadata;
+    public IReadOnlyList<string> ArtworkCandidates { get; }
+    public string Artwork => ArtworkCandidates.FirstOrDefault() ?? "";
+    public ContentMetadata Metadata { get; }
+    internal int? TmdbId { get; }
+    internal byte[]? Media { get; }
+
+    public ProviderMovieInfo(string artwork,ContentMetadata metadata)
+        : this(artwork.Length > 0 ? [artwork] : [],metadata,null) { }
+
+    internal ProviderMovieInfo(IReadOnlyList<string> candidates,ContentMetadata metadata,int? tmdbId,byte[]? media = null)
+    {
+        ArtworkCandidates = candidates;
+        Metadata = metadata;
+        TmdbId = tmdbId;
+        Media = media;
+    }
 }
 
 public static partial class XtreamApiSource
@@ -99,22 +113,29 @@ public static partial class XtreamApiSource
             if(root.ValueKind!=System.Text.Json.JsonValueKind.Object) return null;
             root.TryGetProperty("info",out var info);
             root.TryGetProperty("movie_data",out var movieData);
+            var id = location[(location.LastIndexOf('=')+1)..];
+            var objects = new[]{info,movieData,root};
+            if (objects.Any(item=>IdConflicts(item,"stream_id",id) || IdConflicts(item,"vod_id",id))) return null;
             string[] fields=["movie_image","cover_big","cover","stream_icon","poster","image","poster_url","cover_url","logo","icon"];
-            var artwork = Artwork(info,uri,fields);
-            if(artwork.Length==0) artwork=Artwork(movieData,uri,fields);
-            if(artwork.Length==0) artwork=Artwork(root,uri,fields);
+            var candidates = objects.SelectMany(item=>fields.Select(field=>ArtworkAddress.ResolveProvider(Field(item,field),uri)))
+                .OfType<string>().Distinct(StringComparer.Ordinal).Take(4).ToArray();
+            var tmdbIds = objects.SelectMany(item=>new[]{Field(item,"tmdb_id"),Field(item,"tmdb")})
+                .Where(v=>v.Length>0).Distinct(StringComparer.Ordinal).ToArray();
+            int? tmdbId = tmdbIds.Length == 1 && tmdbIds[0].All(char.IsAsciiDigit) &&
+                int.TryParse(tmdbIds[0],out int parsed) && parsed>0 ? parsed : null;
             string Pick(string field)
             {
-                foreach(var item in new[]{info,movieData,root})
+                foreach(var item in objects)
                     if(Field(item,field) is { Length: > 0 } value) return value;
                 return "";
             }
             var metadata = ContentMetadata.FromSource(
                 Pick("plot") is { Length: > 0 } plot ? plot : Pick("description"),
-                Pick("year") is { Length: > 0 } year ? year : Pick("releasedate").Split('-')[0]);
-            var result = new ProviderMovieInfo(artwork,metadata);
-            if (client is null && (artwork.Length>0 || metadata.Synopsis.Length>0 || metadata.Year is not null))
-                VodCache.Put(key,new(result,DateTimeOffset.UtcNow.AddMinutes(15)),256L+2L*(artwork.Length+metadata.Synopsis.Length));
+                Pick("year") is { Length: > 0 } year ? year :
+                (Pick("releasedate") is { Length: > 0 } date ? date : Pick("release_date")).Split('-')[0]);
+            var result = new ProviderMovieInfo(System.Array.AsReadOnly(candidates),metadata,tmdbId);
+            if (client is null && (candidates.Length>0 || metadata.Synopsis.Length>0 || metadata.Year is not null || tmdbId is not null))
+                VodCache.Put(key,new(result,DateTimeOffset.UtcNow.AddMinutes(15)),512L+2L*(candidates.Sum(x=>x.Length)+metadata.Synopsis.Length));
             else if (client is null) VodFailures.Put(key,new(null,DateTimeOffset.UtcNow.AddMinutes(2)),128);
             return result;
         }
