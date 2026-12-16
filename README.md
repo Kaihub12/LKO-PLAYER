@@ -34,8 +34,8 @@ Um player independente para organizar e reproduzir suas fontes autorizadas, sem 
 
 [**Baixar o ZIP Windows x64**][zip-windows] · [SHA-256][sha-windows] · [Publicações e notas](https://github.com/Kaihub12/LKO-PLAYER/releases)
 
-[zip-windows]: https://github.com/Kaihub12/LKO-PLAYER/releases/download/v0.25.0/LKO-PLAYER-0.25.0-win-x64.zip
-[sha-windows]: https://github.com/Kaihub12/LKO-PLAYER/releases/download/v0.25.0/LKO-PLAYER-0.25.0-win-x64.zip.sha256
+[zip-windows]: https://github.com/Kaihub12/LKO-PLAYER/releases/download/v0.26.0/LKO-PLAYER-0.26.0-win-x64.zip
+[sha-windows]: https://github.com/Kaihub12/LKO-PLAYER/releases/download/v0.26.0/LKO-PLAYER-0.26.0-win-x64.zip.sha256
 
 O ZIP contém o aplicativo compilado, runtime .NET, LibVLC, instalador e manifesto SHA-256. Não é o ZIP do código-fonte.
 
