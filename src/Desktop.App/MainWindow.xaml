@@ -50,7 +50,7 @@
               <Button Style="{StaticResource CinemaNav}" Click="OnEpgGrid" Content="Guia de TV"/>
               <Button Style="{StaticResource CinemaNav}" Click="OnImportPanel" Content="Importar lista"/>
               <Button Style="{StaticResource CinemaNav}" Click="OnRefreshEpgQuick" Content="Atualizar guia"/>
-              <Button Style="{StaticResource CinemaNav}" Click="OnRefreshCatalogQuick" Content="Atualizar lista"/>
+              <Button x:Name="RefreshCatalogNav" Style="{StaticResource CinemaNav}" Click="OnRefreshCatalogQuick" Content="Atualizar lista"/>
               <Button x:Name="EpgImport" Style="{StaticResource CinemaNav}" Click="OnImportEpg" Content="Importar EPG"/>
               <Button x:Name="PerformanceNav" Style="{StaticResource CinemaNav}" Click="OnPerformanceSettings" Content="Desempenho"/>
               <Button Style="{StaticResource CinemaNav}" Click="OnDiagnose" Content="Diagnóstico"/>
@@ -276,6 +276,27 @@
                 <Button x:Name="ClearHistory" Style="{StaticResource Ghost}" Visibility="Collapsed" Content="Limpar histórico" Click="OnClearHistory" DockPanel.Dock="Right" FontSize="12" Padding="6,0"/>
                 <TextBlock x:Name="Results" Style="{StaticResource Caption}" VerticalAlignment="Center"/>
               </DockPanel>
+              <StackPanel x:Name="PendingSection" DockPanel.Dock="Top" Visibility="Collapsed" Margin="0,0,0,8">
+                <DockPanel Margin="0,0,0,4">
+                  <Button DockPanel.Dock="Right" Content="Ver todas em Séries" Click="OnBrowseSeriesMatches"
+                          Style="{StaticResource Ghost}" Padding="8,3"/>
+                  <TextBlock Text="Séries em sincronização" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                </DockPanel>
+                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                  <ItemsControl x:Name="PendingMatches">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate><DataTemplate>
+                      <Button Click="OnGalleryDetails" Width="210" Margin="0,0,8,4" Padding="12,7" HorizontalContentAlignment="Stretch"
+                              AutomationProperties.Name="{Binding Title}" ToolTip="{Binding Title}">
+                        <StackPanel>
+                          <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
+                          <TextBlock Text="{Binding Group}" Foreground="{StaticResource ThemeMuted}" FontSize="12" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                      </Button>
+                    </DataTemplate></ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ScrollViewer>
+              </StackPanel>
               <Button x:Name="More" DockPanel.Dock="Bottom" Visibility="Collapsed" Content="Mostrar mais" Click="OnMore" Margin="0,8,0,0"/>
               <Grid>
                 <DockPanel x:Name="SeriesGallery" Visibility="Collapsed">
@@ -518,8 +539,8 @@
                     Content="Próximo ▶" Width="98" Visibility="Collapsed" Click="OnNextEpisode"
                     AutomationProperties.Name="Reproduzir próximo episódio disponível"/>
             <Button x:Name="TrackMenu" Style="{StaticResource MediaButton}" FontFamily="Segoe UI" FontSize="13"
-                    Content="Áudio / CC" ToolTip="Selecionar áudio e legendas" AutomationProperties.Name="Selecionar áudio e legendas"
-                    Click="OnTracks" IsEnabled="False" Width="92"/>
+                    Content="Áudio / CC ⋯" ToolTip="Áudio, legendas e player externo" AutomationProperties.Name="Áudio, legendas e player externo"
+                    Click="OnTracks" IsEnabled="False" Width="108"/>
             <ComboBox x:Name="SleepMenu" SelectedIndex="0" Width="157" VerticalAlignment="Center" FontSize="13" Margin="6,0"
                       SelectionChanged="OnSleep" AutomationProperties.Name="Temporizador de reprodução">
               <ComboBoxItem Content="Sem temporizador" Tag="0"/>
@@ -566,10 +587,20 @@
             <TextBox x:Name="Source" IsUndoEnabled="False" Height="40" AutomationProperties.Name="Origem ou nome da lista"/>
           </DockPanel>
           <StackPanel x:Name="SavedSourcePanel" Margin="0,12,0,0" Visibility="Collapsed">
-            <CheckBox x:Name="RememberCatalogSource" Foreground="#DDD6FE" Content="Lembrar a fonte neste usuário do Windows"/>
+            <StackPanel x:Name="RememberPanel">
+              <CheckBox x:Name="RememberCatalogSource" Foreground="#DDD6FE" Content="Lembrar a fonte neste usuário do Windows"/>
             <TextBlock Text="O endereço ou caminho será protegido localmente. Se desmarcado, uma nova importação remove a fonte lembrada."
                        TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource ThemeMuted}" Margin="0,5,0,8"/>
+            </StackPanel>
             <TextBlock x:Name="SavedSourceInfo" Foreground="{StaticResource ThemeMuted}" TextWrapping="Wrap"/>
+            <StackPanel x:Name="RefreshSections" Visibility="Collapsed" Margin="0,12,0,4">
+              <TextBlock Text="Atualizar por seção" Foreground="{StaticResource ThemeHighlight}" FontWeight="SemiBold"/>
+              <UniformGrid Columns="3" Margin="0,6,0,0">
+                <Button Content="TV ao vivo" Tag="Live" Click="OnRefreshSection" Margin="0,0,6,0"/>
+                <Button Content="Filmes" Tag="Movie" Click="OnRefreshSection" Margin="0,0,6,0"/>
+                <Button Content="Séries" Tag="Series" Click="OnRefreshSection"/>
+              </UniformGrid>
+            </StackPanel>
             <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
               <Button x:Name="RefreshSavedList" Content="Atualizar fonte lembrada" Click="OnRefreshSavedList" Margin="0,0,8,0" IsEnabled="False"/>
               <Button x:Name="ForgetSavedList" Content="Esquecer fonte" Click="OnForgetSavedList" IsEnabled="False"/>

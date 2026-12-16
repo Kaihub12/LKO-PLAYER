@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -63,7 +64,7 @@ public partial class MainWindow
             PlaybackState.Playing => _playingRow?.Kind == MediaKind.Live ? "AO VIVO" : "REPRODUZINDO",
             _ => ""
         };
-        if (state != PlaybackState.Buffering) TrackMenu.IsEnabled = state is PlaybackState.Playing or PlaybackState.Paused;
+        if (state != PlaybackState.Buffering) TrackMenu.IsEnabled = _playingRow is not null;
         PlayingTitle.ToolTip = _engine.RequestedMode + " (configuração solicitada, não confirmação do decoder efetivo)";
         if (state == PlaybackState.Buffering) return;
         if (state is not (PlaybackState.Playing or PlaybackState.Paused) && TrackMenu.ContextMenu is { } menu) menu.IsOpen = false;
@@ -114,7 +115,7 @@ public partial class MainWindow
     {
         try
         {
-            var source = new Uri(_store.Url(row.Id));
+            var source = new Uri(_store.Url(row));
             var engine = _engine;
             if (row.Kind != MediaKind.Live) _previousChannel = null;
             else if (_playingRow is { Kind: MediaKind.Live } prior && prior.Id != row.Id)
@@ -132,10 +133,12 @@ public partial class MainWindow
             PlaybackStateLabel.Text = "ABRINDO";
             TrackMenu.IsEnabled = false;
             if (TrackMenu.ContextMenu is { } menu) menu.IsOpen = false;
+            TrackMenu.ContextMenu = null;
             engine.Open(source, _performance.Playback, row.Kind);
             PlayingTitle.ToolTip = _engine.RequestedMode + " (configuração solicitada)";
             _playingId = row.Id;
             _playingRow = row;
+            TrackMenu.IsEnabled = true;
             StartPlaybackEpg(row);
             FindNextEpisode(row, _store, _episodeLookup);
             try { _store.RecordPlayed(row.Key); }
@@ -169,6 +172,7 @@ public partial class MainWindow
             _scrollToPlaying = false;
             TrackMenu.IsEnabled = false;
             if (TrackMenu.ContextMenu is { } menu) menu.IsOpen = false;
+            TrackMenu.ContextMenu = null;
         }
         Rail.Visibility = PageTitle.Visibility = watching ? Visibility.Collapsed : Visibility.Visible;
         PlayerPane.Visibility = Back.Visibility = watching ? Visibility.Visible : Visibility.Collapsed;
@@ -214,11 +218,11 @@ public partial class MainWindow
 
     void OnTracks(object sender, RoutedEventArgs e)
     {
-        if (!_engine.CanSelectTracks) return;
+        if (!IsWatching || _playingRow is not { } row) return;
+        var menu = new ContextMenu { PlacementTarget = TrackMenu, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
         try
         {
             var generation = _engine.MediaGeneration;
-            var menu = new ContextMenu { PlacementTarget = TrackMenu, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
             foreach (var kind in new[] { PlaybackTrackKind.Audio, PlaybackTrackKind.Subtitle })
             {
                 var section = new MenuItem { Header = kind == PlaybackTrackKind.Audio ? "Faixas de áudio" : "Legendas" };
@@ -245,10 +249,68 @@ public partial class MainWindow
                 }
                 menu.Items.Add(section);
             }
-            TrackMenu.ContextMenu = menu;
-            menu.IsOpen = true;
         }
         catch (Exception) { Status.Text = "Não foi possível consultar as faixas desta mídia."; }
+        menu.Items.Add(new Separator());
+        var external = new MenuItem { Header = "Abrir em player externo…" };
+        external.Click += (_, _) => OpenExternalPlayer(row, choose: false);
+        menu.Items.Add(external);
+        if (_externalPlayer is not null)
+        {
+            var change = new MenuItem { Header = "Abrir em outro player…" };
+            change.Click += (_, _) => OpenExternalPlayer(row, choose: true);
+            menu.Items.Add(change);
+        }
+        TrackMenu.ContextMenu = menu;
+        menu.IsOpen = true;
+    }
+
+    string? _externalPlayer;
+    bool _openingExternal;
+
+    async void OpenExternalPlayer(ChannelRow row, bool choose)
+    {
+        var store = _store;
+        int selection = _episodeLookup;
+        bool Current() => IsLoaded && IsWatching && ReferenceEquals(store, _store) &&
+            ReferenceEquals(row, _playingRow) && selection == _episodeLookup;
+        if (_openingExternal || !Current()) return;
+        _openingExternal = true;
+        try
+        {
+            var path = _externalPlayer;
+            if (choose || path is null)
+            {
+                var picker = new Microsoft.Win32.OpenFileDialog
+                {
+                    Title = "Escolha um reprodutor local de confiança para esta sessão",
+                    Filter = "Reprodutor local (*.exe)|*.exe",
+                    CheckFileExists = true, DereferenceLinks = false, AddToRecent = false, RestoreDirectory = true
+                };
+                if (picker.ShowDialog(this) != true || !Current()) return;
+                path = picker.FileName;
+            }
+
+            var warning = $"Abrir este conteúdo com o programa abaixo?\n\n{path}\n\n" +
+                "O endereço completo pode incluir usuário, senha ou token. O programa receberá esse endereço " +
+                "na linha de comando, que outros processos podem ler. O programa também pode guardar o endereço no histórico ou em registros.\n\n" +
+                "Confirme apenas se confiar no programa. A reprodução interna será interrompida quando ele abrir.";
+            if (MessageBox.Show(this, warning, "Usar player externo", MessageBoxButton.YesNo,
+                MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes || !Current()) return;
+
+            var command = await Task.Run(() => store.ExternalPlayerStart(path, row));
+            if (!Current()) return;
+            using var process = Process.Start(command);
+            if (process is null || (process.HasExited && process.ExitCode != 0))
+                throw new InvalidOperationException();
+            _externalPlayer = path;
+            ShowHome();
+        }
+        catch (Exception)
+        {
+            if (Current()) Status.Text = "Não foi possível abrir o player externo. Escolha um .exe local e verifique o acesso.";
+        }
+        finally { _openingExternal = false; }
     }
 
     void OnRetryPlayback(object sender,RoutedEventArgs e)

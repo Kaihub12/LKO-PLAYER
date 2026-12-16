@@ -103,23 +103,52 @@ public partial class ChannelStore
         tx.Commit();
     }
 
-    // Backpressure natural: só se pede o próximo item depois da gravação do anterior.
-    // Nenhum catálogo interpretado inteiro é retido em memória.
-    public async Task<long> ReplaceAsync(IAsyncEnumerable<Channel> channels, CancellationToken token = default,
-        IProgress<long>? progress = null, IProgress<long>? finalizing = null, string? rememberedSource = null)
+    public Task<long> ReplaceAsync(IAsyncEnumerable<Channel> channels, CancellationToken token = default,
+        IProgress<long>? progress = null, IProgress<long>? finalizing = null, string? rememberedSource = null,
+        string? importSource = null) =>
+        ImportAsync(channels, token, progress, finalizing, rememberedSource, importSource, null);
+
+    // Somente o cliente da API nativa produz a seção, a partir da fonte já lembrada.
+    public Task<long> RefreshXtreamSectionAsync(MediaKind section, string savedSource, CancellationToken token = default,
+        IProgress<long>? progress = null, IProgress<long>? finalizing = null, IProgress<string>? phase = null,
+        HttpClient? client = null) =>
+        ImportAsync(XtreamApiSource.StreamAsync(savedSource, token, client, phase, deferredSeries: true, section: section),
+            token, progress, finalizing, savedSource, savedSource, section);
+
+    async Task<long> ImportAsync(IAsyncEnumerable<Channel> channels, CancellationToken token,
+        IProgress<long>? progress, IProgress<long>? finalizing, string? rememberedSource,
+        string? importSource, MediaKind? section)
     {
         token.ThrowIfCancellationRequested();
         using var db = Open();
         using var tx = db.BeginTransaction();
-        ClearCatalog(db);
+        if (rememberedSource is not null && importSource is not null && importSource != rememberedSource)
+            throw new FormatException("A fonte difere da que seria salva.");
+        ValidateSourceChange(db, importSource ?? rememberedSource);
+        long retained = 0, lastRetainedId = 0;
+        if (section is { } kind)
+        {
+            if (kind is not (MediaKind.Live or MediaKind.Movie or MediaKind.Series) ||
+                rememberedSource is null || !XtreamApiSource.IsLocation(rememberedSource) ||
+                Scalar(db,"SELECT secret FROM catalog_source WHERE id=1") is not byte[] secret ||
+                _secret.Unprotect(secret) != rememberedSource)
+                throw new FormatException("A fonte Xtream lembrada mudou. Abra a lista novamente.");
+            ClearSection(db, kind, token);
+            lastRetainedId = Convert.ToInt64(Scalar(db,"SELECT COALESCE(MAX(id),0) FROM channels"));
+            retained = Convert.ToInt64(Scalar(db, """
+                SELECT (SELECT COUNT(*) FROM channels) + (SELECT COUNT(*) FROM deferred_series WHERE done=0)
+                """));
+        }
+        else ClearCatalog(db);
         using var insert = PrepareChannelInsert(db);
         using var episode = PrepareEpisodeInsert(db);
         var metadataCache = new ImportMetadataCache(_secret);
-        long id = 0, count = 0;
+        long id = lastRetainedId, count = 0;
         bool deferred = false;
         await foreach (var ch in channels.WithCancellation(token).ConfigureAwait(false))
         {
             token.ThrowIfCancellationRequested();
+            if (section.HasValue && section != ch.Kind) throw new FormatException("Tipo de conteúdo inesperado.");
             if (ch.Key.StartsWith("xtream|series-index|",StringComparison.Ordinal))
             {
                 if (rememberedSource is null || !XtreamApiSource.IsLocation(rememberedSource))
@@ -128,15 +157,33 @@ public partial class ChannelStore
                 deferred = true;
             }
             else InsertChannel(insert, episode, ++id, ch, metadataCache);
-            if (++count % 2000 == 0) progress?.Report(count);
+            count++;
+            if (retained + count > M3uParser.MaxItems) throw new FormatException("Limite do catálogo excedido.");
+            if (count % 2000 == 0) progress?.Report(count);
         }
-        if (count == 0) throw new FormatException("Nenhum canal válido encontrado.");
+        if (count == 0) throw new FormatException("Nenhum item válido recebido. A biblioteca anterior foi mantida.");
         finalizing?.Report(count);
-        CompleteCatalog(db, token, preserveMissingProgress: deferred);
+        CompleteCatalog(db, token, preserveMissingProgress: deferred || section.HasValue, afterId: lastRetainedId);
         WriteCatalogSource(db, rememberedSource);
         token.ThrowIfCancellationRequested();
         tx.Commit();
         return count;
+    }
+
+    static void ClearSection(SqliteConnection db, MediaKind kind, CancellationToken token)
+    {
+        // Os demais IDs não mudam. A mesma transação cobre remoção, inserção e FTS.
+        using var registration = InterruptOnCancellation(db, token);
+        try
+        {
+            if (kind == MediaKind.Series)
+                Exec(db, "DELETE FROM series_episodes; DELETE FROM deferred_series");
+            Exec(db, "DELETE FROM search WHERE rowid IN (SELECT id FROM channels WHERE media_kind=$p0)", (int)kind);
+            token.ThrowIfCancellationRequested();
+            Exec(db, "DELETE FROM channels WHERE media_kind=$p0", (int)kind);
+        }
+        catch (SqliteException ex) when (token.IsCancellationRequested && ex.SqliteErrorCode == 9)
+        { throw new OperationCanceledException(null,ex,token); }
     }
 
     static void ClearCatalog(SqliteConnection db)
@@ -189,7 +236,7 @@ public partial class ChannelStore
         }
     }
 
-    static void CompleteCatalog(SqliteConnection db, CancellationToken token, bool preserveMissingProgress = false)
+    static void CompleteCatalog(SqliteConnection db, CancellationToken token, bool preserveMissingProgress = false, long afterId = 0)
     {
         token.ThrowIfCancellationRequested();
         // Indexar FTS em lotes nativos, na mesma transação, sem parâmetros por item.
@@ -201,7 +248,7 @@ public partial class ChannelStore
             """,0L,0L))
         {
             index.Prepare();
-            for (long start=0;start<maxId;start+=10000)
+            for (long start=afterId;start<maxId;start+=10000)
             {
                 token.ThrowIfCancellationRequested();
                 index.Parameters[0].Value=start;
@@ -236,7 +283,11 @@ public partial class ChannelStore
     }
 
     public List<ChannelRow> Search(string text, string group, bool favorites, int limit, bool recents = false,
-        bool alphabetical = false, MediaKind? kind = null, int offset = 0, CancellationToken token = default)
+        bool alphabetical = false, MediaKind? kind = null, int offset = 0, CancellationToken token = default) =>
+        SearchPage(text, group, favorites, limit, recents, alphabetical, kind, offset, token, null);
+
+    List<ChannelRow> SearchPage(string text, string group, bool favorites, int limit, bool recents,
+        bool alphabetical, MediaKind? kind, int offset, CancellationToken token, List<SeriesTitle>? pending)
     {
         if (offset < 0) throw new ArgumentOutOfRangeException(nameof(offset));
         token.ThrowIfCancellationRequested();
@@ -302,7 +353,9 @@ public partial class ChannelStore
         {
             using var snapshot = db.BeginTransaction(deferred: true);
             var rows = ReadPage();
-            if (rows.Count == 0 && CatalogSpelling.TryCorrect(db, words, expressions, token))
+            if (pending is not null && words.Length != 0)
+                ReadPendingMatches(db, text, group, favorites, alphabetical, pending, token);
+            if (rows.Count == 0 && pending is not { Count: > 0 } && CatalogSpelling.TryCorrect(db, words, expressions, token))
                 rows = ReadPage();
             token.ThrowIfCancellationRequested();
             return rows;
@@ -367,6 +420,18 @@ public partial class ChannelStore
         var list = new List<string>();
         while (r.Read()) list.Add(r.GetString(0));
         return list;
+    }
+
+    // IDs podem ser reutilizados por uma importação em outra janela.
+    public string Url(ChannelRow row)
+    {
+        using var db = Open();
+        if (Scalar(db, """
+            SELECT url FROM channels
+            WHERE id=$p0 AND key=$p1 AND name=$p2 AND grp=$p3 AND media_kind=$p4 AND tvg_id=$p5
+            """,row.Id,row.Key,row.Name,row.Group,(int)row.Kind,row.TvgId) is not byte[] data)
+            throw new InvalidOperationException("Seleção desatualizada.");
+        return _secret.Unprotect(data);
     }
 
     public string Url(long id)

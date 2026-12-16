@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using Infrastructure;
+using Core.Domain;
 
 namespace Desktop.App;
 
@@ -8,7 +9,9 @@ public partial class MainWindow
 {
     enum EditorMode { Import, Rename, Delete }
     EditorMode _mode;
-    bool _saving, _refreshSaved;
+    bool _saving, _refreshSaved, _sectionPicker;
+    MediaKind? _refreshSection;
+    int _sourceView;
     CancellationTokenSource? _importCancellation;
     string? _xtreamSource;
     string ActiveName => _library.Label(_active);
@@ -114,7 +117,7 @@ public partial class MainWindow
     void OnRename(object sender, RoutedEventArgs e) => OpenEditor(true);
     void OnImportPanel(object sender, RoutedEventArgs e) => OpenEditor(false);
 
-    void OpenEditor(bool rename)
+    void OpenEditor(bool rename, bool quickRefresh = false)
     {
         if (_epgCancellation is not null)
         {
@@ -126,8 +129,9 @@ public partial class MainWindow
         _refreshSaved = false;
         RememberCatalogSource.IsChecked = false;
         SavedSourcePanel.Visibility = rename ? Visibility.Collapsed : Visibility.Visible;
-        if (!rename) ShowSavedSourceState();
-        EntryFields.Visibility = Visibility.Visible;
+        RefreshSections.Visibility = Visibility.Collapsed;
+        _sectionPicker = false;
+        EntryFields.Visibility = ConfirmEdit.Visibility = RememberPanel.Visibility = ForgetSavedList.Visibility = Visibility.Visible;
         DeleteList.Visibility = rename ? Visibility.Visible : Visibility.Collapsed;
         ConfirmEdit.ClearValue(BackgroundProperty);
         Shell.IsEnabled = false;
@@ -144,45 +148,80 @@ public partial class MainWindow
         Source.Text = rename ? _library.CustomName(_active) ?? "" : "";
         Source.Focus();
         Source.SelectAll();
+        if (!rename) ShowSavedSourceState(quickRefresh);
     }
 
-    void ShowSavedSourceState()
+    async void ShowSavedSourceState(bool quickRefresh = false)
     {
+        var store = _store;
+        int view = ++_sourceView;
+        bool Current() => view == _sourceView && IsLoaded && !_saving && ReferenceEquals(store,_store)
+            && Editor.IsVisible && _mode == EditorMode.Import;
+        RefreshSections.Visibility = Visibility.Collapsed;
+        RefreshSavedList.IsEnabled = ForgetSavedList.IsEnabled = false;
+        SavedSourceInfo.Text = "Consultando fonte lembrada…";
         try
         {
-            var date = _store.SavedSourceUpdatedAt();
-            RefreshSavedList.IsEnabled = ForgetSavedList.IsEnabled = date is not null;
-            SavedSourceInfo.Text = date is { } saved
-                ? $"Fonte protegida lembrada. Última importação: {saved.ToLocalTime():dd/MM/yyyy HH:mm}."
-                : "Nenhuma fonte lembrada nesta lista.";
+            var source = await Task.Run(store.ReadSavedCatalogSource);
+            if (!Current()) return;
+            if (source is null)
+            {
+                if (_sectionPicker) { CloseEditor(); Status.Text = "A fonte desta lista foi esquecida."; return; }
+                SavedSourceInfo.Text = "Nenhuma fonte lembrada nesta lista.";
+                return;
+            }
+            bool native = XtreamApiSource.IsLocation(source.Location);
+            RefreshSavedList.IsEnabled = ForgetSavedList.IsEnabled = true;
+            RefreshSavedList.Content = native ? "Atualizar tudo" : "Atualizar fonte lembrada";
+            SavedSourceInfo.Text = $"Fonte protegida lembrada. Última atualização: {source.UpdatedAt.ToLocalTime():dd/MM/yyyy HH:mm}.";
+            if (native)
+            {
+                RefreshSections.Visibility = Visibility.Visible;
+                if (quickRefresh)
+                {
+                    _sectionPicker = true;
+                    EntryFields.Visibility = ConfirmEdit.Visibility = RememberPanel.Visibility = ForgetSavedList.Visibility = Visibility.Collapsed;
+                    EditorTitle.Text = "Atualizar lista";
+                    EditorHelp.Text = "Escolha TV ao vivo, filmes, séries ou toda a lista Xtream.";
+                    RefreshSavedList.Focus();
+                }
+            }
+            else if (_sectionPicker) { CloseEditor(); Status.Text = "A fonte da lista mudou. Abra a lista novamente."; }
+            else if (quickRefresh) RequestRefresh(null);
         }
         catch (Exception)
         {
-            RefreshSavedList.IsEnabled = ForgetSavedList.IsEnabled = false;
-            SavedSourceInfo.Text = "Estado da fonte indisponível.";
+            if (!Current()) return;
+            SavedSourceInfo.Text = "Fonte indisponível. Você pode esquecer a fonte e importar outra.";
+            ForgetSavedList.IsEnabled = true;
         }
     }
 
     void OnRefreshCatalogQuick(object sender,RoutedEventArgs e)
     {
-        if (_saving || _epgCancellation is not null || IsWatching) return;
-        try
-        {
-            if (_store.SavedSourceUpdatedAt() is null)
-            { Status.Text="Nenhuma fonte lembrada. Importe a lista e marque Lembrar a fonte."; return; }
-            OpenEditor(false);
-            if (Editor.Visibility==Visibility.Visible) OnRefreshSavedList(sender,e);
-        }
-        catch (Exception) { Status.Text="Não foi possível consultar a fonte lembrada."; }
+        if (!_saving && _epgCancellation is null && !IsWatching) OpenEditor(false, quickRefresh:true);
     }
 
-    void OnRefreshSavedList(object sender, RoutedEventArgs e)
+    void OnRefreshSavedList(object sender, RoutedEventArgs e) => RequestRefresh(null);
+    void OnRefreshSection(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string tag } && Enum.TryParse<MediaKind>(tag, out var kind))
+            RequestRefresh(kind);
+    }
+
+    void RequestRefresh(MediaKind? section)
     {
         if (_saving || _mode != EditorMode.Import) return;
-        if (MessageBox.Show(this, "Atualizar a lista usando a fonte lembrada? A biblioteca anterior será mantida se ocorrer erro.",
+        var target = section switch
+        {
+            MediaKind.Live => "somente TV ao vivo", MediaKind.Movie => "somente filmes",
+            MediaKind.Series => "somente séries", _ => "toda a lista"
+        };
+        if (MessageBox.Show(this, $"Atualizar {target} usando a fonte lembrada? Se a resposta estiver vazia ou falhar, a lista será mantida.",
             "Atualizar lista", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         _refreshSaved = true;
-        OnConfirmEdit(sender, e);
+        _refreshSection = section;
+        OnConfirmEdit(RefreshSavedList,new RoutedEventArgs());
     }
 
     async void OnForgetSavedList(object sender, RoutedEventArgs e)
@@ -205,7 +244,7 @@ public partial class MainWindow
             if (IsLoaded)
             {
                 ConfirmEdit.IsEnabled = CancelEdit.IsEnabled = Browse.IsEnabled = true;
-                ShowSavedSourceState();
+                ShowSavedSourceState(_sectionPicker);
             }
         }
     }
@@ -285,6 +324,7 @@ public partial class MainWindow
 
     void CloseEditor()
     {
+        ++_sourceView;
         Source.Clear();
         _xtreamSource = null;
         RememberCatalogSource.IsChecked = false;
@@ -346,6 +386,8 @@ public partial class MainWindow
         var xtreamSource = _xtreamSource;
         _xtreamSource = null;
         var refresh = _refreshSaved;
+        var section = refresh ? _refreshSection : null;
+        _refreshSection = null;
         _refreshSaved = false;
         bool remember = refresh || RememberCatalogSource.IsChecked == true;
         _saving = true;
@@ -426,15 +468,18 @@ public partial class MainWindow
                 ImportPhase.Text = message;
                 ImportDetail.Text = "Consultando a API Xtream e organizando os conteúdos.";
             });
-            var count = await Task.Run(() => store.ReplaceAsync(
-                XtreamApiSource.IsLocation(source) ? XtreamApiSource.StreamAsync(source,cancellation.Token,phase:phase,deferredSeries:remember) :
+            var count = await Task.Run(() => section is { } kind
+                ? store.RefreshXtreamSectionAsync(kind,source,cancellation.Token,progress,finish,phase)
+                : store.ReplaceAsync(
+                    XtreamApiSource.IsLocation(source) ? XtreamApiSource.StreamAsync(source,cancellation.Token,phase:phase,deferredSeries:remember) :
                     SourceLoader.StreamAsync(source, cancellation.Token, bytes),
-                cancellation.Token, progress, finish, remember ? source : null), cancellation.Token);
+                cancellation.Token, progress, finish, remember ? source : null, importSource: source), cancellation.Token);
             if (!IsLoaded) return;
             CloseEditor();
             OfferArtworkAfterImport(source);
             LoadGroups();
-            Status.Text = CountLabel(count, "item importado.", "itens importados.");
+            Status.Text = refresh ? CountLabel(count,"item atualizado.","itens atualizados.")
+                : CountLabel(count,"item importado.","itens importados.");
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { EditorFeedback.Text = "Importação cancelada. A lista anterior foi mantida."; }
         catch (FormatException ex) { EditorFeedback.Text = ex.Message; }
@@ -445,7 +490,7 @@ public partial class MainWindow
             ImportPanel.Visibility = Visibility.Collapsed;
             ImportBar.IsIndeterminate = false;
             ImportBar.BeginAnimation(System.Windows.Controls.Primitives.RangeBase.ValueProperty, null);
-            EntryFields.Visibility = ConfirmEdit.Visibility = Visibility.Visible;
+            EntryFields.Visibility = ConfirmEdit.Visibility = _sectionPicker ? Visibility.Collapsed : Visibility.Visible;
             CancelEdit.Content = "Cancelar";
             Browse.IsEnabled = ConfirmEdit.IsEnabled = CancelEdit.IsEnabled = Source.IsEnabled = true;
             _saving = false;
@@ -453,7 +498,7 @@ public partial class MainWindow
             if (IsLoaded && Editor.Visibility == Visibility.Visible && _mode == EditorMode.Import)
             {
                 SavedSourcePanel.Visibility = Visibility.Visible;
-                ShowSavedSourceState();
+                ShowSavedSourceState(_sectionPicker);
             }
         }
     }

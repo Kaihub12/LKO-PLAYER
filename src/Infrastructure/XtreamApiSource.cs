@@ -129,8 +129,11 @@ public static partial class XtreamApiSource
 
     public static async IAsyncEnumerable<Channel> StreamAsync(string location,
         [EnumeratorCancellation] CancellationToken ct = default,
-        HttpClient? client = null, IProgress<string>? phase = null, bool deferredSeries = false)
+        HttpClient? client = null, IProgress<string>? phase = null, bool deferredSeries = false,
+        MediaKind? section = null)
     {
+        if (section is not (null or MediaKind.Live or MediaKind.Movie or MediaKind.Series))
+            throw new ArgumentOutOfRangeException(nameof(section));
         var access = new Access(location);
         var http = client ?? Http;
         phase?.Report("Validando acesso Xtream…");
@@ -143,6 +146,7 @@ public static partial class XtreamApiSource
         long count = 0;
         foreach (var kind in new[]{MediaKind.Live,MediaKind.Movie,MediaKind.Series})
         {
+            if (section.HasValue && section != kind) continue;
             string prefix = kind == MediaKind.Live ? "live" : kind == MediaKind.Movie ? "vod" : "series";
             string label = kind == MediaKind.Live ? "TV ao vivo" : kind == MediaKind.Movie ? "Filmes" : "Séries";
             phase?.Report("Importando " + label + "…");

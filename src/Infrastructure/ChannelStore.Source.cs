@@ -47,6 +47,17 @@ public partial class ChannelStore
             DateTimeOffset.FromUnixTimeSeconds(reader.GetInt64(1)));
     }
 
+    // Executar dentro da transação de troca e antes de consumir o stream. Na API
+    // nativa o mesmo ID pode representar conteúdos diferentes em duas contas.
+    void ValidateSourceChange(SqliteConnection db, string? source)
+    {
+        if (source is null || !XtreamApiSource.IsLocation(source)) return;
+        if (Scalar(db, "SELECT secret FROM catalog_source WHERE id=1") is not byte[] encrypted) return;
+        var saved = _secret.Unprotect(encrypted);
+        if (XtreamApiSource.IsLocation(saved) && !XtreamApiSource.SameAccount(saved, source))
+            throw new FormatException("Servidor ou conta Xtream diferente. Para manter o histórico e os favoritos separados, cancele e escolha Nova lista.");
+    }
+
     public void ForgetCatalogSource()
     {
         using var db = Open();
@@ -66,5 +77,24 @@ public partial class ChannelStore
         using var insert = Cmd(db, "INSERT INTO catalog_source(id,secret,updated_at) VALUES(1,$p0,$p1)",
             _secret.Protect(location), DateTimeOffset.UtcNow.ToUnixTimeSeconds());
         insert.ExecuteNonQuery();
+    }
+}
+
+public static partial class XtreamApiSource
+{
+    // O parser da própria API valida campos repetidos e credenciais antes da comparação.
+    // Trocar a senha mantém a conta. Caminho e usuário podem distinguir maiúsculas.
+    internal static bool SameAccount(string previous, string candidate)
+    {
+        static string User(Uri api)
+        {
+            var field = api.Query.TrimStart('?').Split('&')
+                .Single(value => value.StartsWith("username=", StringComparison.Ordinal));
+            return Uri.UnescapeDataString(field["username=".Length..]);
+        }
+        var before = new Access(previous).Endpoint;
+        var after = new Access(candidate).Endpoint;
+        return before.GetLeftPart(UriPartial.Path) == after.GetLeftPart(UriPartial.Path) &&
+            User(before) == User(after);
     }
 }

@@ -223,6 +223,9 @@ public partial class ChannelStore
                 """,job.Id,job.Generation))!=1) return;
             long id=Convert.ToInt64(Scalar(db,"SELECT COALESCE(MAX(id),0) FROM channels"));
             long before=id;
+            // Uma atualização parcial pode deixar lacunas nos IDs.
+            long existing = id + episodes.Count > M3uParser.MaxItems
+                ? Convert.ToInt64(Scalar(db,"SELECT COUNT(*) FROM channels")) : id;
             using var insert=PrepareChannelInsert(db);
             using var episode=PrepareEpisodeInsert(db);
             var cache=new ImportMetadataCache(_secret);
@@ -233,7 +236,7 @@ public partial class ChannelStore
                 ct.ThrowIfCancellationRequested();
                 exists.Parameters[0].Value = row.Key;
                 if (exists.ExecuteScalar() is not null) continue;
-                if(id>=M3uParser.MaxItems) throw new FormatException("Limite do catálogo excedido.");
+                if(existing + (id-before) >= M3uParser.MaxItems) throw new FormatException("Limite do catálogo excedido.");
                 InsertChannel(insert,episode,++id,row,cache);
             }
             Exec(db,"INSERT INTO search(rowid,name,grp) SELECT id,name,grp FROM channels WHERE id>$p0",before);

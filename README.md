@@ -61,7 +61,7 @@ Também é possível voltar pelo PowerShell 7 com o aplicativo fechado.
 pwsh -File .\Instalar.ps1 -Rollback
 ```
 
-O instalador verifica o manifesto SHA-256, mantém pastas versionadas e cria um atalho. Os dados ficam em `%LOCALAPPDATA%\IptvDesktop`. O manifesto verifica integridade, mas não substitui assinatura digital do editor. Baixe somente do repositório confiável. A instalação inicial passou na CI; o rollback com fixtures passou na CI; o rollback de binários reais e o aceite em hardware real ainda precisam ser validados.
+O instalador verifica o manifesto SHA-256, mantém pastas versionadas e cria um atalho. Os dados ficam em `%LOCALAPPDATA%\IptvDesktop`. O manifesto verifica integridade, mas não substitui assinatura digital do editor. Baixe somente do repositório confiável. A CI da 0.25.0 verificou instalação, retorno à 0.24.0 e reabertura dos dois executáveis pelo instalador PowerShell.
 
 ## Recursos
 
@@ -86,6 +86,16 @@ O LKO PLAYER **não fornece conteúdo, assinaturas, listas ou credenciais**, nã
 - Para TV, importe um guia XMLTV local ou remoto no menu **Importar EPG**. O guia pode ser atualizado automaticamente enquanto o aplicativo estiver aberto, se a fonte for lembrada.
 - Para manter bibliotecas separadas, use **Nova lista**. Ao alternar de M3U para Xtream JSON, prefira criar outra lista para preservar as associações anteriores de progresso e favoritos.
 
+### Atualização por seção e busca na 0.26.0
+
+Para fontes da API Xtream nativa com **Lembrar a fonte** ativado, abra **Mais e configurações → Atualizar lista**. Escolha **TV ao vivo**, **Filmes**, **Séries** ou **Atualizar tudo**. A atualização parcial consulta apenas as categorias e os títulos da seção escolhida. Se houver erro, cancelamento ou uma seção vazia, os dados anteriores permanecem. Arquivos M3U e M3U Plus continuam com atualização integral.
+
+Na **Biblioteca**, digite o nome para ver até 12 séries ainda em sincronização. Selecione uma para priorizar a consulta dos episódios. Para outro servidor ou usuário Xtream, crie uma **Nova lista**. Isso mantém atividades de contas com IDs iguais em bibliotecas distintas.
+
+### Player externo na 0.26.0
+
+Durante a reprodução, escolha **Áudio / CC ⋯ → Abrir em player externo** e selecione um executável local confiável. O caminho vale só na sessão. A cada abertura, o aplicativo pede confirmação antes de entregar o endereço HTTP ou HTTPS ao programa. O endereço pode incluir credenciais visíveis na linha de comando e no histórico do outro programa. Use o LibVLC integrado para evitar esse compartilhamento.
+
 ### Atualizar dentro do aplicativo
 
 Desde a 0.24.0, a verificação ao abrir é opcional. Na 0.25.0 é possível acompanhar o download e cancelar antes da reinicialização. O player exige confirmação e compara o ZIP ao artefato do build aprovado. Se os metadados da CI expirarem, use a publicação oficial para instalação manual. Para verificar agora, abra **Desempenho > Atualizar pelo GitHub**. O aplicativo verifica versões publicadas com ZIP e SHA-256, instala lado a lado em `%LOCALAPPDATA%\LKO Player` e reinicia. Os dados de biblioteca permanecem em `IptvDesktop`. O checksum e o manifesto não equivalem a assinatura digital; confie somente no repositório oficial. A primeira versão com o botão precisa ser instalada manualmente.
@@ -104,17 +114,17 @@ Desde a 0.24.0, a verificação ao abrir é opcional. Na 0.25.0 é possível aco
 
 ## Desempenho medido
 
-Resultados da [CI Windows x64 da 0.24.0](https://github.com/Kaihub12/LKO-PLAYER/actions/runs/49680396086) com catálogos sintéticos e DPAPI.
+Resultados da [CI Windows x64 da 0.25.0](https://github.com/Kaihub12/LKO-PLAYER/actions/runs/49766699111) com catálogos sintéticos e DPAPI.
 
 | Métrica | Resultado |
 |---|---:|
-| Testes unitários e de integração | 305 aprovados |
-| WPF com biblioteca vazia, até responder | 1,244 s |
-| WPF ociosa com biblioteca vazia | 110,5 MiB de memória residente e 0,00% de CPU em 10 s |
-| Da digitação até o resultado na WPF, 180 itens | 96 ms |
-| Importação M3U e SQLite, 50 mil / 200 mil | 14,65 s / 52,83 s |
-| Pesquisa FTS5 sem interface, p95, 50 mil / 200 mil | 3,66 ms / 9,85 ms |
-| 20 trocas de mídia até o primeiro quadro, p95 | 227 ms |
+| Testes unitários e de integração | 314 aprovados |
+| WPF com biblioteca vazia, até responder | 1,540 s |
+| WPF ociosa com biblioteca vazia | 126,5 MiB de memória residente e 0,00% de CPU em 10 s |
+| Da digitação até o resultado na WPF, 180 itens | 95 ms |
+| Importação M3U e SQLite, 50 mil / 200 mil | 7,49 s / 21,79 s |
+| Pesquisa FTS5 sem interface, p95, 50 mil / 200 mil | 1,91 ms / 4,72 ms |
+| 20 trocas de mídia até o primeiro quadro, p95 | 213 ms |
 
 As medições no executor do GitHub não incluem o download da lista ou o uso prolongado em hardware doméstico.
 

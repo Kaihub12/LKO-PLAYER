@@ -145,6 +145,8 @@ public partial class MainWindow : Window
         ++_seq;
         _timer.Stop();
         _searchCancellation?.Cancel();
+        PendingSection.Visibility = Visibility.Collapsed;
+        PendingMatches.ItemsSource = null;
     }
 
     void ResetFilters(string filter = "all")
@@ -330,8 +332,17 @@ public partial class MainWindow : Window
             }
             ClearHistory.Visibility = recent ? Visibility.Visible : Visibility.Collapsed;
             Results.Text = "Buscando…";
-            var rows = await Task.Run(() => store.Search(text, group, fav, limit + 1, recent, alphabetical, kind, token: token), token);
-            if (seq != _seq) return;
+            var globalSearch = !IsWatching && kind is null && !recent && !string.IsNullOrWhiteSpace(text);
+            var (rows, pending) = await Task.Run(() => globalSearch
+                ? store.SearchLibrary(text, group, fav, limit + 1, alphabetical, token)
+                : (store.Search(text, group, fav, limit + 1, recent, alphabetical, kind, token: token),
+                   (IReadOnlyList<SeriesTitle>)Array.Empty<SeriesTitle>()), token);
+            if (seq != _seq || !ReferenceEquals(store, _store)) return;
+            if (pending.Count > 0 && !IsWatching)
+            {
+                PendingMatches.ItemsSource = pending.Select(title => new VodCard(title)).ToArray();
+                PendingSection.Visibility = Visibility.Visible;
+            }
             bool hasMore = rows.Count > limit;
             if (hasMore) rows.RemoveAt(limit);
             List.ItemsSource = rows;
@@ -343,9 +354,10 @@ public partial class MainWindow : Window
                 _scrollToPlaying = false;
             }
             More.Visibility = hasMore ? Visibility.Visible : Visibility.Collapsed;
-            Empty.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-            Results.Text = hasMore ? $"{limit:N0} itens exibidos" : CountLabel(rows.Count, "item", "itens");
-            if (rows.Count != 0) return;
+            var displayed = rows.Count + PendingMatches.Items.Count;
+            Empty.Visibility = displayed == 0 ? Visibility.Visible : Visibility.Collapsed;
+            Results.Text = hasMore ? $"{displayed:N0} itens exibidos" : CountLabel(displayed, "item", "itens");
+            if (displayed != 0) return;
 
             var searching = kind is not null || group.Length > 0 || !string.IsNullOrWhiteSpace(text) || (fav && recent);
             var import = !searching && !fav && !recent && !IsWatching;
@@ -359,6 +371,15 @@ public partial class MainWindow : Window
         }
         catch (Exception) { if (seq == _seq) Results.Text = "Não foi possível buscar os conteúdos."; }
         finally { if (ReferenceEquals(_searchCancellation, search)) _searchCancellation = null; }
+    }
+
+    void OnBrowseSeriesMatches(object sender, RoutedEventArgs e)
+    {
+        if (_saving || IsWatching || !PendingSection.IsVisible) return;
+        _mediaKind = MediaKind.Series;
+        _flatSeries = false;
+        _galleryOffset = 0;
+        Refresh();
     }
 
     void OnEmptyAction(object sender, RoutedEventArgs e)

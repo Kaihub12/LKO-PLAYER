@@ -34,10 +34,15 @@ static class Program
                 var library = new CatalogLibrary(folder.FullName,new Dpapi());
                 var store = library.Open(1);
                 library.Open(2);
-                store.Replace(Enumerable.Range(1,120).Select(i => new Channel(
+                async IAsyncEnumerable<Channel> Items()
+                {
+                    await Task.Yield();
+                    foreach (var item in Enumerable.Range(1,120).Select(i => new Channel(
                     "movie-"+i,"Filme "+i,"Filmes","https://example.test/movie/"+i+".mp4",Kind:MediaKind.Movie))
                     .Concat(Enumerable.Range(1,60).Select(i => new Channel(
-                    "series-"+i,"Série "+i+" S01E01","Séries","https://example.test/series/"+i+".mp4",Kind:MediaKind.Series))));
+                    "series-"+i,"Série "+i+" S01E01","Séries","https://example.test/series/"+i+".mp4",Kind:MediaKind.Series)))) yield return item;
+                }
+                await store.ReplaceAsync(Items(),rememberedSource:XtreamApiSource.CreateLocation("https://example.invalid","fixture","fixture"));
                 store.SaveProgress("movie-1",new PlaybackProgress(15000,60000));
                 store.RecordPlayed("movie-1");
                 var open = Stopwatch.StartNew();
@@ -52,6 +57,13 @@ static class Program
                 await Wait(() => !open.IsRunning && ((ComboBox)window.FindName("Groups")).IsEnabled);
                 if (((ProgressBar)window.FindName("HomeProgress")).Value != 0.25)
                     throw new InvalidOperationException("Progresso da tela inicial incorreto.");
+                Click(window, "RefreshCatalogNav");
+                await Wait(() => ((FrameworkElement)window.FindName("RefreshSections")).IsVisible);
+                if (((TextBox)window.FindName("Source")).Text.Length > 0 ||
+                    ((FrameworkElement)window.FindName("ConfirmEdit")).IsVisible)
+                    throw new InvalidOperationException("Seleção de atualização expôs a entrada de importação.");
+                Click(window, "CancelEdit");
+                await Wait(() => !((FrameworkElement)window.FindName("Editor")).IsVisible);
                 Click(window,"HeroDetails");
                 await Wait(() => ((Button)window.FindName("DetailWatch")).IsEnabled &&
                     ((ProgressBar)window.FindName("DetailProgress")).Value == 0.25);
@@ -71,6 +83,8 @@ static class Program
                 search.Start();
                 query.Text = "Filme 120";
                 await Wait(() => Found() && !search.IsRunning);
+                if (((FrameworkElement)window.FindName("PendingSection")).IsVisible)
+                    throw new InvalidOperationException("Catálogo normal exibiu séries pendentes.");
                 Click(window,"ClearQuery");
                 await Wait(() => query.Text.Length == 0 && results.Items.Count == 180);
                 Console.WriteLine($"WPF sintético (180 itens), janela até ContentRendered: {open.ElapsedMilliseconds} ms, " +

@@ -9,6 +9,8 @@ public sealed class XtreamApiTests
     {
         public List<string> Actions { get; } = [];
         public bool Reject { get; init; }
+        public string? EmptyAction { get; set; }
+        public bool Updated { get; set; }
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken ct)
         {
             var query = request.RequestUri!.Query;
@@ -26,6 +28,8 @@ public sealed class XtreamApiTests
                 "get_series_info" => """{"info":{"plot":"História"},"episodes":{"1":[{"id":"44","episode_num":2,"title":"Piloto","container_extension":"mkv"}]}}""",
                 _ => throw new InvalidOperationException()
             };
+            if (action == EmptyAction) json = "[]";
+            if (Updated) json = json.Replace("Canal","Telejornal").Replace("Filme","Longa").Replace("Série","Novela");
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new StringContent(json)});
         }
     }
@@ -72,5 +76,94 @@ public sealed class XtreamApiTests
         Assert.Throws<FormatException>(()=>XtreamApiSource.CreateLocation("http://example.test","u","p"));
         Assert.True(XtreamApiSource.IsLocation(XtreamApiSource.CreateLocation("http://example.test","u","p",true)));
         Assert.False(XtreamApiSource.IsLocation(XtreamPlaylist.Create("https://example.test","u","p")));
+    }
+
+    sealed class Protector : ISecretProtector
+    {
+        public byte[] Protect(string text) => System.Text.Encoding.UTF8.GetBytes(text);
+        public string Unprotect(byte[] data) => System.Text.Encoding.UTF8.GetString(data);
+    }
+
+    sealed class CancelOnFinish(CancellationTokenSource cancel) : IProgress<long>
+    {
+        public void Report(long count) => cancel.Cancel();
+    }
+
+    [Theory]
+    [InlineData(MediaKind.Live,"get_live_categories","get_live_streams","Canal","Telejornal")]
+    [InlineData(MediaKind.Movie,"get_vod_categories","get_vod_streams","Filme","Longa")]
+    [InlineData(MediaKind.Series,"get_series_categories","get_series","Série","Novela")]
+    public async Task Atualizacao_independente_preserva_outras_secoes_e_atividade(MediaKind kind,
+        string categories, string list, string oldName, string newName)
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            using var handler = new Fake();
+            using var client = new HttpClient(handler);
+            var source = XtreamApiSource.CreateLocation("https://example.test","u","p");
+            var store = new ChannelStore(Path.Combine(folder.FullName,"test.db"),new Protector());
+            await store.ReplaceAsync(XtreamApiSource.StreamAsync(source,client:client),rememberedSource:source);
+            var original = store.Search("","",false,10);
+            var selected = Assert.Single(original,r => r.Kind == kind);
+            store.ToggleFavorite(selected.Key);
+            store.RecordPlayed(selected.Key);
+            if (kind != MediaKind.Live) store.SaveProgress(selected.Key,new(20000,60000));
+            handler.Updated = true;
+            for (int n=0; n<2; n++)
+            {
+                handler.Actions.Clear();
+                Assert.Equal(1,await store.RefreshXtreamSectionAsync(kind,source,client:client));
+                Assert.Equal(new[] { "",categories,list }, handler.Actions);
+                Assert.Empty(store.Search(oldName,"",false,10));
+                foreach (var kept in original.Where(r => r.Kind != kind))
+                    Assert.Equal(kept,Assert.Single(store.Search("","",false,10,kind:kept.Kind)));
+                if (kind == MediaKind.Series)
+                {
+                    var pending = Assert.Single(store.SearchLibrary(newName,"",false,10).Pending);
+                    await store.EnsureSeriesAsync(pending, default, client);
+                    Assert.Empty(store.SearchLibrary(newName,"",false,10).Pending);
+                }
+                var updated = Assert.Single(store.Search(newName,"",true,10,recents:true));
+                Assert.Equal(selected.Key,updated.Key);
+                if (kind != MediaKind.Live) Assert.Equal(new PlaybackProgress(20000,60000),updated.Progress);
+                Assert.Equal(3,store.Summary().Channels);
+            }
+        }
+        finally { folder.Delete(true); }
+    }
+
+    [Fact]
+    public async Task Resposta_vazia_cancelamento_e_fonte_esquecida_nao_alteram_catalogo()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            using var handler = new Fake();
+            using var client = new HttpClient(handler);
+            var source = XtreamApiSource.CreateLocation("https://example.test","u","p");
+            var store = new ChannelStore(Path.Combine(folder.FullName,"test.db"),new Protector());
+            await store.ReplaceAsync(XtreamApiSource.StreamAsync(source,client:client,deferredSeries:true),rememberedSource:source);
+            var before = store.Search("","",false,10);
+            var pending = Assert.Single(store.ReadSeries("","").Titles);
+            handler.EmptyAction = "get_vod_streams";
+            await Assert.ThrowsAsync<FormatException>(() => store.RefreshXtreamSectionAsync(MediaKind.Movie,source,client:client));
+            handler.EmptyAction = null;
+            handler.Updated = true;
+            using var cancel = new CancellationTokenSource();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => store.RefreshXtreamSectionAsync(
+                MediaKind.Live,source,cancel.Token,finalizing:new CancelOnFinish(cancel),client:client));
+            Assert.Equal(before,store.Search("","",false,10));
+            Assert.Single(store.Search("Canal","",false,10));
+            Assert.Single(store.Search("Filme","",false,10));
+            Assert.Equal(pending, Assert.Single(store.ReadSeries("","").Titles));
+            store.ForgetCatalogSource();
+            handler.Actions.Clear();
+            await Assert.ThrowsAsync<FormatException>(() => store.RefreshXtreamSectionAsync(MediaKind.Live,source,client:client));
+            Assert.Empty(handler.Actions);
+            Assert.Null(store.ReadSavedCatalogSource());
+            Assert.Equal(before,store.Search("","",false,10));
+        }
+        finally { folder.Delete(true); }
     }
 }

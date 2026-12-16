@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.26.0 — Atualização por seção e busca unificada
+
+- A API Xtream lembrada pode atualizar TV, filmes ou séries separadamente. O catálogo e o índice FTS são restaurados em caso de interrupção, falha ou resposta vazia da seção.
+- A biblioteca inclui séries ainda sem episódios sincronizados. Títulos ambíguos no mesmo grupo são omitidos das sugestões.
+- A troca de conta ou servidor da API nativa lembrada orienta a criar outra lista para evitar associar históricos de provedores diferentes.
+- Reprodução com validação da seleção após mudanças de catálogo e player externo opcional com confirmação por abertura. O programa externo pode ter acesso às credenciais do endereço.
+
 ## 0.25.0 — Mini-player, capas e retorno de versão
 
 - Mini-player sempre visível com Ctrl+P, pausa, som e saída por Esc. Mantém a superfície de vídeo e a sessão LibVLC.
