@@ -423,6 +423,14 @@ public partial class MainWindow
                 try { source = System.IO.Path.GetFullPath(source); }
                 catch (Exception) { throw new FormatException("Caminho local inválido."); }
             }
+            // Não migrar chaves M3U de listas existentes: histórico e favoritos
+            // referem-se às chaves antigas. Nessas listas o índice de capas é reparado à parte.
+            if (!refresh && remember && XtreamApiSource.TryPlaylistLocation(source) is { } nativeSource &&
+                (await Task.Run(store.Summary,cancellation.Token)).Channels == 0)
+            {
+                source = nativeSource;
+                ImportPhase.Text = "Link Xtream reconhecido; importando catálogo básico…";
+            }
             // Progress captura a thread da interface e publica só a cada 2 mil itens.
             var progress = new Progress<long>(count =>
             {

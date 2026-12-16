@@ -52,6 +52,7 @@ public partial class ChannelStore
         MigrateMetadata(db);
         MigrateCatalogSource(db);
         MigrateDeferredSeries(db);
+        MigrateSeriesArtworkIndex(db);
         Exec(db, "CREATE INDEX IF NOT EXISTS channels_group_kind ON channels(grp,media_kind,id); CREATE INDEX IF NOT EXISTS channels_group_id ON channels(grp,id)");
     }
 

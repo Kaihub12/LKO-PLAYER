@@ -56,6 +56,9 @@ public partial class ChannelStore
             if (rows.Read()) basic = rows.GetValue(0);
             if (rows.Read()) return null;
         }
+        // A capa fornecida no índice nativo é mais específica que a imagem de um episódio.
+        if (DecodeArtwork(basic) is { } nativeCover) return nativeCover;
+        if (ReadIndexedSeriesArtwork(db,title) is { } indexedCover) return indexedCover;
         using var cmd = Cmd(db, """
             SELECT DISTINCT c.artwork FROM series_episodes s JOIN channels c ON c.id=s.channel_id
             WHERE s.series_title=$p0 AND c.grp=$p1 AND c.artwork IS NOT NULL

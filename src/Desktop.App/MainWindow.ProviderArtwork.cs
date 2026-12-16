@@ -6,7 +6,13 @@ namespace Desktop.App;
 
 public partial class MainWindow
 {
-    static async Task<ImageSource?> LoadCardArtwork(ChannelStore store,VodCard card,PerformanceMode mode,bool allowNetwork,CancellationToken token,int? requestedDimension = null)
+    static Task<ImageSource?> LoadCardArtwork(ChannelStore store,VodCard card,PerformanceMode mode,bool allowNetwork,CancellationToken token,int? requestedDimension = null)
+        => CatalogArtworkService.LoadAsync(store,card,mode,allowNetwork,token,requestedDimension);
+}
+
+internal static class CatalogArtworkService
+{
+    internal static async Task<ImageSource?> LoadAsync(ChannelStore store,VodCard card,PerformanceMode mode,bool allowNetwork,CancellationToken token,int? requestedDimension = null)
     {
         int dimension = requestedDimension ?? mode.ArtworkMaxDimension;
         var identity = card.Movie is { } item ? ChannelStore.ArtworkIdentity(item) :
@@ -19,13 +25,20 @@ public partial class MainWindow
         {
             try
             {
+                // M3U legado: obter o índice de capas pelo ID da série, sem baixar episódios.
+                await store.RefreshSeriesArtworkIndexAsync(mode.AllowHttpArtwork,false,token).ConfigureAwait(false);
+                var indexed = store.ArtworkFor(seriesTitle);
+                if (!string.IsNullOrEmpty(indexed) && indexed != address &&
+                    await PosterLoader.LoadAsync(indexed,token,identity,dimension,true).ConfigureAwait(false) is { } recovered)
+                    return recovered;
+                // Catálogo nativo: manter a recuperação de detalhes já existente.
                 await store.EnsureSeriesArtworkAsync(seriesTitle,token).ConfigureAwait(false);
                 var updated=store.ArtworkFor(seriesTitle);
                 if (!string.IsNullOrEmpty(updated) && updated!=address)
                     return await PosterLoader.LoadAsync(updated,token,identity,dimension,true).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
-            catch (Exception) { }
+            catch (Exception) { PosterLoader.RecordPipelineFailure(); }
             return null;
         }
         if (card.Movie is not { Kind:MediaKind.Movie } movie) return null;

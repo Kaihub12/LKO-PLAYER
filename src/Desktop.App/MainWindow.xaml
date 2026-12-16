@@ -52,6 +52,7 @@
               <Button Style="{StaticResource CinemaNav}" Click="OnImportPanel" Content="Importar lista"/>
               <Button Style="{StaticResource CinemaNav}" Click="OnRefreshEpgQuick" Content="Atualizar guia"/>
               <Button x:Name="RefreshCatalogNav" Style="{StaticResource CinemaNav}" Click="OnRefreshCatalogQuick" Content="Atualizar lista"/>
+              <Button Style="{StaticResource CinemaNav}" Click="OnRepairSeriesArtwork" Content="Reparar capas de séries"/>
               <Button x:Name="EpgImport" Style="{StaticResource CinemaNav}" Click="OnImportEpg" Content="Importar EPG"/>
               <Button x:Name="PerformanceNav" Style="{StaticResource CinemaNav}" Click="OnPerformanceSettings" Content="Desempenho"/>
               <Button Style="{StaticResource CinemaNav}" Click="OnDiagnose" Content="Diagnóstico"/>

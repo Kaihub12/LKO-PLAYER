@@ -14,6 +14,10 @@ Revisão de escopo aprovada pelo usuário em 15/12/2026. Substitui os requisitos
 
 - Validar carregamento automático na home, galeria e linhas mesmo sem Source; retry limitado e diagnóstico sem segredos. A amostra de 15 imagens do provedor respondeu HTTP 200 no Windows. Confirmar renderização real com o usuário antes de considerar resolvido. Se persistir, instrumentar importação, SQLite e decodificação separadamente.
 
+## 0.31.0 — Smart Catalog & Artwork Engine
+
+- Implementadas as cinco primeiras prioridades de catálogo/capas: reconhecimento do link Xtream em lista nova lembrada, índice de capas por ID, reparação M3U legado sem reimportar, conciliação de identidade e serviço compartilhado. Validar com CI e catálogo real; depois compartilhar downloads concorrentes e priorizar fila por pesquisa.
+
 ## Próximas entregas — ordem proposta
 
 | Prioridade | Entrega | Critério de aceite |

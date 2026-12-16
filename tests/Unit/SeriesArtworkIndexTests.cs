@@ -1,0 +1,79 @@
+using System.Net;
+using System.Text;
+using Core.Domain;
+using Infrastructure;
+using Xunit;
+
+public sealed class SeriesArtworkIndexTests
+{
+    const string M3u="https://example.test/get.php?username=u&password=p&type=m3u_plus&output=ts";
+    sealed class Protector : ISecretProtector
+    {
+        public byte[] Protect(string text)=>Encoding.UTF8.GetBytes(text);
+        public string Unprotect(byte[] data)=>Encoding.UTF8.GetString(data);
+    }
+    sealed class Api : HttpMessageHandler
+    {
+        public int CatalogCalls { get; private set; }
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            var query=request.RequestUri!.Query;
+            Assert.Equal("example.test",request.RequestUri.Host);
+            string json;
+            if(query.Contains("action=get_series_categories"))
+                json="""[{"category_id":"1","category_name":"Catálogo"}]""";
+            else if(query.Contains("action=get_series"))
+            {
+                CatalogCalls++;
+                json="""[{"series_id":"71","name":"Obra","category_id":"1","cover":"https://cdn.example.test/show.jpg"},{"series_id":"72","name":"Ambígua","category_id":"1","cover":"https://cdn.example.test/other.jpg"},{"series_id":"73","name":"Ambígua","category_id":"1","cover":"https://cdn.example.test/other2.jpg"}]""";
+            }
+            else { Assert.DoesNotContain("action=",query); json="""{"user_info":{"auth":1}}"""; }
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new StringContent(json)});
+        }
+    }
+
+    [Fact]
+    public void Reconhece_exportacao_explicita_sem_mudar_origem()
+    {
+        Assert.Equal("https://example.test/player_api.php?username=u&password=p",XtreamApiSource.TryPlaylistLocation(M3u));
+        Assert.Null(XtreamApiSource.TryPlaylistLocation("https://example.test/list.m3u"));
+        Assert.Null(XtreamApiSource.TryPlaylistLocation(M3u+"&username=other"));
+        Assert.Null(XtreamApiSource.TryPlaylistLocation(M3u+"&category=1"));
+    }
+
+    [Fact]
+    public async Task Repara_series_legadas_sem_reimportar_episodios_ou_perder_progresso()
+    {
+        var folder=Directory.CreateTempSubdirectory();
+        try
+        {
+            var store=new CatalogLibrary(folder.FullName,new Protector()).Open(1);
+            async IAsyncEnumerable<Channel> Items()
+            {
+                await Task.Yield();
+                yield return new("old1","Obra S01E01","Séries","https://example.test/series/u/p/1.mp4",Kind:MediaKind.Series,Artwork:"https://cdn.example.test/ep1.jpg");
+                yield return new("old2","Obra S01E02","Séries","https://example.test/series/u/p/2.mp4",Kind:MediaKind.Series,Artwork:"https://cdn.example.test/ep2.jpg");
+                yield return new("old3","Ambígua S01E01","Séries","https://example.test/series/u/p/3.mp4",Kind:MediaKind.Series);
+            }
+            await store.ReplaceAsync(Items(),rememberedSource:M3u,importSource:M3u);
+            var title=store.ReadSeries("Obra","").Titles.Single();
+            Assert.Null(store.ArtworkFor(title));
+            store.ToggleFavorite("old1");
+            store.SaveProgress("old1",new PlaybackProgress(1000,5000));
+            using var handler=new Api();
+            using var client=new HttpClient(handler);
+            Assert.Equal(1,await store.RefreshSeriesArtworkIndexAsync(false,true,client:client));
+            Assert.Equal("https://cdn.example.test/show.jpg",store.ArtworkFor(title));
+            Assert.Null(store.ArtworkFor(store.ReadSeries("Ambígua","").Titles.Single()));
+            Assert.Equal(0,await store.RefreshSeriesArtworkIndexAsync(false,false,client:client));
+            Assert.Equal(1,handler.CatalogCalls);
+            Assert.Equal(2,store.ReadEpisodes(title,1).Episodes.Count);
+            Assert.Equal(new PlaybackProgress(1000,5000),store.LoadProgress("old1"));
+            Assert.True(store.Search("","",true,10).Single().Favorite);
+            store.ForgetCatalogSource();
+            Assert.Null(store.ArtworkFor(title));
+        }
+        finally { folder.Delete(true); }
+    }
+}

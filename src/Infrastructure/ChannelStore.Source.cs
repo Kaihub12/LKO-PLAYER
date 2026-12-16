@@ -68,6 +68,7 @@ public partial class ChannelStore
 
     void WriteCatalogSource(SqliteConnection db, string? location)
     {
+        Exec(db, "DELETE FROM series_artwork_index; DELETE FROM series_artwork_state");
         using var clear = Cmd(db, "DELETE FROM catalog_source");
         clear.ExecuteNonQuery();
         if (location is null) return;

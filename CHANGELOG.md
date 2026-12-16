@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.31.0 — Smart Catalog & Artwork Engine (CI pendente)
+
+- Reconhece exportações Xtream `get.php` em novas listas com fonte lembrada e importa catálogo básico pela API nativa; listas M3U existentes mantêm suas chaves, favoritos e histórico.
+- Índice persistente independente de capas de séries, associado ao `series_id` do provedor e ao título/categoria local; título único permite conciliar categorias diferentes, homônimos ambíguos permanecem sem atribuição.
+- Recuperação automática de capas faltantes de listas M3U Xtream lembradas, com consulta somente de categorias e `get_series`, sem baixar episódios. Ação Reparar capas de séries no menu, sem reimportar mídia.
+- Serviço comum CatalogArtworkService para home, galeria, pesquisa, detalhes e logos; preserva PosterLoader, limites, DPAPI e consentimento HTTP. Índice derivado invalidado ao trocar/esquecer a fonte.
+- Testes sintéticos incluídos; compilação, CI e aceite com o provedor real pendentes.
+
 ## 0.30.0 — Artwork Recovery (validação pendente)
 
 - CI 49795719374: transporte simulado JPEG/PNG e cache passaram; a galeria não encontrou as miniaturas de fixture. Corrigida a ordem de preparação do cache sintético e adicionada verificação prévia pelo carregador real, mantendo a validação visual obrigatória. Nova CI pendente.
