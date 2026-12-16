@@ -8,6 +8,10 @@ Revisão de escopo aprovada pelo usuário em 15/12/2026. Substitui os requisitos
 - A autenticação exigida pelo provedor da fonte continua permitida. Não contornar DRM ou direitos de acesso.
 - Recursos opcionais locais não são condição de conclusão do núcleo.
 
+## Correção prioritária 0.30.0 — Artwork Recovery
+
+- Validar carregamento automático na home, galeria e linhas mesmo sem Source; retry limitado e diagnóstico sem segredos. A amostra de 15 imagens do provedor respondeu HTTP 200 no Windows. Confirmar renderização real com o usuário antes de considerar resolvido. Se persistir, instrumentar importação, SQLite e decodificação separadamente.
+
 ## Próximas entregas — ordem proposta
 
 | Prioridade | Entrega | Critério de aceite |

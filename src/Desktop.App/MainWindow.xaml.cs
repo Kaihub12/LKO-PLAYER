@@ -50,6 +50,7 @@ public partial class MainWindow : Window
         _active = numbers[0];
         _store = store;
         _posterScan.Tick += (_, _) => ScanPosterViewport();
+        _artworkRetryTimer.Tick += (_, _) => RetryVisibleArtwork();
         InitializeComponent();
         ApplyPerformanceMode();
         _sleep.Tick += (_, _) =>

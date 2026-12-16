@@ -163,7 +163,7 @@
                         <Button Click="OnContinueCard" Width="264" Margin="0,0,12,6" Padding="12" HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding Name}">
                           <DockPanel>
                             <Border DockPanel.Dock="Left" Width="52" Height="76" CornerRadius="6" Margin="0,0,10,0" Background="{StaticResource ThemeSurface}" ClipToBounds="True">
-                              <Image Stretch="Uniform" Loaded="OnRowArtworkLoaded" Unloaded="OnRowArtworkUnloaded" DataContextChanged="OnRowArtworkChanged" IsVisibleChanged="OnRowArtworkVisible"/>
+                              <Image Stretch="Uniform" Loaded="OnRowArtworkLoaded" Unloaded="OnRowArtworkUnloaded" DataContextChanged="OnRowArtworkChanged" IsVisibleChanged="OnRowArtworkVisible" SizeChanged="OnArtworkSizeChanged"/>
                             </Border>
                             <StackPanel VerticalAlignment="Center">
                               <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
@@ -214,7 +214,7 @@
                                             <TextBlock Text="▷" FontSize="32" Foreground="{StaticResource ThemeHighlight}" HorizontalAlignment="Center"/>
                                             <TextBlock Text="{Binding KindLabel}" FontSize="10" Foreground="{StaticResource ThemeMuted}"/>
                                           </StackPanel>
-                                          <Image Source="{Binding Artwork}" Margin="{Binding ArtworkMargin}" Stretch="Uniform" Loaded="OnPosterArtworkLoaded" Unloaded="OnPosterArtworkUnloaded" DataContextChanged="OnPosterArtworkChanged" IsVisibleChanged="OnPosterArtworkVisible"/>
+                                          <Image Source="{Binding Artwork}" Margin="{Binding ArtworkMargin}" Stretch="Uniform" Loaded="OnPosterArtworkLoaded" Unloaded="OnPosterArtworkUnloaded" DataContextChanged="OnPosterArtworkChanged" IsVisibleChanged="OnPosterArtworkVisible" SizeChanged="OnArtworkSizeChanged"/>
                                           <ProgressBar Style="{StaticResource PosterProgress}"/>
                                         </Grid>
                                       </Border>
@@ -346,7 +346,7 @@
                                         <TextBlock Text="{Binding KindLabel}" FontSize="11" Foreground="{StaticResource ThemeMuted}" HorizontalAlignment="Center"/>
                                       </StackPanel>
                                       <Image Source="{Binding Artwork}" Margin="{Binding ArtworkMargin}" Stretch="Uniform" SnapsToDevicePixels="True" RenderOptions.BitmapScalingMode="LowQuality"
-                                             Loaded="OnPosterArtworkLoaded" Unloaded="OnPosterArtworkUnloaded" DataContextChanged="OnPosterArtworkChanged" IsVisibleChanged="OnPosterArtworkVisible"/>
+                                             Loaded="OnPosterArtworkLoaded" Unloaded="OnPosterArtworkUnloaded" DataContextChanged="OnPosterArtworkChanged" IsVisibleChanged="OnPosterArtworkVisible" SizeChanged="OnArtworkSizeChanged"/>
                                       <Border Height="100" VerticalAlignment="Bottom" IsHitTestVisible="False">
                                         <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#0009070F" Offset="0"/><GradientStop Color="#F209070F" Offset="1"/></LinearGradientBrush></Border.Background>
                                       </Border>
@@ -420,7 +420,7 @@
                                   </Path.Style>
                                 </Path>
                                 <Image x:Name="RowLogo" Stretch="Uniform" Loaded="OnRowArtworkLoaded" Unloaded="OnRowArtworkUnloaded"
-                                       DataContextChanged="OnRowArtworkChanged" IsVisibleChanged="OnRowArtworkVisible"/>
+                                       DataContextChanged="OnRowArtworkChanged" IsVisibleChanged="OnRowArtworkVisible" SizeChanged="OnArtworkSizeChanged"/>
                               </Grid>
                             </Border>
                             <StackPanel VerticalAlignment="Center">

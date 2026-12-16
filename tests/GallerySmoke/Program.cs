@@ -5,6 +5,9 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Security.Cryptography;
+using System.Text;
 using Core.Domain;
 using Desktop.App;
 using Infrastructure;
@@ -38,11 +41,12 @@ static class Program
                 {
                     await Task.Yield();
                     foreach (var item in Enumerable.Range(1,120).Select(i => new Channel(
-                    "movie-"+i,"Filme "+i,"Filmes","https://example.test/movie/"+i+".mp4",Kind:MediaKind.Movie))
+                    "movie-"+i,"Filme "+i,"Filmes","https://example.test/movie/"+i+".mp4",Kind:MediaKind.Movie, Artwork:"https://example.test/poster/"+i+".png"))
                     .Concat(Enumerable.Range(1,60).Select(i => new Channel(
-                    "series-"+i,"Série "+i+" S01E01","Séries","https://example.test/series/"+i+".mp4",Kind:MediaKind.Series)))) yield return item;
+                    "series-"+i,"Série "+i+" S01E01","Séries","https://example.test/series/"+i+".mp4",Kind:MediaKind.Series, Artwork:"https://example.test/series-poster/"+i+".png")))) yield return item;
                 }
                 await store.ReplaceAsync(Items(),rememberedSource:XtreamApiSource.CreateLocation("https://example.invalid","fixture","fixture"));
+                SeedArtwork(folder.FullName,store);
                 store.SaveProgress("movie-1",new PlaybackProgress(15000,60000));
                 store.RecordPlayed("movie-1");
                 var open = Stopwatch.StartNew();
@@ -55,6 +59,8 @@ static class Program
                 window.Show();
                 await Wait(() => ((ItemsControl)window.FindName("HomeShelves")).Items.Count>0);
                 await Wait(() => !open.IsRunning && ((ComboBox)window.FindName("Groups")).IsEnabled);
+                await Wait(() => HasPoster((DependencyObject)window.FindName("HomeShelves")));
+                Console.WriteLine("Capas locais carregadas automaticamente na home.");
                 if (((ProgressBar)window.FindName("HomeProgress")).Value != 0.25)
                     throw new InvalidOperationException("Progresso da tela inicial incorreto.");
                 Click(window, "RefreshCatalogNav");
@@ -109,6 +115,7 @@ static class Program
                     await Wait(() => gallery.IsVisible && gallery.Items.Count>0 && Find<ProgressBar>(gallery) is not null);
                     if (round == 0)
                     {
+                        await Wait(() => HasPoster(gallery));
                         var progress = Find<ProgressBar>(gallery);
                         if (progress?.Value != 0.25 || !progress.IsVisible)
                             throw new InvalidOperationException("Binding do progresso do primeiro filme incorreto.");
@@ -142,6 +149,40 @@ static class Program
         };
         try { return app.Run(); }
         finally { try { folder.Delete(true); } catch (IOException) { } }
+    }
+
+    static bool HasPoster(DependencyObject parent)
+    {
+        if (parent is Image { Source: not null, DataContext: VodCard card } && card.Artwork is not null) return true;
+        for(int i=0;i<VisualTreeHelper.GetChildrenCount(parent);i++)
+            if(HasPoster(VisualTreeHelper.GetChild(parent,i))) return true;
+        return false;
+    }
+
+    // Miniaturas sintéticas gravadas no mesmo cache persistente usado pela aplicação.
+    // Sem rede: AutomaticArtwork permanece false, mas o viewport deve consultar o cache.
+    static void SeedArtwork(string folder, ChannelStore store)
+    {
+        var bitmap = BitmapSource.Create(2,2,96,96,PixelFormats.Bgra32,null,
+            new byte[] { 255,0,255,255, 0,255,0,255, 0,255,0,255, 255,0,255,255 },8);
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        using var buffer = new MemoryStream();
+        encoder.Save(buffer);
+        var cache = new ArtworkDiskCache(Path.Combine(folder,"artwork-cache"),300_000_000);
+        void Put(string? address,string identity,int dimension)
+        {
+            if (address is null) throw new InvalidOperationException("Fixture sem endereço de capa.");
+            var key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(address+"\n"+dimension+"\n"+identity)));
+            cache.Put(key,buffer.ToArray());
+        }
+        foreach(var row in store.Search("","",false,12,kind:MediaKind.Movie))
+        {
+            Put(store.ArtworkFor(row),ChannelStore.ArtworkIdentity(row),340);
+            Put(store.ArtworkFor(row),ChannelStore.ArtworkIdentity(row),160);
+        }
+        foreach(var series in store.ReadSeries("","").Titles)
+            Put(store.ArtworkFor(series),ChannelStore.ArtworkIdentity(series),340);
     }
 
     // Exercita a janela e os controles, sem acionar a rede ou criar outra sessão VLC.

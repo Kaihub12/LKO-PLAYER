@@ -9,11 +9,11 @@
 Player pessoal para Windows · TV ao vivo · Filmes · Séries
 
 [![Windows](https://img.shields.io/badge/Windows-x64-7854CF?style=flat-square)](#requisitos)
-[![Código-fonte](https://img.shields.io/badge/MAIN-0.29.0%20n%C3%A3o%20testada-6D28D9?style=flat-square)](#versão-de-desenvolvimento)
+[![Código-fonte](https://img.shields.io/badge/MAIN-0.30.0%20CI%20pendente-6D28D9?style=flat-square)](#versão-de-desenvolvimento)
 [![Pacote Windows](https://img.shields.io/badge/Windows%20ZIP-0.29.0-512BD4?style=flat-square)](#baixar-para-windows)
 
 [![Baixar aplicativo Windows 0.29.0](https://img.shields.io/badge/BAIXAR_APLICATIVO-0.29.0_Windows_x64-8B5CF6?style=for-the-badge)][zip-windows]
-[![Baixar código 0.29.0](https://img.shields.io/badge/BAIXAR_C%C3%93DIGO-0.29.0_main-4C1D95?style=for-the-badge)][zip-source]
+[![Baixar código 0.29.0](https://img.shields.io/badge/BAIXAR_C%C3%93DIGO-0.30.0_main-4C1D95?style=for-the-badge)][zip-source]
 
 [Releases](https://github.com/Kaihub12/LKO-PLAYER/releases) · [Instalação](#baixar-para-windows) · [Recursos](#recursos) · [Novidades](#novidades-da-0290) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)
 
@@ -26,11 +26,15 @@ Player pessoal para Windows · TV ao vivo · Filmes · Séries
 | Pacote | Versão | Conteúdo |
 |---|---|---|
 | [Aplicativo Windows x64][zip-windows] | **0.29.0** | Executável, runtime, LibVLC, instalador e manifesto. Pré-release oficial. |
-| [Código-fonte da main][zip-source] | **0.29.0** | Arquivos do projeto, requer SDK .NET 10 e compilação. Não testado. |
+| [Código-fonte da main][zip-source] | **0.30.0** | Arquivos do projeto, requer SDK .NET 10 e compilação. Não testado. |
 
 [zip-source]: https://github.com/Kaihub12/LKO-PLAYER/archive/refs/heads/main.zip
 
 > O ZIP de código-fonte não é o instalador. A compilação e publicação da 0.29.0 foram solicitadas sem testes; consulte as notas da release para saber se o pacote foi gerado. O atualizador do aplicativo continua usando as releases oficiais com verificação de integridade.
+
+## Novidades da 0.30.0
+
+**Artwork Recovery** — usa a área do cartão para iniciar a consulta de imagens mesmo sem bitmap, reage a alterações de tamanho, tenta novamente uma vez e contabiliza falhas da fila de capas. A validação Windows e o pacote 0.30.0 estão pendentes; o link de download continua apontando para o pacote anterior até a publicação.
 
 ## Novidades da 0.29.0
 
@@ -38,7 +42,7 @@ Player pessoal para Windows · TV ao vivo · Filmes · Séries
 
 ## Versão de desenvolvimento
 
-Para usar o [ZIP da main][zip-source], extraia tudo em uma pasta no Windows e abra `Abrir.cmd`. É necessário o SDK .NET 10; o script orienta a instalação quando necessário. A compilação pode falhar: esta versão não foi testada. Para apenas instalar e usar, prefira o pacote Windows publicado.
+Para usar o [ZIP da main][zip-source] (0.30.0), extraia tudo em uma pasta no Windows e abra `Abrir.cmd`. É necessário o SDK .NET 10; o script orienta a instalação quando necessário. A compilação pode falhar: esta versão não foi testada. Para apenas instalar e usar, prefira o pacote Windows publicado.
 
 ## Conheça o LKO PLAYER
 

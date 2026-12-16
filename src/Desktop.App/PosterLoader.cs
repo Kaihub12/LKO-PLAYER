@@ -14,14 +14,15 @@ static class PosterLoader
     const int MaxBytes = ArtworkThumbnail.MaxBytes;
     static readonly SemaphoreSlim EcoSlot = new(1,1);
     static volatile bool Economy, AllowHttp;
-    static long _missing, _blocked, _network, _invalid, _loaded, _suppressed, _retry;
+    static long _missing, _blocked, _network, _invalid, _loaded, _suppressed, _retry, _pipeline;
+    public static void RecordPipelineFailure() => Interlocked.Increment(ref _pipeline);
     sealed record Failure(DateTimeOffset Until);
     static readonly BoundedLruCache<Failure> Failures = new(128 * 1024);
     public static void ClearFailures() => Failures.Clear();
     static void RememberFailure(string key,int? status,bool invalid=false) =>
         Failures.Put(key,new(DateTimeOffset.UtcNow+ArtworkRetryPolicy.FailureLifetime(status,invalid)),128);
     static bool RecentFailure(string key) => Failures.TryGet(key,out var failure) && failure is not null && failure.Until>DateTimeOffset.UtcNow;
-    public static string Diagnostics => $"Nesta sessão: {Interlocked.Read(ref _loaded)} downloads; {Interlocked.Read(ref _missing)} sem endereço; {Interlocked.Read(ref _blocked)} bloqueadas; {Interlocked.Read(ref _network)} falhas de rede; {Interlocked.Read(ref _invalid)} imagens inválidas; {Interlocked.Read(ref _suppressed)} consultas repetidas evitadas; {Interlocked.Read(ref _retry)} novas tentativas. Contagem de tentativas, não de títulos únicos.";
+    public static string Diagnostics => $"Nesta sessão: {Interlocked.Read(ref _loaded)} downloads; {Interlocked.Read(ref _missing)} sem endereço; {Interlocked.Read(ref _blocked)} bloqueadas; {Interlocked.Read(ref _network)} falhas de rede; {Interlocked.Read(ref _invalid)} imagens inválidas; {Interlocked.Read(ref _suppressed)} consultas repetidas evitadas; {Interlocked.Read(ref _retry)} novas tentativas; {Interlocked.Read(ref _pipeline)} falhas de processamento/interface. Contagem de tentativas, não de títulos únicos.";
     static readonly BoundedLruCache<ImageSource> Cache = new(new PerformanceMode(false).ArtworkCacheBytes);
     static readonly SemaphoreSlim Slots = new(3, 3);
     static readonly SemaphoreSlim DiskSlots = new(2, 2);

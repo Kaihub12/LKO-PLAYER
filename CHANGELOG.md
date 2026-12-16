@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.30.0 — Artwork Recovery (validação pendente)
+
+- O viewport passa a usar a área do contêiner de pôsteres e logos, inclusive quando a imagem ainda não tem Source ou dimensão própria. Reagenda ao mudar o tamanho.
+- Uma nova consulta limitada após 60 s para imagens visíveis sem resultado, respeitando consentimento, cache negativo, concorrência e cancelamento.
+- Diagnóstico sanitizado de falhas na fila de imagens; sem registrar URLs, títulos ou credenciais.
+- Smoke WPF usa miniaturas sintéticas em cache e verifica carregamento automático na home e galeria sem rede. CI e confirmação do provedor no Windows pendentes.
+
 ## 0.29.0 — Player Experience (não testada)
 
 - Build Windows x64 e publicação solicitados posteriormente, sem testes ou benchmarks; resultado ainda não confirmado.

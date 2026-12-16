@@ -19,6 +19,7 @@ public partial class MainWindow
         var image = (Image)sender;
         CancelRowArtwork(image, true);
         _rowAttempted.Remove(image);
+        ResetArtworkRetry(image);
         if (image.IsLoaded) SchedulePosterScan();
     }
     void OnRowArtworkVisible(object sender,DependencyPropertyChangedEventArgs e) => SchedulePosterScan();
@@ -28,6 +29,7 @@ public partial class MainWindow
         CancelRowArtwork(image, true);
         _rowImages.Remove(image);
         _rowAttempted.Remove(image);
+        ResetArtworkRetry(image);
     }
 
     static void CancelRowArtwork(Image image, bool clear = false)
@@ -54,6 +56,7 @@ public partial class MainWindow
             {
                 CancelRowArtwork(image);
                 _rowAttempted.Remove(image);
+                ResetArtworkRetry(image);
             }
         }
         available -= visible.Count(i => i.Tag is CancellationTokenSource);
@@ -82,10 +85,17 @@ public partial class MainWindow
             if (!cancellation.IsCancellationRequested && ReferenceEquals(image.Tag,cancellation) &&
                 seq == _seq && ReferenceEquals(store,_store) && ReferenceEquals(image.DataContext,row) &&
                 WindowState != WindowState.Minimized && InViewport(image))
+            {
                 image.Source = artwork;
+                if (artwork is null) QueueArtworkRetry(image);
+            }
         }
         catch (OperationCanceledException) { }
-        catch (Exception) { }
+        catch (Exception)
+        {
+            PosterLoader.RecordPipelineFailure();
+            if (ReferenceEquals(image.Tag,cancellation) && !cancellation.IsCancellationRequested && InViewport(image)) QueueArtworkRetry(image);
+        }
         finally
         {
             if (ReferenceEquals(image.Tag,cancellation))

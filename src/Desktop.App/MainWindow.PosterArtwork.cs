@@ -12,12 +12,41 @@ public partial class MainWindow
     readonly HashSet<Image> _posterImages = [];
     readonly HashSet<Image> _posterAttempted = [];
     readonly DispatcherTimer _posterScan = new() { Interval = TimeSpan.FromMilliseconds(80) };
+    readonly DispatcherTimer _artworkRetryTimer = new() { Interval = TimeSpan.FromSeconds(60) };
+    readonly HashSet<Image> _artworkRetried = [];
+    readonly HashSet<Image> _artworkRetryPending = [];
+
+    void ResetArtworkRetry(Image image)
+    {
+        _artworkRetried.Remove(image);
+        _artworkRetryPending.Remove(image);
+    }
+
+    void QueueArtworkRetry(Image image)
+    {
+        if (!_performance.AutomaticArtwork || !_artworkRetried.Add(image)) return;
+        _artworkRetryPending.Add(image);
+        if (!_artworkRetryTimer.IsEnabled) _artworkRetryTimer.Start();
+    }
+
+    void RetryVisibleArtwork()
+    {
+        _artworkRetryTimer.Stop();
+        foreach (var image in _artworkRetryPending)
+        {
+            _posterAttempted.Remove(image);
+            _rowAttempted.Remove(image);
+        }
+        _artworkRetryPending.Clear();
+        SchedulePosterScan();
+    }
 
     void SchedulePosterScan()
     {
         if (WindowState != WindowState.Minimized && !_posterScan.IsEnabled) _posterScan.Start();
     }
     void OnArtworkScrollChanged(object sender, ScrollChangedEventArgs e) => SchedulePosterScan();
+    void OnArtworkSizeChanged(object sender, SizeChangedEventArgs e) => SchedulePosterScan();
     void OnPosterArtworkLoaded(object sender, RoutedEventArgs e)
     {
         _posterImages.Add((Image)sender);
@@ -28,6 +57,7 @@ public partial class MainWindow
         var image = (Image)sender;
         CancelPosterArtwork(image);
         _posterAttempted.Remove(image);
+        ResetArtworkRetry(image);
         if (image.IsLoaded) SchedulePosterScan();
     }
     void OnPosterArtworkVisible(object sender, DependencyPropertyChangedEventArgs e) => SchedulePosterScan();
@@ -37,6 +67,7 @@ public partial class MainWindow
         CancelPosterArtwork(image);
         _posterImages.Remove(image);
         _posterAttempted.Remove(image);
+        ResetArtworkRetry(image);
     }
 
     static void CancelPosterArtwork(Image image)
@@ -48,28 +79,37 @@ public partial class MainWindow
     void CancelViewportArtwork()
     {
         _posterScan.Stop();
+        _artworkRetryTimer.Stop();
+        _artworkRetryPending.Clear();
+        _artworkRetried.Clear();
         foreach (var image in _posterImages) CancelPosterArtwork(image);
         _posterAttempted.Clear();
         CancelRowViewport();
     }
 
-    static bool InViewport(Image image)
+    // O Image ainda sem Source pode medir zero. A área do cartão/logo já
+    // existe: é ela que determina se vale consultar a capa, não o bitmap.
+    internal static bool InViewport(Image image)
     {
-        if (!image.IsLoaded || !image.IsVisible || image.ActualWidth <= 0 || image.ActualHeight <= 0) return false;
+        if (!image.IsLoaded || !image.IsVisible) return false;
         try
         {
-            for (DependencyObject? parent = VisualTreeHelper.GetParent(image); parent is not null;
+            FrameworkElement? anchor = VisualTreeHelper.GetParent(image) as FrameworkElement;
+            if (anchor is null || !anchor.IsVisible || anchor.ActualWidth <= 0 || anchor.ActualHeight <= 0)
+                return false;
+            for (DependencyObject? parent = VisualTreeHelper.GetParent(anchor); parent is not null;
                  parent = VisualTreeHelper.GetParent(parent))
             {
                 if (parent is not ScrollContentPresenter && parent is not Window) continue;
                 var viewport = (FrameworkElement)parent;
-                var bounds = image.TransformToAncestor(viewport).TransformBounds(new Rect(image.RenderSize));
+                var bounds = anchor.TransformToAncestor(viewport).TransformBounds(new Rect(anchor.RenderSize));
                 if (!ArtworkViewport.Intersects(bounds.X,bounds.Y,bounds.Width,bounds.Height,
                     viewport.ActualWidth,viewport.ActualHeight)) return false;
             }
             return true;
         }
         catch (InvalidOperationException) { return false; }
+        catch (ArgumentException) { return false; }
     }
 
     void ScanPosterViewport()
@@ -85,6 +125,7 @@ public partial class MainWindow
             {
                 CancelPosterArtwork(image);
                 _posterAttempted.Remove(image);
+                ResetArtworkRetry(image);
             }
         }
         int available = _performance.ArtworkConcurrency - visible.Count(i => i.Tag is CancellationTokenSource);
@@ -116,10 +157,17 @@ public partial class MainWindow
             if (!cancellation.IsCancellationRequested && ReferenceEquals(image.Tag, cancellation) &&
                 seq == _seq && ReferenceEquals(store, _store) && ReferenceEquals(image.DataContext, card) &&
                 InViewport(image) && card.Artwork is null)
+            {
                 card.Artwork = artwork;
+                if (artwork is null) QueueArtworkRetry(image);
+            }
         }
         catch (OperationCanceledException) { }
-        catch (Exception) { }
+        catch (Exception)
+        {
+            PosterLoader.RecordPipelineFailure();
+            if (ReferenceEquals(image.Tag,cancellation) && !cancellation.IsCancellationRequested && InViewport(image)) QueueArtworkRetry(image);
+        }
         finally
         {
             if (ReferenceEquals(image.Tag,cancellation))
