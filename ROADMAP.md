@@ -22,6 +22,10 @@ Revisão de escopo aprovada pelo usuário em 15/12/2026. Substitui os requisitos
 
 - Fila limitada compartilhada, prioridade de seleção e busca, episódios sob demanda com fundo controlado, reaproveitamento persistente de miniaturas e atualização de metadados sem reimportação implementados. Validar CI/Windows e catálogo real; próximo: indicador de progresso e aceite de desempenho.
 
+## 0.33.0 — Series Artwork Repair
+
+- Validar diagnóstico de recuperação de capas com lista M3U legada sem fonte lembrada e títulos decorados. Confirmar quantidade de associações e renderização no Windows com o provedor real.
+
 ## Próximas entregas — ordem proposta
 
 | Prioridade | Entrega | Critério de aceite |

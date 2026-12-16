@@ -1,0 +1,60 @@
+using System.Runtime.CompilerServices;
+using Core.Domain;
+
+namespace Infrastructure;
+
+public static partial class XtreamApiSource
+{
+    // Usar somente o endpoint de catálogo que fornece a capa. A consulta de
+    // categorias é auxiliar; uma entrada defeituosa não invalida as demais.
+    internal static async IAsyncEnumerable<Channel> StreamSeriesArtworkAsync(string source,
+        [EnumeratorCancellation] CancellationToken token, HttpClient? client=null)
+    {
+        var access=new Access(source);
+        var http=client ?? Http;
+        var categories=new Dictionary<string,string>(StringComparer.Ordinal);
+        try
+        {
+            await foreach(var row in Array(http,access.Api("get_series_categories"),token).ConfigureAwait(false))
+            {
+                var id=Field(row,"category_id");
+                if(id.Length>0) categories[id]=Text(row,"category_name");
+                if(categories.Count>100000) break;
+            }
+        }
+        catch(OperationCanceledException) when(token.IsCancellationRequested) { throw; }
+        catch(Exception e) when(e is HttpRequestException or FormatException or System.Text.Json.JsonException or OperationCanceledException) { }
+        await foreach(var row in Array(http,access.Api("get_series"),token).ConfigureAwait(false))
+        {
+            var id=Field(row,"series_id");
+            var title=Text(row,"name");
+            if(id.Length is <1 or >19 || !id.All(char.IsAsciiDigit) || title.Length==0) continue;
+            var category=categories.GetValueOrDefault(Field(row,"category_id"),Text(row,"category_name"));
+            yield return new Channel("xtream|series-index|"+id,title,category,"","",MediaKind.Series,
+                Artwork(row,access.Endpoint,SeriesArtwork),Metadata(row));
+        }
+    }
+
+    // Somente rota explícita de episódio, com reconstrução exata do URL.
+    // Não consultar outra origem ou uma credencial inferida de link genérico.
+    internal static string? SeriesSourceFromMedia(string media,bool allowHttp)
+    {
+        try
+        {
+            if(!Uri.TryCreate(media,UriKind.Absolute,out var uri) || uri.Scheme is not ("http" or "https") ||
+                (uri.Scheme=="http" && !allowHttp) || uri.UserInfo.Length!=0 || uri.Query.Length!=0 || uri.Fragment.Length!=0)
+                return null;
+            var parts=uri.AbsolutePath.Split('/');
+            if(parts.Length<5 || parts[^4]!="series") return null;
+            var file=parts[^1];
+            int dot=file.LastIndexOf('.');
+            if(dot<1) return null;
+            var id=file[..dot]; var ext=file[(dot+1)..];
+            if(id.Length>19 || !id.All(char.IsAsciiDigit) || ext.Length is <1 or >8 || !ext.All(char.IsAsciiLetterOrDigit)) return null;
+            var root=uri.GetLeftPart(UriPartial.Authority)+string.Join("/",parts[..^4])+"/";
+            var api=CreateLocation(root,Uri.UnescapeDataString(parts[^3]),Uri.UnescapeDataString(parts[^2]),allowHttp);
+            return new Uri(new Access(api).Media("series",id,ext)).AbsoluteUri==uri.AbsoluteUri ? api : null;
+        }
+        catch(Exception e) when(e is FormatException or ArgumentException or InvalidOperationException) { return null; }
+    }
+}

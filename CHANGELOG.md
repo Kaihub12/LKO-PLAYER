@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.33.0 — Series Artwork Repair (CI pendente)
+
+- Consulta dedicada a get_series, sem autenticação prévia redundante ou importação de episódios; categorias opcionais e entradas de ID/título inválidos ignoradas.
+- Reparo explícito pode recuperar a mesma origem Xtream de URLs de episódios quando a fonte não foi lembrada, com autorização do usuário, confirmação por série e sem salvar nova fonte. Respeita consentimento HTTP.
+- Conciliação conservadora de marcadores +/-, espaços e Unicode; mantém anos e recusa ambiguidades.
+- Diagnóstico separado de séries recebidas, locais, associadas e endereços de capa; não equivale a imagens renderizadas. Teste de lista legada sem fonte incluído. Windows e provedor real pendentes.
+
 ## 0.32.0 — Priority Artwork & Metadata (CI pendente)
 
 - Fila limitada de miniaturas compartilhadas por chave (URL, identidade e tamanho), com promoção de prioridade e cancelamento individual; trabalhos de rede iniciados têm prazo próprio. Limpeza invalida operações anteriores.

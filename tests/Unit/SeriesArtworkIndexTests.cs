@@ -12,7 +12,7 @@ public sealed class SeriesArtworkIndexTests
         public byte[] Protect(string text)=>Encoding.UTF8.GetBytes(text);
         public string Unprotect(byte[] data)=>Encoding.UTF8.GetString(data);
     }
-    sealed class Api : HttpMessageHandler
+    sealed class Api(bool decorated=false) : HttpMessageHandler
     {
         public int CatalogCalls { get; private set; }
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken token)
@@ -29,6 +29,7 @@ public sealed class SeriesArtworkIndexTests
                 json="""[{"series_id":"71","name":"Obra","category_id":"1","cover":"https://cdn.example.test/show.jpg","plot":"Sinopse atualizada","year":"2024"},{"series_id":"72","name":"Ambígua","category_id":"1","cover":"https://cdn.example.test/other.jpg"},{"series_id":"73","name":"Ambígua","category_id":"1","cover":"https://cdn.example.test/other2.jpg"}]""";
             }
             else { Assert.DoesNotContain("action=",query); json="""{"user_info":{"auth":1}}"""; }
+            if(decorated) json=json.Replace("\"name\":\"Obra\"","\"name\":\"+ Obra\"");
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new StringContent(json)});
         }
     }
@@ -103,6 +104,47 @@ public sealed class SeriesArtworkIndexTests
             Assert.Equal(new ContentMetadata("Sinopse atualizada",2024),store.ReadSeriesMetadata(title));
             Assert.Equal(0,store.ReadSeries("Obra","").Titles.Single().Episodes);
             Assert.Equal(1,handler.CatalogCalls);
+        }
+        finally { folder.Delete(true); }
+    }
+
+
+    [Fact]
+    public async Task Reparo_explicito_sem_fonte_lembrada_recupera_marcadores_sem_mudar_lista()
+    {
+        var folder=Directory.CreateTempSubdirectory();
+        try
+        {
+            var store=new CatalogLibrary(folder.FullName,new Protector()).Open(1);
+            async IAsyncEnumerable<Channel> Items()
+            {
+                await Task.Yield();
+                yield return new("one","Obra S01E01","Séries","https://example.test/series/u/p/1.mp4",Kind:MediaKind.Series);
+                yield return new("other","Obra S01E01","Outra origem","https://other.example.test/series/u/p/1.mp4",Kind:MediaKind.Series);
+            }
+            await store.ReplaceAsync(Items());
+            using var handler=new Api(decorated:true);
+            using var client=new HttpClient(handler);
+            Assert.Equal(0,await store.RefreshSeriesArtworkIndexAsync(false,false,client:client));
+            Assert.Equal(0,handler.CatalogCalls);
+            // Há dois títulos equivalentes locais. Sem categoria correspondente,
+            // a associação é ambígua e deve ser recusada.
+            Assert.Equal(0,await store.RefreshSeriesArtworkIndexAsync(false,true,client:client,recoverFromEpisodes:true));
+            Assert.Null(store.ReadSavedCatalogSource());
+            async IAsyncEnumerable<Channel> SingleSource()
+            {
+                await Task.Yield();
+                yield return new("one","Obra S01E01","Séries","https://example.test/series/u/p/1.mp4",Kind:MediaKind.Series);
+            }
+            await store.ReplaceAsync(SingleSource());
+            Assert.Equal(1,await store.RefreshSeriesArtworkIndexAsync(false,true,client:client,recoverFromEpisodes:true));
+            var title=store.ReadSeries("Obra","").Titles.Single();
+            Assert.Equal("https://cdn.example.test/show.jpg",store.ArtworkFor(title));
+            Assert.Equal(1,store.LastSeriesArtworkReport.Covers);
+            Assert.Null(store.ReadSavedCatalogSource());
+            Assert.Single(store.ReadEpisodes(title,1).Episodes);
+            store.ForgetCatalogSource();
+            Assert.Null(store.ArtworkFor(title));
         }
         finally { folder.Delete(true); }
     }
