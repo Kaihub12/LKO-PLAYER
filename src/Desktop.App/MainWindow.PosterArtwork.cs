@@ -150,6 +150,7 @@ public partial class MainWindow
         var store = _store;
         var seq = _seq;
         var mode = _performance;
+        var priority = InViewport(image) ? (Query.Text.Length>0 ? ArtworkPriority.Search : ArtworkPriority.Visible) : ArtworkPriority.Prefetch;
         using var cancellation = new CancellationTokenSource();
         image.Tag = cancellation;
         try
@@ -157,7 +158,7 @@ public partial class MainWindow
             var artwork = await Task.Run(async () =>
             {
                 cancellation.Token.ThrowIfCancellationRequested();
-                return await LoadCardArtwork(store,card,mode,mode.AutomaticArtwork,cancellation.Token).ConfigureAwait(false);
+                return await LoadCardArtwork(store,card,mode,mode.AutomaticArtwork,cancellation.Token,priority:priority).ConfigureAwait(false);
             }, cancellation.Token);
             if (!cancellation.IsCancellationRequested && ReferenceEquals(image.Tag, cancellation) &&
                 seq == _seq && ReferenceEquals(store, _store) && ReferenceEquals(image.DataContext, card) &&

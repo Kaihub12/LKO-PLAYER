@@ -6,20 +6,20 @@ namespace Desktop.App;
 
 public partial class MainWindow
 {
-    static Task<ImageSource?> LoadCardArtwork(ChannelStore store,VodCard card,PerformanceMode mode,bool allowNetwork,CancellationToken token,int? requestedDimension = null)
-        => CatalogArtworkService.LoadAsync(store,card,mode,allowNetwork,token,requestedDimension);
+    static Task<ImageSource?> LoadCardArtwork(ChannelStore store,VodCard card,PerformanceMode mode,bool allowNetwork,CancellationToken token,int? requestedDimension = null, ArtworkPriority priority = ArtworkPriority.Visible)
+        => CatalogArtworkService.LoadAsync(store,card,mode,allowNetwork,token,requestedDimension,priority);
 }
 
 internal static class CatalogArtworkService
 {
-    internal static async Task<ImageSource?> LoadAsync(ChannelStore store,VodCard card,PerformanceMode mode,bool allowNetwork,CancellationToken token,int? requestedDimension = null)
+    internal static async Task<ImageSource?> LoadAsync(ChannelStore store,VodCard card,PerformanceMode mode,bool allowNetwork,CancellationToken token,int? requestedDimension = null, ArtworkPriority priority = ArtworkPriority.Visible)
     {
         int dimension = requestedDimension ?? mode.ArtworkMaxDimension;
         var identity = card.Movie is { } item ? ChannelStore.ArtworkIdentity(item) :
             ChannelStore.ArtworkIdentity(card.Series!);
         var address = card.Movie is { } row ? store.ArtworkFor(row) :
             card.Series is { } series ? store.ArtworkFor(series) : null;
-        var image = await PosterLoader.LoadAsync(address,token,identity,dimension,allowNetwork).ConfigureAwait(false);
+        var image = await PosterLoader.LoadAsync(address,token,identity,dimension,allowNetwork,priority:priority).ConfigureAwait(false);
         if (image is not null || !allowNetwork) return image;
         if (card.Series is { } seriesTitle)
         {
@@ -29,13 +29,9 @@ internal static class CatalogArtworkService
                 await store.RefreshSeriesArtworkIndexAsync(mode.AllowHttpArtwork,false,token).ConfigureAwait(false);
                 var indexed = store.ArtworkFor(seriesTitle);
                 if (!string.IsNullOrEmpty(indexed) && indexed != address &&
-                    await PosterLoader.LoadAsync(indexed,token,identity,dimension,true).ConfigureAwait(false) is { } recovered)
+                    await PosterLoader.LoadAsync(indexed,token,identity,dimension,true,priority:priority).ConfigureAwait(false) is { } recovered)
                     return recovered;
-                // Catálogo nativo: manter a recuperação de detalhes já existente.
-                await store.EnsureSeriesArtworkAsync(seriesTitle,token).ConfigureAwait(false);
-                var updated=store.ArtworkFor(seriesTitle);
-                if (!string.IsNullOrEmpty(updated) && updated!=address)
-                    return await PosterLoader.LoadAsync(updated,token,identity,dimension,true).ConfigureAwait(false);
+                // Capas são independentes: não iniciar consulta de episódios.
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
             catch (Exception) { PosterLoader.RecordPipelineFailure(); }
@@ -49,7 +45,7 @@ internal static class CatalogArtworkService
             async Task<ImageSource?> TryCandidate(string candidate)
             {
                 if (candidate == address) return null;
-                var loaded = await PosterLoader.LoadAsync(candidate,token,identity,dimension,true).ConfigureAwait(false);
+                var loaded = await PosterLoader.LoadAsync(candidate,token,identity,dimension,true,priority:priority).ConfigureAwait(false);
                 return loaded is not null && store.SaveMovieArtwork(movie,info,candidate,token) ? loaded : null;
             }
             foreach (var candidate in info.ArtworkCandidates)
@@ -60,7 +56,7 @@ internal static class CatalogArtworkService
             // O cache guarda somente a miniatura. Sem token na próxima sessão não reutilizar
             // o endereço externo como se tivesse sido fornecido pela própria lista.
             if (extra is null || extra == address || info.ArtworkCandidates.Contains(extra)) return null;
-            return await PosterLoader.LoadAsync(extra,token,identity,dimension,true).ConfigureAwait(false);
+            return await PosterLoader.LoadAsync(extra,token,identity,dimension,true,priority:priority).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
         catch (Exception) { return null; } // Nunca exibir endereço de acesso nem exceção de transporte.

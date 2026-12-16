@@ -62,7 +62,7 @@ public partial class ChannelStore
     readonly Dictionary<SeriesJob, SeriesRequest> _seriesInFlight = new();
     bool _selectionBusy, _prefetchBusy;
 
-    List<SeriesJob> FindSeriesJobs(SeriesTitle? title, Priority priority, CancellationToken ct, string search = "")
+    List<SeriesJob> FindSeriesJobs(SeriesTitle? title, Priority priority, CancellationToken ct, string search = "",bool matchingOnly=false)
     {
         using var db = Open();
         using var registration = InterruptOnCancellation(db, ct);
@@ -76,6 +76,7 @@ public partial class ChannelStore
         if (priority != Priority.Selected) sql += " AND retry_at<=$p2";
         if (title is null)
         {
+            if (matchingOnly && normalized.Length>0) sql += " AND instr(normalized,$p3)>0";
             // Sem busca, o índice de pendências já está na ordem desejada.
             sql += normalized.Length == 0 ? " ORDER BY retry_at,series_id LIMIT 1" :
                 " ORDER BY CASE WHEN normalized=$p3 THEN 0 WHEN instr(normalized,$p3)>0 THEN 1 ELSE 2 END,retry_at,series_id LIMIT 1";
@@ -106,9 +107,9 @@ public partial class ChannelStore
             await QueueSeries(job, priority, ct, client).ConfigureAwait(false);
     }
 
-    public async Task<bool> SyncNextSeriesAsync(string search, CancellationToken ct, HttpClient? client = null)
+    public async Task<bool> SyncNextSeriesAsync(string search, CancellationToken ct, HttpClient? client = null,bool matchingOnly=false)
     {
-        var jobs = await Task.Run(() => FindSeriesJobs(null, Priority.Background, ct, search), ct).ConfigureAwait(false);
+        var jobs = await Task.Run(() => FindSeriesJobs(null, Priority.Background, ct, search,matchingOnly), ct).ConfigureAwait(false);
         if (jobs.Count == 0) return false;
         await QueueSeries(jobs[0], Priority.Background, ct, client).ConfigureAwait(false);
         return true;

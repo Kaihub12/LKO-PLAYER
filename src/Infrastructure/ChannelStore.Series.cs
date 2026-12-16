@@ -128,7 +128,11 @@ public partial class ChannelStore
     {
         using var db = Open();
         using var cmd = Cmd(db, """
-            SELECT synopsis,release_year FROM deferred_series WHERE title=$p0 AND grp=$p1 LIMIT 2
+            SELECT synopsis,release_year FROM deferred_series WHERE title=$p0 AND grp=$p1
+            UNION ALL
+            SELECT m.synopsis,m.release_year FROM series_metadata_index m WHERE m.title=$p0 AND m.grp=$p1
+            AND EXISTS(SELECT 1 FROM series_artwork_state i JOIN catalog_source c ON c.id=1 AND c.secret=i.source WHERE i.id=1)
+            LIMIT 2
             """, title.Title, title.Group);
         using var reader = cmd.ExecuteReader();
         if (!reader.Read()) return null;

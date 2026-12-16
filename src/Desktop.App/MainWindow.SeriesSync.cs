@@ -18,6 +18,7 @@ public partial class MainWindow
         Catalogs.SelectionChanged += OnSeriesPriorityChanged;
         Editor.IsVisibleChanged += OnSeriesVisibilityChanged;
         PlayerPane.IsVisibleChanged += OnSeriesVisibilityChanged;
+        DetailsPage.IsVisibleChanged += OnSeriesVisibilityChanged;
         ScheduleSeriesSync(2000);
     }
 
@@ -30,6 +31,7 @@ public partial class MainWindow
         Catalogs.SelectionChanged -= OnSeriesPriorityChanged;
         Editor.IsVisibleChanged -= OnSeriesVisibilityChanged;
         PlayerPane.IsVisibleChanged -= OnSeriesVisibilityChanged;
+        DetailsPage.IsVisibleChanged -= OnSeriesVisibilityChanged;
         _seriesSyncCancellation?.Cancel();
     }
 
@@ -45,7 +47,7 @@ public partial class MainWindow
     void ScheduleSeriesSync(int delayMs)
     {
         _seriesSyncTimer.Stop();
-        if (!_seriesSyncEnabled || IsWatching || Editor.Visibility == Visibility.Visible) return;
+        if (!_seriesSyncEnabled || IsWatching || DetailsPage.IsVisible || WindowState==WindowState.Minimized || Editor.Visibility == Visibility.Visible) return;
         _seriesSyncTimer.Interval = TimeSpan.FromMilliseconds(delayMs);
         _seriesSyncTimer.Start();
     }
@@ -54,7 +56,7 @@ public partial class MainWindow
     {
         _seriesSyncTimer.Stop();
         if (!_seriesSyncEnabled || _seriesSyncCancellation is not null) return;
-        if (_saving || IsWatching || Editor.Visibility == Visibility.Visible)
+        if (_saving || IsWatching || DetailsPage.IsVisible || WindowState==WindowState.Minimized || Editor.Visibility == Visibility.Visible)
         {
             ScheduleSeriesSync(2000);
             return;
@@ -64,7 +66,7 @@ public partial class MainWindow
         int delay = 2000;
         try
         {
-            bool loaded = await _store.SyncNextSeriesAsync(Query.Text, ct.Token);
+            bool loaded = await _store.SyncNextSeriesAsync(Query.Text, ct.Token,matchingOnly:!string.IsNullOrWhiteSpace(Query.Text));
             // Evita reabrir o SQLite a cada dois segundos em listas sem pendências.
             delay = !loaded ? 30000 : _performance.Economy ? 2000 : 500;
         }

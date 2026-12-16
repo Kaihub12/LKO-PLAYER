@@ -15,7 +15,7 @@ public partial class MainWindow
             Status.Text="Ative o carregamento de capas em Desempenho antes de reparar.";
             return;
         }
-        if (MessageBox.Show(this,"Consultar apenas as capas de séries na fonte Xtream lembrada? A lista, episódios, favoritos e histórico serão mantidos. HTTP depende da preferência de Desempenho.",
+        if (MessageBox.Show(this,"Consultar capas e metadados de séries na fonte Xtream lembrada? A lista, episódios, favoritos e histórico serão mantidos. HTTP depende da preferência de Desempenho.",
             "Reparar capas de séries",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes) return;
         _saving=true;
         CancelArtwork();
@@ -30,7 +30,7 @@ public partial class MainWindow
             _saving=false;
             if (Home.IsVisible) ShowHome(); else Refresh();
             Status.Text=count>0 ? $"{count:N0} séries associadas à capa do provedor." :
-                "Nenhuma associação nova. Confira a fonte M3U Xtream lembrada, HTTP e títulos.";
+                "Nenhuma associação nova. Confira a fonte Xtream lembrada, HTTP e títulos.";
         }
         catch (Exception) { if(IsLoaded) Status.Text="Não foi possível recuperar o índice de capas. A biblioteca foi mantida."; }
         finally { _saving=false; if(IsLoaded) { Shell.IsEnabled=true; SchedulePosterScan(); } }

@@ -27,8 +27,10 @@ static class PosterLoader
     static readonly SemaphoreSlim Slots = new(3, 3);
     static readonly SemaphoreSlim DiskSlots = new(2, 2);
     static readonly string UserAgent = "LKO-PLAYER/" + typeof(PosterLoader).Assembly.GetName().Version?.ToString(3);
-    // Faixas fixas: a mesma chave não faz dois downloads simultâneos, sem dicionário crescente.
-    static readonly SemaphoreSlim[] KeySlots = Enumerable.Range(0,64).Select(_=>new SemaphoreSlim(1,1)).ToArray();
+    static readonly ArtworkWorkQueue<ImageSource> Queue = new(3);
+    static long _cacheEpoch;
+    static string CacheKey(string url,int dimension,string identity) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(url + "\n" + dimension + "\n" + identity)));
     static readonly object CacheGate = new();
     static ArtworkDiskCache? Disk;
     public static long CacheBytes => Cache.Used;
@@ -40,6 +42,7 @@ static class PosterLoader
     {
         lock (CacheGate)
         {
+            Queue.Resize(mode.ArtworkConcurrency);
             Economy = mode.Economy;
             AllowHttp = mode.AllowHttpArtwork;
             Cache.Resize(mode.ArtworkCacheBytes);
@@ -51,6 +54,8 @@ static class PosterLoader
     {
         lock (CacheGate)
         {
+            Interlocked.Increment(ref _cacheEpoch);
+            Queue.CancelAll();
             Cache.Clear();
             ClearFailures();
             if (!includeDisk) return true;
@@ -63,29 +68,50 @@ static class PosterLoader
         AutomaticDecompression = System.Net.DecompressionMethods.GZip | System.Net.DecompressionMethods.Deflate | System.Net.DecompressionMethods.Brotli
     }) { Timeout = Timeout.InfiniteTimeSpan };
 
-    public static async Task<ImageSource?> LoadAsync(string? address, CancellationToken token, string identity, int dimension = 340, bool allowNetwork = true, HttpClient? transport = null)
+    public static async Task<ImageSource?> LoadAsync(string? address, CancellationToken token, string identity, int dimension = 340, bool allowNetwork = true, HttpClient? transport = null, ArtworkPriority priority = ArtworkPriority.Visible)
     {
         bool allowHttp = AllowHttp;
         if (string.IsNullOrWhiteSpace(address)) { Interlocked.Increment(ref _missing); return null; }
         if (ArtworkAddress.Accept(address,allowHttp) is not { } url) { Interlocked.Increment(ref _blocked); return null; }
         if (dimension is < 1 or > 340) throw new ArgumentOutOfRangeException(nameof(dimension));
         // A chave do cache não contém o endereço nem parâmetros de acesso em texto.
-        string key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(url + "\n" + dimension + "\n" + identity)));
+        string key = CacheKey(url,dimension,identity);
+        long epoch = Interlocked.Read(ref _cacheEpoch);
         token.ThrowIfCancellationRequested();
         if (Cache.TryGet(key, out var cached)) { Interlocked.Increment(ref _memoryHits); return cached; }
         // Miniatura já gravada não espera o download de outra chave na mesma faixa.
         await DiskSlots.WaitAsync(token).ConfigureAwait(false);
         BitmapSource? stored;
-        try { stored = ReadDisk(key, dimension); }
+        byte[]? resized = null;
+        try
+        {
+            stored = ReadDisk(key, dimension);
+            // Reutilizar o PNG maior já persistido sem baixar novamente.
+            if (stored is null && dimension<340 && Disk?.Read(CacheKey(url,340,identity)) is { } larger)
+            {
+                try
+                {
+                    resized=ArtworkThumbnail.Decode(larger,dimension);
+                    if (resized is not null) stored=DecodePng(resized,dimension);
+                }
+                catch (Exception) { resized=null; }
+            }
+        }
+        catch (Exception) { stored=null; }
         finally { DiskSlots.Release(); }
-        if (stored is not null) { Interlocked.Increment(ref _diskHits); Remember(key, stored, token, null); return stored; }
+        if (stored is not null) { Interlocked.Increment(ref _diskHits); Remember(key, stored, token, resized,epoch); return stored; }
         if (!allowNetwork) { Interlocked.Increment(ref _cacheOnlyMisses); return null; }
-        var keySlot = KeySlots[Convert.ToInt32(key[..2],16) % KeySlots.Length];
-        await keySlot.WaitAsync(token).ConfigureAwait(false);
+        return await Queue.RequestAsync(key,priority,
+            lifetime=>DownloadAsync(key,url,dimension,allowHttp,epoch,transport,lifetime),token).ConfigureAwait(false);
+    }
+
+    static async Task<ImageSource?> DownloadAsync(string key,string url,int dimension,bool allowHttp,long epoch,
+        HttpClient? transport,CancellationToken token)
+    {
         bool slot = false, ecoSlot = false;
         try
         {
-            if (Cache.TryGet(key,out cached)) { Interlocked.Increment(ref _memoryHits); return cached; }
+            if (Cache.TryGet(key,out var cached)) { Interlocked.Increment(ref _memoryHits); return cached; }
             // Um download lento não deve bloquear miniaturas que já estão no disco.
             await DiskSlots.WaitAsync(token).ConfigureAwait(false);
             BitmapSource? diskImage;
@@ -95,10 +121,9 @@ static class PosterLoader
             {
                 token.ThrowIfCancellationRequested();
                 Interlocked.Increment(ref _diskHits);
-                Remember(key, diskImage, token, null);
+                Remember(key, diskImage, token, null,epoch);
                 return diskImage;
             }
-            if (!allowNetwork) return null;
             if (RecentFailure(key)) { Interlocked.Increment(ref _suppressed); return null; }
             if (Economy) { await EcoSlot.WaitAsync(token).ConfigureAwait(false); ecoSlot = true; }
             await Slots.WaitAsync(token).ConfigureAwait(false);
@@ -131,12 +156,12 @@ static class PosterLoader
             }
             Interlocked.Increment(ref _loaded);
             token.ThrowIfCancellationRequested();
-            Remember(key, bitmap, token, png);
+            Remember(key, bitmap, token, png,epoch);
             return bitmap;
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
         catch (Exception) { Interlocked.Increment(ref _network); if (!token.IsCancellationRequested) RememberFailure(key,null); return null; } // Não exibir URL nem mensagens de transporte.
-        finally { if (slot) Slots.Release(); if (ecoSlot) EcoSlot.Release(); keySlot.Release(); }
+        finally { if (slot) Slots.Release(); if (ecoSlot) EcoSlot.Release(); }
     }
 
     static async Task<HttpResponseMessage?> GetImageWithRetry(HttpClient transport,Uri address,bool allowHttp,CancellationToken token)
@@ -204,11 +229,12 @@ static class PosterLoader
     }
 
     // O PNG já foi gerado de pixels novos pelo decoder, sem metadados da fonte.
-    static void Remember(string key, BitmapSource bitmap, CancellationToken token, byte[]? data)
+    static void Remember(string key, BitmapSource bitmap, CancellationToken token, byte[]? data,long epoch)
     {
         lock (CacheGate)
         {
             token.ThrowIfCancellationRequested();
+            if (epoch != _cacheEpoch) return;
             var weight = Math.Max(4096L, (long)bitmap.PixelWidth * bitmap.PixelHeight *
                 Math.Max(4, (bitmap.Format.BitsPerPixel + 7) / 8));
             Cache.Put(key, bitmap, weight);

@@ -225,7 +225,10 @@ static class Program
             var fromDisk = await Task.Run(() => PosterLoader.LoadAsync(url,CancellationToken.None,identity,340,false));
             if (fromDisk is not BitmapSource { IsFrozen: true, PixelWidth: 4, PixelHeight: 4 })
                 throw new InvalidOperationException("Cache disco "+format+": "+PosterLoader.Diagnostics);
-            Console.WriteLine("HTTP 200 simulado, decode, RAM e disco: "+format);
+            var economy = await Task.Run(() => PosterLoader.LoadAsync(url,CancellationToken.None,identity,160,false));
+            if (economy is not BitmapSource { IsFrozen: true, PixelWidth: 4, PixelHeight: 4 } || handler.Requests!=1)
+                throw new InvalidOperationException("Reuso persistente 340→160 "+format+": "+PosterLoader.Diagnostics);
+            Console.WriteLine("HTTP 200 simulado, decode, RAM, disco e reuso econômico: "+format);
         }
     }
 

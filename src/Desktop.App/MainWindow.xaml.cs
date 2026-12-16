@@ -94,6 +94,7 @@ public partial class MainWindow : Window
         // Janela minimizada não baixa nem decodifica capas.
         StateChanged += (_, _) =>
         {
+            ResetSeriesSync();
             if (WindowState == WindowState.Minimized)
             {
                 CancelViewportArtwork();

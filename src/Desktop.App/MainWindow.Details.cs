@@ -10,7 +10,7 @@ public partial class MainWindow
     VodCard? _detailCard;
     ChannelStore? _detailStore;
     ChannelRow? _detailRow;
-    CancellationTokenSource? _detailArtwork, _detailInfoCancellation;
+    CancellationTokenSource? _detailArtwork, _detailInfoCancellation, _detailMetadataCancellation;
     int _detailSeq, _episodeSeq, _detailOffset;
     bool _detailFromHome, _detailMore, _detailBusy;
 
@@ -23,6 +23,7 @@ public partial class MainWindow
         ++_detailSeq; ++_episodeSeq;
         _detailArtwork?.Cancel(); _detailArtwork = null;
         _detailInfoCancellation?.Cancel(); _detailInfoCancellation = null;
+        _detailMetadataCancellation?.Cancel(); _detailMetadataCancellation = null;
         _detailCard = null; _detailStore = null; _detailRow = null;
         DetailsPage.Visibility = Visibility.Collapsed;
         DetailCover.Source = null;
@@ -46,6 +47,9 @@ public partial class MainWindow
         DetailsPage.ScrollToTop();
         PageTitle.Text = "Detalhes";
         DetailCover.Source = card.Artwork;
+        DetailRefreshMetadata.IsEnabled = true;
+        DetailSeriesSynopsis.Text = "";
+        DetailSeriesSynopsis.Visibility = card.Series is null ? Visibility.Collapsed : Visibility.Visible;
         DetailType.Text = card.KindLabel;
         DetailTitle.Text = card.Title;
         DetailInfo.Text = card.Group;
@@ -73,17 +77,10 @@ public partial class MainWindow
                 _detailInfoCancellation = seriesCancel;
                 try
                 {
-                    if (title.Episodes == 0)
-                    {
-                        var metadata = await Task.Run(() => store.ReadSeriesMetadata(title), seriesCancel.Token);
-                        if (!DetailCurrent(seq)) return;
-                        if (metadata is not null)
-                        {
-                            DetailInfo.Text = string.Join(" · ", new[] { title.Group, metadata.Year?.ToString() }
-                                .Where(x => !string.IsNullOrEmpty(x)));
-                            DetailSynopsis.Text = metadata.Synopsis;
-                        }
-                    }
+                    var metadata = await Task.Run(() => store.ReadSeriesMetadata(title), seriesCancel.Token);
+                    if (!DetailCurrent(seq)) return;
+                    if (metadata is not null) DetailSeriesSynopsis.Text = metadata.Synopsis;
+                    // Consultar episódios pendentes quando a série é aberta.
                     await store.EnsureSeriesAsync(title, seriesCancel.Token);
                 }
                 finally { if (ReferenceEquals(_detailInfoCancellation,seriesCancel)) _detailInfoCancellation = null; }
@@ -125,7 +122,7 @@ public partial class MainWindow
         {
             var cover = await Task.Run(async () =>
             {
-                return await LoadCardArtwork(store,card,mode,mode.AutomaticArtwork,cancel.Token).ConfigureAwait(false);
+                return await LoadCardArtwork(store,card,mode,mode.AutomaticArtwork,cancel.Token,priority:ArtworkPriority.Selected).ConfigureAwait(false);
             },cancel.Token);
             if (DetailCurrent(seq) && !cancel.IsCancellationRequested) { DetailCover.Source = cover; card.Artwork = cover; }
         }
@@ -148,6 +145,64 @@ public partial class MainWindow
         }
         catch (Exception) { }
         finally { if (ReferenceEquals(_detailInfoCancellation,cancel)) _detailInfoCancellation = null; }
+    }
+
+    async void OnDetailRefreshMetadata(object sender,RoutedEventArgs e)
+    {
+        if (_detailStore is not { } store || _detailCard is not { } card || _detailMetadataCancellation is not null) return;
+        var mode=_performance;
+        if (!mode.AutomaticArtwork)
+        {
+            DetailFeedback.Text="Ative as capas automáticas em Desempenho para consultar metadados do provedor.";
+            return;
+        }
+        int seq=_detailSeq;
+        using var cancel=new CancellationTokenSource(TimeSpan.FromMinutes(3));
+        _detailMetadataCancellation=cancel;
+        DetailRefreshMetadata.IsEnabled=false;
+        DetailFeedback.Text="Atualizando metadados da fonte…";
+        try
+        {
+            if (card.Series is { } title)
+            {
+                int updated=await Task.Run(()=>store.RefreshSeriesArtworkIndexAsync(mode.AllowHttpArtwork,true,cancel.Token),cancel.Token);
+                var metadata=await Task.Run(()=>store.ReadSeriesMetadata(title),cancel.Token);
+                if (!DetailCurrent(seq)) return;
+                DetailSeriesSynopsis.Text=metadata?.Synopsis ?? "";
+                PosterLoader.ClearFailures();
+                var cover=await Task.Run(()=>LoadCardArtwork(store,card,mode,true,cancel.Token,priority:ArtworkPriority.Selected),cancel.Token);
+                if (!DetailCurrent(seq)) return;
+                if (cover is not null) { DetailCover.Source=cover; card.Artwork=cover; }
+                DetailFeedback.Text=updated>0 ? "Índice de séries atualizado; episódios mantidos." : "Fonte sem novos metadados.";
+            }
+            else if (card.Movie is { Kind:MediaKind.Movie } row)
+            {
+                var info=await Task.Run(()=>store.ProviderMovieInfoAsync(row,mode.AllowHttpArtwork,cancel.Token,force:true),cancel.Token);
+                if (!DetailCurrent(seq)) return;
+                if (info is null) { DetailFeedback.Text="Metadados indisponíveis na fonte."; return; }
+                var details=await Task.Run(()=>store.ReadDetails(row),cancel.Token);
+                if (!DetailCurrent(seq)) return;
+                if (details is not null) { _detailRow=details.Channel; RenderDetailMetadata(details); }
+                PosterLoader.ClearFailures();
+                foreach(var candidate in info.ArtworkCandidates)
+                {
+                    var cover=await Task.Run(()=>PosterLoader.LoadAsync(candidate,cancel.Token,ChannelStore.ArtworkIdentity(row),
+                        mode.ArtworkMaxDimension,true,priority:ArtworkPriority.Selected),cancel.Token);
+                    if (!DetailCurrent(seq)) return;
+                    if (cover is null || !await Task.Run(()=>store.SaveMovieArtwork(row,info,candidate,cancel.Token),cancel.Token)) continue;
+                    if (!DetailCurrent(seq)) return;
+                    DetailCover.Source=cover; card.Artwork=cover; break;
+                }
+                DetailFeedback.Text="Metadados consultados; catálogo e histórico mantidos.";
+            }
+            else DetailFeedback.Text="Atualização de metadados disponível para filmes e séries.";
+        }
+        catch (Exception) { if (DetailCurrent(seq)) DetailFeedback.Text="Não foi possível atualizar os metadados."; }
+        finally
+        {
+            if (ReferenceEquals(_detailMetadataCancellation,cancel)) _detailMetadataCancellation=null;
+            if (DetailCurrent(seq)) DetailRefreshMetadata.IsEnabled=true;
+        }
     }
 
     void RenderDetailMetadata(ContentDetails details)

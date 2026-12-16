@@ -18,6 +18,10 @@ Revisão de escopo aprovada pelo usuário em 15/12/2026. Substitui os requisitos
 
 - Implementadas as cinco primeiras prioridades de catálogo/capas: reconhecimento do link Xtream em lista nova lembrada, índice de capas por ID, reparação M3U legado sem reimportar, conciliação de identidade e serviço compartilhado. Validar com CI e catálogo real; depois compartilhar downloads concorrentes e priorizar fila por pesquisa.
 
+## 0.32.0 — Priority Artwork & Metadata
+
+- Fila limitada compartilhada, prioridade de seleção e busca, episódios sob demanda com fundo controlado, reaproveitamento persistente de miniaturas e atualização de metadados sem reimportação implementados. Validar CI/Windows e catálogo real; próximo: indicador de progresso e aceite de desempenho.
+
 ## Próximas entregas — ordem proposta
 
 | Prioridade | Entrega | Critério de aceite |

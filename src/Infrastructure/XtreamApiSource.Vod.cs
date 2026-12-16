@@ -90,7 +90,7 @@ public static partial class XtreamApiSource
     }
 
     public static async Task<ProviderMovieInfo?> FetchMovieInfoAsync(string source,string media,bool allowHttp,
-        CancellationToken ct=default,HttpClient? client=null,string cacheIdentity="")
+        CancellationToken ct=default,HttpClient? client=null,string cacheIdentity="",bool force=false)
     {
         var location = MovieInfoEndpoint(source,media,allowHttp);
         if (location is null) return null;
@@ -102,9 +102,9 @@ public static partial class XtreamApiSource
         bool acquired = false;
         try
         {
-            if (client is null && VodCache.TryGet(key,out var cached) && cached is not null &&
+            if (!force && client is null && VodCache.TryGet(key,out var cached) && cached is not null &&
                 cached.Expires > DateTimeOffset.UtcNow) return cached.Info;
-            if (client is null && VodFailures.TryGet(key,out var failure) && failure is not null && failure.Expires>DateTimeOffset.UtcNow) return null;
+            if (!force && client is null && VodFailures.TryGet(key,out var failure) && failure is not null && failure.Expires>DateTimeOffset.UtcNow) return null;
             await VodSlots.WaitAsync(timeout.Token).ConfigureAwait(false);
             acquired = true;
             var uri = new Uri(location);

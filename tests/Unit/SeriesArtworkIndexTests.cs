@@ -26,7 +26,7 @@ public sealed class SeriesArtworkIndexTests
             else if(query.Contains("action=get_series"))
             {
                 CatalogCalls++;
-                json="""[{"series_id":"71","name":"Obra","category_id":"1","cover":"https://cdn.example.test/show.jpg"},{"series_id":"72","name":"Ambígua","category_id":"1","cover":"https://cdn.example.test/other.jpg"},{"series_id":"73","name":"Ambígua","category_id":"1","cover":"https://cdn.example.test/other2.jpg"}]""";
+                json="""[{"series_id":"71","name":"Obra","category_id":"1","cover":"https://cdn.example.test/show.jpg","plot":"Sinopse atualizada","year":"2024"},{"series_id":"72","name":"Ambígua","category_id":"1","cover":"https://cdn.example.test/other.jpg"},{"series_id":"73","name":"Ambígua","category_id":"1","cover":"https://cdn.example.test/other2.jpg"}]""";
             }
             else { Assert.DoesNotContain("action=",query); json="""{"user_info":{"auth":1}}"""; }
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new StringContent(json)});
@@ -65,6 +65,7 @@ public sealed class SeriesArtworkIndexTests
             using var client=new HttpClient(handler);
             Assert.Equal(1,await store.RefreshSeriesArtworkIndexAsync(false,true,client:client));
             Assert.Equal("https://cdn.example.test/show.jpg",store.ArtworkFor(title));
+            Assert.Equal(new ContentMetadata("Sinopse atualizada",2024),store.ReadSeriesMetadata(title));
             Assert.Null(store.ArtworkFor(store.ReadSeries("Ambígua","").Titles.Single()));
             Assert.Equal(0,await store.RefreshSeriesArtworkIndexAsync(false,false,client:client));
             Assert.Equal(1,handler.CatalogCalls);
@@ -76,4 +77,34 @@ public sealed class SeriesArtworkIndexTests
         }
         finally { folder.Delete(true); }
     }
+
+    [Fact]
+    public async Task Atualiza_indice_nativo_sem_consultar_episodios_e_busca_sem_correspondencia_nao_sincroniza()
+    {
+        var folder=Directory.CreateTempSubdirectory();
+        try
+        {
+            var store=new CatalogLibrary(folder.FullName,new Protector()).Open(1);
+            var api=XtreamApiSource.TryPlaylistLocation(M3u)!;
+            async IAsyncEnumerable<Channel> Items()
+            {
+                await Task.Yield();
+                yield return new("xtream|series-index|71","Obra","Catálogo","","",MediaKind.Series,
+                    "https://cdn.example.test/old.jpg",new ContentMetadata("Antiga",2024));
+            }
+            await store.ReplaceAsync(Items(),rememberedSource:api,importSource:api);
+            var title=store.ReadSeries("Obra","").Titles.Single();
+            using var handler=new Api();
+            using var client=new HttpClient(handler);
+            Assert.False(await store.SyncNextSeriesAsync("Inexistente",default,client,matchingOnly:true));
+            Assert.Equal(0,handler.CatalogCalls);
+            Assert.Equal(1,await store.RefreshSeriesArtworkIndexAsync(false,true,client:client));
+            Assert.Equal("https://cdn.example.test/show.jpg",store.ArtworkFor(title));
+            Assert.Equal(new ContentMetadata("Sinopse atualizada",2024),store.ReadSeriesMetadata(title));
+            Assert.Equal(0,store.ReadSeries("Obra","").Titles.Single().Episodes);
+            Assert.Equal(1,handler.CatalogCalls);
+        }
+        finally { folder.Delete(true); }
+    }
+
 }

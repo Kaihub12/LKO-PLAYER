@@ -5,7 +5,7 @@ namespace Infrastructure;
 public partial class ChannelStore
 {
     public async Task<ProviderMovieInfo?> ProviderMovieInfoAsync(ChannelRow row,bool allowHttp,
-        CancellationToken token,HttpClient? client = null)
+        CancellationToken token,HttpClient? client = null,bool force=false)
     {
         if (row.Kind != MediaKind.Movie) return null;
         string source;
@@ -28,19 +28,19 @@ public partial class ChannelStore
         }
         var url = _secret.Unprotect(media);
         if (source.Length==0) source=XtreamApiSource.MovieSourceFromMedia(url,allowHttp) ?? "";
-        var info = await XtreamApiSource.FetchMovieInfoAsync(source,url,allowHttp,token,client,ArtworkIdentity(row)).ConfigureAwait(false);
+        var info = await XtreamApiSource.FetchMovieInfoAsync(source,url,allowHttp,token,client,ArtworkIdentity(row),force).ConfigureAwait(false);
         if (info is null || (year.HasValue && info.Metadata.Year.HasValue && year != info.Metadata.Year)) return null;
         token.ThrowIfCancellationRequested();
         var metadata = info.Metadata;
-        if ((missingSynopsis && metadata.Synopsis.Length>0) || (year is null && metadata.Year.HasValue))
+        if (((missingSynopsis || force) && metadata.Synopsis.Length>0) || (year is null && metadata.Year.HasValue))
         {
             using var db = Open();
             // A URL cifrada também identifica a geração da mídia. Preservar os dados originais.
             if (Exec(db,"""
-                UPDATE channels SET synopsis=COALESCE(synopsis,$p3),release_year=COALESCE(release_year,$p4)
+                UPDATE channels SET synopsis=CASE WHEN $p7=1 THEN COALESCE($p3,synopsis) ELSE COALESCE(synopsis,$p3) END,release_year=COALESCE(release_year,$p4)
                 WHERE id=$p0 AND key=$p1 AND url=$p2 AND name=$p5 AND grp=$p6
                 """,row.Id,row.Key,media,metadata.Synopsis.Length==0 ? DBNull.Value : _secret.Protect(metadata.Synopsis),
-                metadata.Year.HasValue ? metadata.Year.Value : DBNull.Value,row.Name,row.Group) != 1) return null;
+                metadata.Year.HasValue ? metadata.Year.Value : DBNull.Value,row.Name,row.Group,force?1:0) != 1) return null;
         }
         return new ProviderMovieInfo(info.ArtworkCandidates,metadata with { Year = year ?? metadata.Year },info.TmdbId,media);
     }

@@ -82,7 +82,7 @@ public partial class MainWindow
         {
             var image = await Task.Run(async () =>
             {
-                return await LoadCardArtwork(store,hero,mode,mode.AutomaticArtwork,cancellation.Token).ConfigureAwait(false);
+                return await LoadCardArtwork(store,hero,mode,mode.AutomaticArtwork,cancellation.Token,priority:ArtworkPriority.Selected).ConfigureAwait(false);
             },cancellation.Token);
             if (!cancellation.IsCancellationRequested && HomeCurrent(store,seq) && WindowState != WindowState.Minimized && ReferenceEquals(_heroCard,hero))
             {

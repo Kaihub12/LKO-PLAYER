@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using Infrastructure;
+using Core.Domain;
 
 namespace Desktop.App;
 
@@ -76,12 +77,13 @@ public partial class MainWindow
         var store = _store;
         var seq = _seq;
         var mode = _performance;
+        var priority = Query.Text.Length>0 ? ArtworkPriority.Search : ArtworkPriority.Visible;
         using var cancellation = new CancellationTokenSource();
         image.Tag = cancellation;
         try
         {
             var artwork = await Task.Run(() => LoadCardArtwork(store,new VodCard(row),mode,mode.AutomaticArtwork,
-                cancellation.Token,160),cancellation.Token);
+                cancellation.Token,160,priority),cancellation.Token);
             if (!cancellation.IsCancellationRequested && ReferenceEquals(image.Tag,cancellation) &&
                 seq == _seq && ReferenceEquals(store,_store) && ReferenceEquals(image.DataContext,row) &&
                 WindowState != WindowState.Minimized && InViewport(image))

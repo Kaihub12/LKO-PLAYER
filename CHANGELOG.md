@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.32.0 — Priority Artwork & Metadata (CI pendente)
+
+- Fila limitada de miniaturas compartilhadas por chave (URL, identidade e tamanho), com promoção de prioridade e cancelamento individual; trabalhos de rede iniciados têm prazo próprio. Limpeza invalida operações anteriores.
+- Destaque e detalhe selecionado > busca > viewport > antecipação; preservados os limites 1/3 de concorrência.
+- Capas não disparam consulta de episódios; sincronização de fundo pausa em detalhes, reprodução e janela minimizada, e restringe-se a correspondências durante a busca. Seleção de série pendente conserva vaga reservada.
+- Miniatura persistente de 340 px pode ser reduzida e reaproveitada em linhas/modo econômico sem rede.
+- Atualizar metadados nos detalhes: filmes consultam a fonte sem cache de metadados, séries atualizam índice nativo ou legado sem substituir episódios; sinopse/ano protegidos no SQLite. Mantém favoritos, chaves e histórico.
+- CI e aceite com provedor real pendentes; não há resultado de testes local.
+
 ## 0.31.0 — Smart Catalog & Artwork Engine (CI pendente)
 
 - Reconhece exportações Xtream `get.php` em novas listas com fonte lembrada e importa catálogo básico pela API nativa; listas M3U existentes mantêm suas chaves, favoritos e histórico.
