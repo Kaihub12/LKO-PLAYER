@@ -20,6 +20,8 @@ TV ao vivo, filmes, séries e organização local da sua biblioteca.
 ---
 
 
+> **Código-fonte 0.28.0 não testado:** [baixar ZIP da main](https://github.com/Kaihub12/LKO-PLAYER/archive/refs/heads/main.zip). O botão de download Windows continua apontando para o último pacote publicado, não para a 0.28.0.
+>
 > **0.27.0 não testada.** Atalhos novos no player: Page Up/Down troca de canal, ← → saltam 10 s em vídeos. Nas prateleiras, Shift + roda rola a fileira.
 
 ## Conheça o LKO PLAYER

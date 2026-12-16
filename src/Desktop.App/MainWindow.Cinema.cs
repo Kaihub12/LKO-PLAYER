@@ -15,9 +15,14 @@ public partial class MainWindow
 
     void CancelHomeArtwork()
     {
+        PauseHeroArtwork();
+        _heroCard = null;
+    }
+
+    void PauseHeroArtwork()
+    {
         _homeArtworkCancellation?.Cancel();
         _homeArtworkCancellation = null;
-        _heroCard = null;
     }
 
     bool HomeCurrent(ChannelStore store, int seq) =>
@@ -63,7 +68,13 @@ public partial class MainWindow
         }
 
         // A capa do destaque tem prioridade; prateleiras usam apenas o viewport.
-        if (_heroCard is not { } hero) return;
+        await LoadHeroArtwork(store, seq);
+    }
+
+    async Task LoadHeroArtwork(ChannelStore store, int seq)
+    {
+        if (!HomeCurrent(store, seq) || WindowState == WindowState.Minimized ||
+            _homeArtworkCancellation is not null || _heroCard is not { Artwork: null } hero) return;
         using var cancellation = new CancellationTokenSource();
         _homeArtworkCancellation = cancellation;
         var mode = _performance;
@@ -73,7 +84,7 @@ public partial class MainWindow
             {
                 return await LoadCardArtwork(store,hero,mode,mode.AutomaticArtwork,cancellation.Token).ConfigureAwait(false);
             },cancellation.Token);
-            if (!cancellation.IsCancellationRequested && HomeCurrent(store,seq) && ReferenceEquals(_heroCard,hero))
+            if (!cancellation.IsCancellationRequested && HomeCurrent(store,seq) && WindowState != WindowState.Minimized && ReferenceEquals(_heroCard,hero))
             {
                 hero.Artwork = image;
                 HeroArtwork.Source = image;

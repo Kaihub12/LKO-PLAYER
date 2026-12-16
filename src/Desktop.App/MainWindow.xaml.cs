@@ -89,7 +89,19 @@ public partial class MainWindow : Window
         };
         PreviewKeyDown += OnKey;
         // Janela minimizada não baixa nem decodifica capas.
-        StateChanged += (_, _) => { if (WindowState == WindowState.Minimized) CancelViewportArtwork(); else SchedulePosterScan(); };
+        StateChanged += (_, _) =>
+        {
+            if (WindowState == WindowState.Minimized)
+            {
+                CancelViewportArtwork();
+                PauseHeroArtwork();
+            }
+            else
+            {
+                SchedulePosterScan();
+                _ = LoadHeroArtwork(_store, _seq);
+            }
+        };
         Loaded += (_, _) => PruneInstalledVersions();
         foreach (var n in numbers) AddCatalog(n);
         Catalogs.SelectedIndex = 0;

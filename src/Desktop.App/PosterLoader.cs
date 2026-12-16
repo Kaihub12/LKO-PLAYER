@@ -78,6 +78,7 @@ static class PosterLoader
         try { stored = ReadDisk(key, dimension); }
         finally { DiskSlots.Release(); }
         if (stored is not null) { Remember(key, stored, token, null); return stored; }
+        if (!allowNetwork) return null;
         var keySlot = KeySlots[Convert.ToInt32(key[..2],16) % KeySlots.Length];
         await keySlot.WaitAsync(token).ConfigureAwait(false);
         bool slot = false, ecoSlot = false;

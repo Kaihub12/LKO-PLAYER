@@ -2,6 +2,8 @@
 
 > **Escopo vigente:** player pessoal/local, sem ativação, painel ou revenda. RF-05 foi retirado por decisão do usuário. O [ROADMAP.md](ROADMAP.md) prevalece sobre o escopo gerenciado da especificação original e sobre as pendências históricas deste arquivo.
 
+**0.28.0 (não testada)** — Smart Viewport: orçamento compartilhado de capas e logos de linhas, cancelamento de capas automáticas ao minimizar e retomada do destaque, preservação de imagens na consulta manual e saída rápida no modo somente cache. Cancelamento de galeria não exibe erro. Sem compilação, testes, benchmarks ou execução no Windows por solicitação do usuário. Aceite P0 e pacote binário continuam pendentes.
+
 **0.27.0 (não testada)** — Polimento visual, capas, navegação, controles e limpeza de versões antigas. Não houve compilação, testes, benchmarks nem validação no Windows. Ver CHANGELOG.
 
 **0.26.0** — Atualização independente de TV, filmes e séries da API Xtream nativa lembrada. A troca de seção e do respectivo índice FTS ocorre em uma transação. A busca global passou a incluir títulos pendentes. Reprodução externa opcional, com aviso sobre dados na linha de comando. Ao mudar de conta ou servidor, use uma nova lista. O bloqueio automático depende de a fonte nativa anterior ainda estar lembrada.

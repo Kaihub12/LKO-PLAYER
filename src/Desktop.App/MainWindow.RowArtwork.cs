@@ -6,22 +6,70 @@ namespace Desktop.App;
 
 public partial class MainWindow
 {
-    void OnRowArtworkLoaded(object sender,RoutedEventArgs e) => LoadRowArtwork((Image)sender);
-    void OnRowArtworkChanged(object sender,DependencyPropertyChangedEventArgs e) => LoadRowArtwork((Image)sender);
-    void OnRowArtworkVisible(object sender,DependencyPropertyChangedEventArgs e) => LoadRowArtwork((Image)sender);
-    void OnRowArtworkUnloaded(object sender,RoutedEventArgs e) => CancelRowArtwork((Image)sender);
+    readonly HashSet<Image> _rowImages = [];
+    readonly HashSet<Image> _rowAttempted = [];
 
-    static void CancelRowArtwork(Image image)
+    void OnRowArtworkLoaded(object sender,RoutedEventArgs e)
+    {
+        _rowImages.Add((Image)sender);
+        SchedulePosterScan();
+    }
+    void OnRowArtworkChanged(object sender,DependencyPropertyChangedEventArgs e)
+    {
+        var image = (Image)sender;
+        CancelRowArtwork(image, true);
+        _rowAttempted.Remove(image);
+        if (image.IsLoaded) SchedulePosterScan();
+    }
+    void OnRowArtworkVisible(object sender,DependencyPropertyChangedEventArgs e) => SchedulePosterScan();
+    void OnRowArtworkUnloaded(object sender,RoutedEventArgs e)
+    {
+        var image = (Image)sender;
+        CancelRowArtwork(image, true);
+        _rowImages.Remove(image);
+        _rowAttempted.Remove(image);
+    }
+
+    static void CancelRowArtwork(Image image, bool clear = false)
     {
         if (image.Tag is CancellationTokenSource old) old.Cancel();
         image.Tag = null;
-        image.Source = null;
+        if (clear) image.Source = null;
     }
 
-    async void LoadRowArtwork(Image image)
+    void CancelRowViewport()
     {
-        CancelRowArtwork(image);
-        if (!image.IsLoaded || !image.IsVisible || image.DataContext is not ChannelRow row) return;
+        foreach (var image in _rowImages) CancelRowArtwork(image, true);
+        _rowAttempted.Clear();
+    }
+
+    // Compartilha o orçamento do viewport com os pôsteres; não consulta linhas fora da tela.
+    int ScanRowViewport(int available)
+    {
+        var visible = new List<Image>();
+        foreach (var image in _rowImages)
+        {
+            if (InViewport(image)) visible.Add(image);
+            else
+            {
+                CancelRowArtwork(image);
+                _rowAttempted.Remove(image);
+            }
+        }
+        available -= visible.Count(i => i.Tag is CancellationTokenSource);
+        if (available <= 0) return available;
+        foreach (var image in visible)
+        {
+            if (image.Tag is not null || image.Source is not null ||
+                image.DataContext is not ChannelRow row || !_rowAttempted.Add(image)) continue;
+            LoadRowArtwork(image, row);
+            if (--available == 0) break;
+        }
+        return available;
+    }
+
+    async void LoadRowArtwork(Image image, ChannelRow row)
+    {
         var store = _store;
         var seq = _seq;
         var mode = _performance;
@@ -29,18 +77,23 @@ public partial class MainWindow
         image.Tag = cancellation;
         try
         {
-            var artwork = await Task.Run(async () =>
-            {
-                cancellation.Token.ThrowIfCancellationRequested();
-                return await LoadCardArtwork(store,new VodCard(row),mode,mode.AutomaticArtwork,
-                    cancellation.Token,160).ConfigureAwait(false);
-            },cancellation.Token);
+            var artwork = await Task.Run(() => LoadCardArtwork(store,new VodCard(row),mode,mode.AutomaticArtwork,
+                cancellation.Token,160),cancellation.Token);
             if (!cancellation.IsCancellationRequested && ReferenceEquals(image.Tag,cancellation) &&
-                seq == _seq && ReferenceEquals(store,_store) && ReferenceEquals(image.DataContext,row) && image.IsVisible)
+                seq == _seq && ReferenceEquals(store,_store) && ReferenceEquals(image.DataContext,row) &&
+                WindowState != WindowState.Minimized && InViewport(image))
                 image.Source = artwork;
         }
         catch (OperationCanceledException) { }
         catch (Exception) { }
-        finally { if (ReferenceEquals(image.Tag,cancellation)) image.Tag = null; }
+        finally
+        {
+            if (ReferenceEquals(image.Tag,cancellation))
+            {
+                image.Tag = null;
+                if (cancellation.IsCancellationRequested || !InViewport(image)) _rowAttempted.Remove(image);
+                if (IsLoaded) SchedulePosterScan();
+            }
+        }
     }
 }

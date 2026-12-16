@@ -15,7 +15,7 @@ public partial class MainWindow
 
     void SchedulePosterScan()
     {
-        if (!_posterScan.IsEnabled) _posterScan.Start();
+        if (WindowState != WindowState.Minimized && !_posterScan.IsEnabled) _posterScan.Start();
     }
     void OnArtworkScrollChanged(object sender, ScrollChangedEventArgs e) => SchedulePosterScan();
     void OnPosterArtworkLoaded(object sender, RoutedEventArgs e)
@@ -50,6 +50,7 @@ public partial class MainWindow
         _posterScan.Stop();
         foreach (var image in _posterImages) CancelPosterArtwork(image);
         _posterAttempted.Clear();
+        CancelRowViewport();
     }
 
     static bool InViewport(Image image)
@@ -74,7 +75,7 @@ public partial class MainWindow
     void ScanPosterViewport()
     {
         _posterScan.Stop();
-        if (!IsLoaded) return;
+        if (!IsLoaded || WindowState == WindowState.Minimized) return;
         if (_saving || _artworkCancellation is not null) { SchedulePosterScan(); return; }
         var visible = new List<Image>();
         foreach (var image in _posterImages)
@@ -87,6 +88,7 @@ public partial class MainWindow
             }
         }
         int available = _performance.ArtworkConcurrency - visible.Count(i => i.Tag is CancellationTokenSource);
+        available = ScanRowViewport(available);
         if (available <= 0) return;
         foreach (var image in visible)
         {
@@ -123,7 +125,7 @@ public partial class MainWindow
             if (ReferenceEquals(image.Tag,cancellation))
             {
                 image.Tag = null;
-                if (!InViewport(image)) _posterAttempted.Remove(image);
+                if (cancellation.IsCancellationRequested || !InViewport(image)) _posterAttempted.Remove(image);
                 if (IsLoaded) SchedulePosterScan();
             }
         }

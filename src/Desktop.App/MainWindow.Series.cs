@@ -122,6 +122,7 @@ public partial class MainWindow
             // Capas automáticas são consultadas pelos contêineres realizados da galeria.
             // O botão manual continua permitindo consultar a página inteira.
         }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception)
         {
             if (seq == _seq) SeriesHint.Text = "Não foi possível carregar os conteúdos.";
@@ -216,13 +217,13 @@ public partial class MainWindow
                 var batch = cards.Skip(i).Take(mode.ArtworkConcurrency).ToArray();
                 var images = await Task.WhenAll(batch.Select(card => Task.Run(async () =>
                 {
-                    return await LoadCardArtwork(store,card,mode,allowNetwork,cancellation.Token).ConfigureAwait(false);
+                    return card.Artwork ?? await LoadCardArtwork(store,card,mode,allowNetwork,cancellation.Token).ConfigureAwait(false);
                 }, cancellation.Token)));
                 if (seq != _seq || cancellation.IsCancellationRequested) return;
                 for (int j = 0; j < batch.Length; j++)
                 {
-                    batch[j].Artwork = images[j];
-                    if (images[j] is not null) loaded++;
+                    if (images[j] is not null) batch[j].Artwork = images[j];
+                    if (batch[j].Artwork is not null) loaded++;
                 }
                 LoadArtwork.Content = $"{Math.Min(i + batch.Length, cards.Count)}/{cards.Count} consultadas";
             }

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.28.0 — Smart Viewport (não testada)
+
+- Capas e logos de linhas, incluindo Continuar assistindo, compartilham o orçamento de concorrência com pôsteres e só são solicitados no viewport.
+- Cancelamento de capas automáticas ao minimizar; retomada do destaque e do viewport ao restaurar a janela.
+- Carregamento manual preserva imagens já obtidas e evita consultas redundantes.
+- Consulta somente ao cache retorna sem disputar a fila de downloads após falha de cache.
+- Cancelamento de consulta de galeria deixa de ser apresentado como erro de carregamento.
+- Sem testes, compilação, benchmarks ou execução no Windows nesta entrega, por solicitação do usuário. Não há binário 0.28.0 validado.
+
 ## 0.27.0 — Polimento Purple Cinema (não testada)
 
 **Sem compilação, testes ou validação no Windows.**

@@ -106,3 +106,6 @@ Sequência proposta, ajustável à CI e a regressões. Antes de lançar próxima
 - 0.20.1: reduzir latência da importação Xtream com lotes de três consultas de séries, contador e orientação de M3U. Validar CI e medição em fonte autorizada. Episódios sob demanda e métricas de fases continuam pendentes.
 
 - 0.21.0: catálogo híbrido de séries para API nativa com fonte lembrada. Validação CI e benchmark, busca global de títulos sem episódios, refinamento de preempção e cache durante reimportação pendentes.
+
+
+- 0.28.0 — Smart Viewport: concorrência compartilhada de capas automáticas de linhas e pôsteres, cancelamento ao minimizar e retomada do destaque. Consulta manual reaproveita capas existentes. Sem testes ou compilação por solicitação do usuário; critérios P0 de aceite e distribuição permanecem pendentes.
