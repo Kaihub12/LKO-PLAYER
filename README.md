@@ -10,9 +10,9 @@ Player pessoal para Windows · TV ao vivo · Filmes · Séries
 
 [![Windows](https://img.shields.io/badge/Windows-x64-7854CF?style=flat-square)](#requisitos)
 [![Código-fonte](https://img.shields.io/badge/MAIN-0.37.0%20CI%20pendente-6D28D9?style=flat-square)](#versão-de-desenvolvimento)
-[![Pacote Windows](https://img.shields.io/badge/Windows%20ZIP-0.36.0-512BD4?style=flat-square)](#baixar-para-windows)
+[![Pacote Windows](https://img.shields.io/badge/Windows%20ZIP-0.37.0-512BD4?style=flat-square)](#baixar-para-windows)
 
-[![Baixar aplicativo Windows 0.36.0](https://img.shields.io/badge/BAIXAR_APLICATIVO-0.36.0_Windows_x64-8B5CF6?style=for-the-badge)][zip-windows]
+[![Baixar aplicativo Windows 0.37.0](https://img.shields.io/badge/BAIXAR_APLICATIVO-0.37.0_Windows_x64-8B5CF6?style=for-the-badge)][zip-windows]
 [![Baixar código 0.37.0](https://img.shields.io/badge/BAIXAR_C%C3%93DIGO-0.37.0_main-4C1D95?style=for-the-badge)][zip-source]
 
 [Releases](https://github.com/Kaihub12/LKO-PLAYER/releases) · [Instalação](#baixar-para-windows) · [Recursos](#recursos) · [Novidades](#novidades-da-0370) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)
@@ -25,7 +25,7 @@ Player pessoal para Windows · TV ao vivo · Filmes · Séries
 
 | Pacote | Versão | Conteúdo |
 |---|---|---|
-| [Aplicativo Windows x64][zip-windows] | **0.36.0** | Executável, runtime, LibVLC, instalador e manifesto. Pré-release oficial. |
+| [Aplicativo Windows x64][zip-windows] | **0.37.0** | Executável, runtime, LibVLC, instalador e manifesto. Pré-release oficial. |
 | [Código-fonte da main][zip-source] | **0.37.0** | Requer SDK .NET 10. Testes unitários passaram; validação Windows pendente. |
 
 [zip-source]: https://github.com/Kaihub12/LKO-PLAYER/archive/refs/heads/main.zip
@@ -85,10 +85,10 @@ Um player independente para organizar e reproduzir suas fontes autorizadas, sem 
 
 ## Baixar para Windows
 
-[**Baixar o ZIP Windows x64 — 0.36.0**][zip-windows] · [SHA-256][sha-windows] · [Publicações e notas](https://github.com/Kaihub12/LKO-PLAYER/releases)
+[**Baixar o ZIP Windows x64 — 0.37.0**][zip-windows] · [SHA-256][sha-windows] · [Publicações e notas](https://github.com/Kaihub12/LKO-PLAYER/releases)
 
-[zip-windows]: https://github.com/Kaihub12/LKO-PLAYER/releases/download/v0.36.0/LKO-PLAYER-0.36.0-win-x64.zip
-[sha-windows]: https://github.com/Kaihub12/LKO-PLAYER/releases/download/v0.36.0/LKO-PLAYER-0.36.0-win-x64.zip.sha256
+[zip-windows]: https://github.com/Kaihub12/LKO-PLAYER/releases/download/v0.37.0/LKO-PLAYER-0.37.0-win-x64.zip
+[sha-windows]: https://github.com/Kaihub12/LKO-PLAYER/releases/download/v0.37.0/LKO-PLAYER-0.37.0-win-x64.zip.sha256
 
 O ZIP contém o aplicativo compilado, runtime .NET, LibVLC, instalador e manifesto SHA-256. Não é o ZIP do código-fonte.
 
