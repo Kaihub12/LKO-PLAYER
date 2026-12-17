@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.38.0 — Catálogo e retomada mais confiáveis
+
+- Evita repetir trabalho do SQLite em buscas amplas pelos favoritos ou histórico.
+- Lê linhas M3U completas diretamente do bloco, com menos alocações em catálogos grandes.
+- Carrega, sob demanda, fontes Xtream que devolvem episódios em lista plana com temporada explícita; rejeita episódios associados a outra série.
+- Volta a salvar a posição real depois de um salto ignorado ou impreciso, sem trocar o marcador durante pausa ou buffer.
+- Tenta baixar novamente uma vez após falhas temporárias do GitHub, respeitando a espera informada e a validação do pacote.
+- Exercita no teste Windows o cartão WPF com capa alternativa em cache e um cartão sem imagem, com a rede de imagens desativada.
+
 ## 0.37.0 — Capas em cache e estabilidade
 
 - Reaproveita capas alternativas de séries em modo somente cache, sem consultar o provedor.

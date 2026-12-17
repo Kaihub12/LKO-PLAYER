@@ -43,25 +43,53 @@ public static partial class GithubUpdate
     static bool Trusted(Uri uri)=>uri.Scheme=="https" && uri.IsDefaultPort && uri.UserInfo.Length==0 &&
         (uri.Host is "github.com" or "api.github.com" or "release-assets.githubusercontent.com" or "objects.githubusercontent.com");
 
-    static async Task<HttpResponseMessage> Get(Uri uri,CancellationToken ct)
+    static Task<HttpResponseMessage> Get(Uri uri,CancellationToken ct) =>
+        GetOfficialResponseAsync(uri,Http,Task.Delay,ct);
+
+    // Só repete GET de origem permitida antes de ler o corpo. Um redirecionamento
+    // não renova a tentativa, e nenhuma verificação de integridade é repetida.
+    internal static async Task<HttpResponseMessage> GetOfficialResponseAsync(Uri uri,HttpClient client,
+        Func<TimeSpan,CancellationToken,Task> wait,CancellationToken ct)
     {
-        for(int n=0;n<=5;n++)
+        int redirects=0;
+        bool retried=false;
+        while(true)
         {
+            ct.ThrowIfCancellationRequested();
             if(!Trusted(uri)) throw new InvalidDataException("Destino de atualização inválido.");
             using var req=new HttpRequestMessage(HttpMethod.Get,uri);
             req.Headers.UserAgent.ParseAdd("LKO-PLAYER-Updater/1.0");
-            var response=await Http.SendAsync(req,HttpCompletionOption.ResponseHeadersRead,ct);
+            var response=await client.SendAsync(req,HttpCompletionOption.ResponseHeadersRead,ct);
             if((int)response.StatusCode is 301 or 302 or 303 or 307 or 308)
             {
                 var next=response.Headers.Location;
                 response.Dispose();
+                if(++redirects>5) throw new InvalidDataException("Redirecionamentos demais.");
                 if(next is null || !Uri.TryCreate(uri,next,out var resolved)) throw new InvalidDataException();
                 uri=resolved; continue;
+            }
+            if(!retried && ShortRetryDelay(response) is { } delay)
+            {
+                response.Dispose();
+                retried=true;
+                await wait(delay,ct);
+                continue;
             }
             if(!response.IsSuccessStatusCode) { response.Dispose(); throw new HttpRequestException("Falha no download oficial."); }
             return response;
         }
-        throw new InvalidDataException("Redirecionamentos demais.");
+    }
+
+    static TimeSpan? ShortRetryDelay(HttpResponseMessage response)
+    {
+        int status=(int)response.StatusCode;
+        if(status is not (429 or 502 or 503 or 504)) return null;
+        var hint=response.Headers.RetryAfter;
+        // Não insista em limitação sem prazo ou com cabeçalho ilegível.
+        if(hint is null && (status==429 || response.Headers.Contains("Retry-After"))) return null;
+        TimeSpan delay=hint?.Delta ?? (hint?.Date-DateTimeOffset.UtcNow) ?? TimeSpan.FromSeconds(1);
+        if(delay>TimeSpan.FromSeconds(15)) return null;
+        return delay<TimeSpan.FromSeconds(1) ? TimeSpan.FromSeconds(1) : delay;
     }
 
     static async Task<string> ReadSmall(HttpResponseMessage response,int max,CancellationToken ct)

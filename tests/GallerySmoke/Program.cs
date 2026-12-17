@@ -14,7 +14,7 @@ using Core.Domain;
 using Desktop.App;
 using Infrastructure;
 
-static class Program
+static partial class Program
 {
     [STAThread]
     static int Main()
@@ -51,6 +51,8 @@ static class Program
                 // Preparar o disco antes do primeiro acesso do cache da aplicação:
                 // cada ArtworkDiskCache mantém seu próprio índice em memória.
                 SeedArtwork(folder.FullName,store);
+                using var fixtureTraffic = new FixtureRequests();
+                await SeedCacheOnlySeries(folder.FullName,library.Open(3));
                 await CheckArtworkTransport(folder.FullName);
                 var firstMovie = store.Search("","",false,1,kind:MediaKind.Movie).Single();
                 var firstCached = await Task.Run(() => PosterLoader.LoadAsync(
@@ -157,6 +159,7 @@ static class Program
                     throw new InvalidOperationException("Consulta anterior reabriu a galeria.");
                 Console.WriteLine("Galeria WPF preenchida: filmes, séries, paginação, tamanhos lógicos 720/910/1366 e retorno ao início aprovados.");
                 await CheckMiniPlayer(window);
+                await CheckCacheOnlySeries(window,fixtureTraffic);
                 window.Close();
                 app.Shutdown(0);
             }
@@ -171,11 +174,11 @@ static class Program
         finally { try { folder.Delete(true); } catch (IOException) { } }
     }
 
-    static Image? FindPoster(DependencyObject parent)
+    static Image? FindPoster(DependencyObject parent,string? title = null)
     {
-        if (parent is Image { DataContext: VodCard } image) return image;
+        if (parent is Image { DataContext: VodCard card } image && (title is null || card.Title == title)) return image;
         for(int i=0;i<VisualTreeHelper.GetChildrenCount(parent);i++)
-            if(FindPoster(VisualTreeHelper.GetChild(parent,i)) is { } found) return found;
+            if(FindPoster(VisualTreeHelper.GetChild(parent,i),title) is { } found) return found;
         return null;
     }
 

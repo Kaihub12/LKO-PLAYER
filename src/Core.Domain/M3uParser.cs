@@ -43,6 +43,7 @@ public static partial class M3uParser
         int count;
         string? name; string group = "", id = "", type = "", artwork = "";
         ContentMetadata? metadata;
+        Dictionary<string, string> attrs = new(StringComparer.OrdinalIgnoreCase);
 
         public Channel? Add(string raw)
         {
@@ -52,19 +53,27 @@ public static partial class M3uParser
             if (line.StartsWith("#EXTINF"))
             {
                 var comma = TitleComma(line);
-                var attrs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                foreach (Match m in Attr().Matches(comma < 0 ? line : line[..comma]))
-                    attrs[m.Groups[1].Value] = m.Groups[2].Success ? m.Groups[2].Value :
-                        m.Groups[3].Success ? m.Groups[3].Value : m.Groups[4].Value;
-                name = comma < 0 ? "" : line[(comma + 1)..].Trim();
+                int attrLength = comma < 0 ? line.Length : comma;
+                if (line.AsSpan(0, attrLength).Contains('='))
+                {
+                    // Restrinja a busca ao cabeçalho, sem copiar os atributos nem reter uma coleção de matches.
+                    for (var m = Attr().Match(line, 0, attrLength); m.Success; m = m.NextMatch())
+                        attrs[m.Groups[1].Value] = m.Groups[2].Success ? m.Groups[2].Value :
+                            m.Groups[3].Success ? m.Groups[3].Value : m.Groups[4].Value;
+                }
+                name = comma < 0 ? "" : line.AsSpan(comma + 1).Trim().ToString();
                 if (name.Length == 0) name = attrs.GetValueOrDefault("tvg-name", "Sem nome");
                 group = attrs.GetValueOrDefault("group-title", "");
                 id = attrs.GetValueOrDefault("tvg-id", "");
                 type = attrs.GetValueOrDefault("tvg-type", attrs.GetValueOrDefault("type", ""));
-                artwork = ArtworkAddress.FromAttributes(attrs,artworkBase) ?? "";
-                metadata = ContentMetadata.FromSource(attrs.GetValueOrDefault("tvg-description",
-                    attrs.GetValueOrDefault("description", "")), attrs.GetValueOrDefault("tvg-year", attrs.GetValueOrDefault("year", "")));
-                if (metadata.Synopsis.Length == 0 && metadata.Year is null) metadata = null;
+                artwork = attrs.Count == 0 ? "" : ArtworkAddress.FromAttributes(attrs, artworkBase) ?? "";
+                var synopsis = attrs.GetValueOrDefault("tvg-description", attrs.GetValueOrDefault("description", ""));
+                var year = attrs.GetValueOrDefault("tvg-year", attrs.GetValueOrDefault("year", ""));
+                metadata = synopsis.Length == 0 && year.Length == 0 ? null : ContentMetadata.FromSource(synopsis, year);
+                if (metadata is { Synopsis.Length: 0, Year: null }) metadata = null;
+                // Um cabeçalho incomum não deve manter um dicionário grande pelo restante da importação.
+                if (attrs.Count > 128) attrs = new(StringComparer.OrdinalIgnoreCase);
+                else attrs.Clear();
             }
             else if (line.StartsWith("#EXTGRP:")) group = line[8..].Trim();
             else if (line.Length > 0 && line[0] != '#' && name != null)

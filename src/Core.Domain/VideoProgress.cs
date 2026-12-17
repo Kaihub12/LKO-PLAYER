@@ -33,23 +33,27 @@ public static class VodPolicy
     }
 }
 
-// Uma instância por vídeo. Só substituir o ponto salvo depois de o player confirmar o salto.
-public sealed class VideoSession(PlaybackProgress? saved)
+// Uma instância por vídeo. O ponto salvo sobrevive enquanto o salto está em trânsito.
+public sealed class VideoSession(PlaybackProgress? saved, TimeProvider? timeProvider = null)
 {
     bool _restore = saved is not null;
     long? _seekTarget;
+    readonly TimeProvider _clock = timeProvider ?? TimeProvider.System;
+    (long Since, long First, long Last)? _missedSeek;
     public PlaybackProgress? Checkpoint { get; private set; } = saved;
 
     public void Reconnect()
     {
         _restore = Checkpoint is not null;
         _seekTarget = null;
+        _missedSeek = null;
     }
 
     public void SeekRequested(long target)
     {
         _restore = false;
         _seekTarget = target;
+        _missedSeek = null;
     }
 
     public long? Observe(long position, long duration, bool seekable)
@@ -67,7 +71,22 @@ public sealed class VideoSession(PlaybackProgress? saved)
             }
         }
 
-        if (_seekTarget is long target && Math.Abs(position - target) > 3000) return null;
+        if (_seekTarget is long target && Math.Abs(position - target) > 3000)
+        {
+            // Alguns demuxers ignoram o salto ou param num quadro-chave fora da margem.
+            // Aceitar a posição real só se o vídeo avançou, não por tempo em pausa/buffer.
+            var now = _clock.GetTimestamp();
+            if (_missedSeek is not { } sample || position < sample.Last)
+            {
+                _missedSeek = (now, position, position);
+                return null;
+            }
+            _missedSeek = (sample.Since, sample.First, position);
+            if (position == sample.Last || position - sample.First < 3000 ||
+                _clock.GetElapsedTime(sample.Since, now) < TimeSpan.FromSeconds(10) ||
+                !WorthSaving(position, duration)) return null;
+        }
+        _missedSeek = null;
         _seekTarget = null;
         Checkpoint = WorthSaving(position, duration) ? new(position, duration) : null;
         return null;

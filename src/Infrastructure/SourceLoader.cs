@@ -98,12 +98,25 @@ public static class SourceLoader
                 int end = newline < 0 ? read : newline;
                 if (line.Length + end - pos > MaxLineBytes)
                     throw new FormatException("Uma linha da lista excede 1 MiB.");
-                line.Write(buffer, pos, end - pos);
+                int start = pos, count = end - pos;
                 pos = newline < 0 ? read : end + 1;
-                if (newline < 0) continue;
-                yield return Decode(line, first);
+                if (newline < 0)
+                {
+                    line.Write(buffer, start, count);
+                    continue;
+                }
+                if (line.Length == 0)
+                {
+                    // Linha inteira no mesmo bloco: decodificar sem copiá-la para o acumulador.
+                    yield return Decode(buffer, start, count, first);
+                }
+                else
+                {
+                    line.Write(buffer, start, count);
+                    yield return Decode(line.GetBuffer(), 0, (int)line.Length, first);
+                    line.SetLength(0);
+                }
                 first = false;
-                line.SetLength(0);
             }
             if (progress is not null && Environment.TickCount64 - lastReport >= 200)
             {
@@ -112,15 +125,15 @@ public static class SourceLoader
             }
         }
         ct.ThrowIfCancellationRequested();
-        if (line.Length > 0) yield return Decode(line, first);
+        if (line.Length > 0) yield return Decode(line.GetBuffer(), 0, (int)line.Length, first);
         progress?.Report(new(total, length));
     }
 
-    static string Decode(MemoryStream line, bool first)
+    static string Decode(byte[] buffer, int offset, int count, bool first)
     {
         string value;
-        try { value = Utf8.GetString(line.GetBuffer(), 0, (int)line.Length); }
-        catch (DecoderFallbackException) { value = Encoding.Latin1.GetString(line.GetBuffer(), 0, (int)line.Length); }
+        try { value = Utf8.GetString(buffer, offset, count); }
+        catch (DecoderFallbackException) { value = Encoding.Latin1.GetString(buffer, offset, count); }
         return first ? value.TrimStart('\uFEFF') : value;
     }
 }

@@ -329,7 +329,11 @@ public partial class ChannelStore
                     ? ChannelSelect.Replace("FROM channels c", "FROM history h CROSS JOIN channels c ON c.key=h.key")
                     : ChannelSelect;
             sql = select + (recents && favorites ? " JOIN history h ON h.key=c.key" : "") + " WHERE 1=1";
-            if (words.Length > 0) sql += " AND c.id IN (SELECT rowid FROM search WHERE search MATCH $p0)";
+            // Consultar channels_key pela chave da prateleira e só depois testar a
+            // pertinência no conjunto FTS. O + unário impede que o SQLite tente
+            // uma busca (key,rowid) para cada par chave × ocorrência. c.id e o
+            // rowid do FTS são inteiros: a pertinência e a ordenação não mudam.
+            if (words.Length > 0) sql += " AND +c.id IN (SELECT rowid FROM search WHERE search MATCH $p0)";
             if (group.Length > 0) sql += " AND c.grp=$p1";
             if (favorites) sql += " AND f.key IS NOT NULL";
             if (kind is not null) sql += " AND c.media_kind=$p3";

@@ -278,7 +278,7 @@ public static partial class XtreamApiSource
         List<Channel> rows = [];
         using var details = await Document(http,access.Api("get_series_info",seriesId),DetailLimit,ct).ConfigureAwait(false);
         var root = details.RootElement;
-        if (!root.TryGetProperty("episodes",out var seasons) ||
+        if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("episodes",out var seasons) ||
             seasons.ValueKind is not (JsonValueKind.Object or JsonValueKind.Array))
             throw new FormatException("Episódios ausentes na resposta Xtream.");
         if (IdConflicts(root,"series_id",seriesId))
@@ -291,26 +291,23 @@ public static partial class XtreamApiSource
             var more = Metadata(info);
             metadata = new(more.Synopsis.Length > 0 ? more.Synopsis : metadata.Synopsis,more.Year ?? metadata.Year);
         }
-        foreach (var (seasonKey,episodes) in Seasons(seasons))
+        foreach (var (seasonKey,episode) in EnumerateEpisodes(seasons))
         {
-            if (episodes.ValueKind != JsonValueKind.Array)
-                throw new FormatException("Temporada inválida na resposta Xtream.");
-            foreach (var episode in episodes.EnumerateArray())
-            {
-                ct.ThrowIfCancellationRequested();
-                var id = Id(episode,"id");
-                var seasonValue = Field(episode,"season");
-                if (seasonValue.Length == 0) seasonValue = seasonKey;
-                if (!int.TryParse(seasonValue,NumberStyles.None,CultureInfo.InvariantCulture,out int season) ||
-                    season is < 0 or > 999 ||
-                    !int.TryParse(Field(episode,"episode_num"),NumberStyles.None,CultureInfo.InvariantCulture,out int number) ||
-                    number is < 1 or > 9999)
-                    throw new FormatException("Numeração de episódio inválida na resposta Xtream.");
-                var episodeTitle = Text(episode,"title");
-                var name = $"{title} S{season:D2}E{number:D2}" + (episodeTitle.Length == 0 ? "" : " · " + episodeTitle);
-                rows.Add(new Channel($"xtream|series|{id}",name,group,access.Media("series",id,Extension(episode)),
-                    "",MediaKind.Series,artwork,metadata));
-            }
+            ct.ThrowIfCancellationRequested();
+            if (IdConflicts(episode,"series_id",seriesId))
+                throw new FormatException("Identidade da série divergente.");
+            var id = Id(episode,"id");
+            var seasonValue = Field(episode,"season");
+            if (seasonValue.Length == 0) seasonValue = seasonKey;
+            if (!int.TryParse(seasonValue,NumberStyles.None,CultureInfo.InvariantCulture,out int season) ||
+                season is < 0 or > 999 ||
+                !int.TryParse(Field(episode,"episode_num"),NumberStyles.None,CultureInfo.InvariantCulture,out int number) ||
+                number is < 1 or > 9999)
+                throw new FormatException("Numeração de episódio inválida na resposta Xtream.");
+            var episodeTitle = Text(episode,"title");
+            var name = $"{title} S{season:D2}E{number:D2}" + (episodeTitle.Length == 0 ? "" : " · " + episodeTitle);
+            rows.Add(new Channel($"xtream|series|{id}",name,group,access.Media("series",id,Extension(episode)),
+                "",MediaKind.Series,artwork,metadata));
         }
         return rows;
     }
@@ -320,15 +317,28 @@ public static partial class XtreamApiSource
         Text(item,"category_name") is { Length: > 0 } name ? name : fallback;
     static FormatException TooMany() => new("A lista excede 2 milhões de itens.");
 
-    static IEnumerable<(string Key, JsonElement Episodes)> Seasons(JsonElement seasons)
+    // Aceita mapa por temporada, listas agrupadas e episódios planos com temporada
+    // explícita. Nunca deduz a numeração pela posição na resposta.
+    static IEnumerable<(string SeasonKey, JsonElement Episode)> EnumerateEpisodes(JsonElement seasons)
     {
         if (seasons.ValueKind == JsonValueKind.Object)
         {
-            foreach (var property in seasons.EnumerateObject()) yield return (property.Name,property.Value);
+            foreach (var property in seasons.EnumerateObject())
+            {
+                if (property.Value.ValueKind != JsonValueKind.Array)
+                    throw new FormatException("Temporada inválida na resposta Xtream.");
+                foreach (var episode in property.Value.EnumerateArray()) yield return (property.Name,episode);
+            }
+            yield break;
         }
-        else
+        foreach (var entry in seasons.EnumerateArray())
         {
-            foreach (var value in seasons.EnumerateArray()) yield return ("",value);
+            if (entry.ValueKind == JsonValueKind.Object) yield return ("",entry);
+            else if (entry.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var episode in entry.EnumerateArray()) yield return ("",episode);
+            }
+            else throw new FormatException("Temporada inválida na resposta Xtream.");
         }
     }
 

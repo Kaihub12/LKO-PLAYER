@@ -72,6 +72,70 @@ public class VideoSessionTests
         Assert.Null(session.Checkpoint);
     }
 
+    sealed class ManualClock : TimeProvider
+    {
+        long _now;
+        public override long TimestampFrequency => 1000;
+        public override long GetTimestamp() => _now;
+        public void Advance(long milliseconds) => _now += milliseconds;
+    }
+
+    [Fact]
+    public void Retomada_ignorada_volta_a_gravar_onde_a_reproducao_realmente_avancou()
+    {
+        var clock = new ManualClock();
+        var saved = new PlaybackProgress(90000, 180000);
+        var session = new VideoSession(saved, clock);
+        Assert.Equal(90000, session.Observe(0, 180000, true));
+        Assert.Null(session.Observe(300, 180000, true));
+        clock.Advance(9999);
+        Assert.Null(session.Observe(6200, 180000, true));
+        Assert.Equal(saved, session.Checkpoint);
+        clock.Advance(1);
+        Assert.Null(session.Observe(7100, 180000, true));
+        Assert.Equal(new PlaybackProgress(7100, 180000), session.Checkpoint);
+        session.Reconnect();
+        Assert.Equal(7100, session.Observe(0, 180000, true));
+    }
+
+    [Fact]
+    public void Salto_em_buffer_ou_pausa_nao_grava_o_quadro_parado_e_novo_salto_reinicia_a_guarda()
+    {
+        var clock = new ManualClock();
+        var saved = new PlaybackProgress(40000, 180000);
+        var session = new VideoSession(saved, clock);
+        session.SeekRequested(110000);
+        session.Observe(40000, 180000, true);
+        clock.Advance(1000);
+        session.Observe(45000, 180000, true);
+        clock.Advance(60000);
+        session.Observe(45000, 180000, true);
+        Assert.Equal(saved, session.Checkpoint);
+        session.SeekRequested(75000);
+        session.Observe(46000, 180000, true);
+        clock.Advance(1000);
+        session.Observe(51000, 180000, true);
+        Assert.Equal(saved, session.Checkpoint);
+        session.Observe(74800, 180000, true);
+        Assert.Equal(new PlaybackProgress(74800, 180000), session.Checkpoint);
+    }
+
+    [Fact]
+    public void Salto_para_tras_em_quadro_chave_inicia_nova_janela_sem_apagar_a_marca()
+    {
+        var clock = new ManualClock();
+        var saved = new PlaybackProgress(90000, 180000);
+        var session = new VideoSession(saved, clock);
+        session.SeekRequested(35000);
+        session.Observe(90000, 180000, true);
+        clock.Advance(12000);
+        session.Observe(24000, 180000, true);
+        Assert.Equal(saved, session.Checkpoint);
+        clock.Advance(10000);
+        session.Observe(28000, 180000, true);
+        Assert.Equal(new PlaybackProgress(28000, 180000), session.Checkpoint);
+    }
+
     [Fact]
     public void Nao_salva_inicio_fim_ou_midia_sem_suporte_a_saltos()
     {

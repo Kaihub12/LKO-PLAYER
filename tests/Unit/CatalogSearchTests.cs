@@ -82,4 +82,28 @@ public sealed class CatalogSearchTests : IDisposable
         Assert.Equal(new[]{"a", "b", "z"}, _store.Search("", "Filmes", false, 3, alphabetical: true, kind: MediaKind.Movie).Select(x => x.Key));
     }
 
+
+    [Fact]
+    public void Prefixo_em_favoritos_e_historico_preserva_duplicatas_filtros_e_ordens()
+    {
+        _store.Replace([
+            new("a", "Estação Z", "Filmes", "https://example.invalid/movie/a", Kind: MediaKind.Movie),
+            new("dup", "Estação B", "Filmes", "https://example.invalid/movie/b", Kind: MediaKind.Movie),
+            new("dup", "Estação A", "Filmes", "https://example.invalid/movie/c", Kind: MediaKind.Movie),
+            new("tv", "Estação TV", "TV", "https://example.invalid/live/d", Kind: MediaKind.Live),
+            new("fora", "Outro nome", "Filmes", "https://example.invalid/movie/e", Kind: MediaKind.Movie)
+        ]);
+        foreach (var key in new[] { "dup", "fora", "tv", "removido" }) _store.ToggleFavorite(key);
+        foreach (var key in new[] { "dup", "a", "fora", "removido" }) _store.RecordPlayed(key);
+
+        Assert.Equal(new[] { "Estação B", "Estação A", "Estação TV" },
+            _store.Search("est", "", true, 12).Select(r => r.Name));
+        Assert.Equal(new[] { "Estação Z", "Estação B", "Estação A" },
+            _store.Search("est", "", false, 12, recents: true).Select(r => r.Name));
+        var second = Assert.Single(_store.Search("est", "Filmes", true, 1,
+            recents: true, alphabetical: true, kind: MediaKind.Movie, offset: 1));
+        Assert.Equal("Estação B", second.Name);
+        Assert.True(second.Favorite);
+        Assert.Empty(_store.Search("est", "TV", true, 12, recents: true));
+    }
 }
