@@ -20,7 +20,9 @@ Auditoria em 15/12/2026. Escopo normativo: ROADMAP.md. Nenhum percentual de prod
 | Distribuição | ZIP oficial, SHA-256, instalação x64, rollback com fixtures | Assinatura digital; rollback de binários reais, atalho e atualização em máquina de teste |
 | Aceite real | runner Windows e galeria em larguras lógicas 720/910/1366 DIP | Windows 10/11 reais, 1366×768, DPI 100/125/150/200%, teclado, sessão contínua 8h e trocas repetidas |
 
-## Casos exigidos para o plano vigente (pendentes)
+## Casos do plano vigente e cobertura parcial na 0.41.0
+
+A 0.41.0 acrescenta regressões sintéticas de resposta parcial Xtream, funções das imagens e persistência, retomada por identidade reparo pontual de imagens sem reimportar e guia XMLTV. Há teste automatizado WPF para voltar dos detalhes à galeria e verificar o atalho de retomada. O benchmark mede as consultas ao catálogo local, não a interface. A execução desses cenários no Windows depende da CI; o aceite manual de todos os casos abaixo segue pendente.
 
 A [CI da 0.40.0](https://github.com/Kaihub12/LKO-PLAYER/actions/runs/50147648017) e a [publicação do ZIP](https://github.com/Kaihub12/LKO-PLAYER/releases/tag/v0.40.0) foram verificadas. Isso não aprova os novos casos do [roadmap](../ROADMAP.md), nem substitui Windows real.
 

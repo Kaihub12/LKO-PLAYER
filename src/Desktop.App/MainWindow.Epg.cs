@@ -43,9 +43,10 @@ public partial class MainWindow
         {
             var lookup = await Task.Run(() => store.LookupEpg(row.TvgId,row.Name,DateTimeOffset.UtcNow));
             if (seq != _playbackEpgSequence || !IsLoaded || !IsWatching || !ReferenceEquals(store,_store)) return;
-            PlaybackEpgText.Text = lookup.Match.Status == EpgMatchStatus.Matched ?
+            PlaybackEpgText.Text = !lookup.HasGuide ? "Nenhum guia nesta lista. Use Importar EPG para adicionar um XMLTV." :
+                lookup.Match.Status == EpgMatchStatus.Matched ?
                 "Agora: " + EpgTitles(lookup.Schedule.Current) + "\nA seguir: " + EpgTitles(lookup.Schedule.Next) :
-                lookup.Match.Status == EpgMatchStatus.Ambiguous ? "Associação EPG ambígua." : "Sem programação vinculada.";
+                lookup.Match.Status == EpgMatchStatus.Ambiguous ? "Mais de uma associação no guia. Confira os identificadores do XMLTV." : "Canal sem correspondência no guia. Confira o identificador ou nome no XMLTV.";
         }
         catch (Exception) { if (seq == _playbackEpgSequence) PlaybackEpgText.Text = "Programação indisponível."; }
         finally { if (seq == _playbackEpgSequence) _playbackEpgBusy = false; }
@@ -108,7 +109,7 @@ public partial class MainWindow
         catch (Exception error)
         {
             if (IsLoaded && ReferenceEquals(store, _store) && manual)
-                Status.Text = EpgSourceLoader.Describe(error) + " O guia anterior foi preservado.";
+                Status.Text = EpgSourceLoader.Describe(error) + " O guia não foi substituído; a lista de canais não mudou.";
         }
         finally
         {
@@ -178,7 +179,7 @@ public partial class MainWindow
         catch (Exception error)
         {
             if (IsLoaded && ReferenceEquals(store, _store))
-                Status.Text = EpgSourceLoader.Describe(error) + " O guia anterior foi preservado.";
+                Status.Text = EpgSourceLoader.Describe(error) + " O guia não foi substituído; a lista de canais não mudou.";
         }
         finally
         {

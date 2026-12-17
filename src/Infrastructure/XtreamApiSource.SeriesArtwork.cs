@@ -35,6 +35,17 @@ public static partial class XtreamApiSource
         }
     }
 
+    static readonly string[] EpisodeImageFields=["movie_image","thumbnail"];
+    static EpisodeVisuals? ReadEpisodeVisuals(string seriesId,System.Text.Json.JsonElement episode,string episodeId,
+        string backdrop,Uri endpoint)
+    {
+        string thumbnail="";
+        if(episode.TryGetProperty("info",out var info) &&
+            !IdConflicts(info,"series_id",seriesId) && !IdConflicts(info,"episode_id",episodeId))
+            thumbnail=Artwork(info,endpoint,EpisodeImageFields);
+        return thumbnail.Length==0 && backdrop.Length==0 ? null : new(seriesId,backdrop,thumbnail);
+    }
+
     static readonly SemaphoreSlim SeriesDetailArtworkSlots=new(2,2);
 
     internal static async Task<string[]> FetchSeriesArtworkAlternativesAsync(string source,string seriesId,bool allowHttp,

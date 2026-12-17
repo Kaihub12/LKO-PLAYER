@@ -26,7 +26,7 @@ public static class EpgSourceLoader
     public static async Task<EpgGuide> LoadUrlAsync(string source, HttpClient http,
         CancellationToken token = default, int maxBytes = MaxBytes) =>
         (await FetchAsync(source, null, http, token, maxBytes).ConfigureAwait(false)).Guide
-        ?? throw new FormatException("Resposta sem guia para importação inicial.");
+        ?? throw EpgGuideProblems.Error(EpgGuideProblem.Protocol);
 
     public static Task<EpgFetch> FetchAsync(string source, EpgValidators? validators,
         CancellationToken token = default) => FetchAsync(source, validators, Http, token);
@@ -35,7 +35,7 @@ public static class EpgSourceLoader
         HttpClient http, CancellationToken token = default, int maxBytes = MaxBytes)
     {
         ValidateLimit(maxBytes);
-        if (!IsRemote(source)) throw new FormatException("Use um endereço HTTP ou HTTPS válido, sem usuário/senha embutidos ou fragmento.");
+        if (!IsRemote(source)) throw EpgGuideProblems.Error(EpgGuideProblem.Address);
         var uri = new Uri(source);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
         timeout.CancelAfter(TimeSpan.FromSeconds(30));
@@ -65,21 +65,21 @@ public static class EpgSourceLoader
                 if (redirects == 5 || response.Headers.Location is not Uri location
                     || !Uri.TryCreate(uri, location, out var next) || !IsRemote(next.AbsoluteUri)
                     || (uri.Scheme == "https" && next.Scheme != "https"))
-                    throw new FormatException("Redirecionamento do guia inválido ou inseguro.");
+                    throw EpgGuideProblems.Error(EpgGuideProblem.Redirect);
                 uri = next;
                 continue;
             }
             if (response.StatusCode == HttpStatusCode.NotModified)
             {
-                if (!conditional) throw new FormatException("Resposta 304 sem validação prévia.");
+                if (!conditional) throw EpgGuideProblems.Error(EpgGuideProblem.Protocol);
                 return new(null, validators!);
             }
             response.EnsureSuccessStatusCode();
             if (response.Content.Headers.ContentLength > maxBytes)
-                throw new FormatException("O guia excede o limite de download.");
+                throw EpgGuideProblems.Error(EpgGuideProblem.InputLimit);
             if (response.Content.Headers.ContentEncoding.Any(e => !e.Equals("gzip", StringComparison.OrdinalIgnoreCase)
                     && !e.Equals("identity", StringComparison.OrdinalIgnoreCase)))
-                throw new FormatException("Codificação de conteúdo do guia não suportada.");
+                throw EpgGuideProblems.Error(EpgGuideProblem.Encoding);
             await using var input = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
             using var data = await ReadBoundedAsync(input, maxBytes, timeout.Token).ConfigureAwait(false);
             var guide = await Task.Run(() => Parse(data, token), token).ConfigureAwait(false);
@@ -94,7 +94,7 @@ public static class EpgSourceLoader
         token.ThrowIfCancellationRequested();
         await using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
             bufferSize: 81920, useAsync: true);
-        if (input.Length > MaxBytes) throw new FormatException("Arquivo acima do limite de 50 MB.");
+        if (input.Length > MaxBytes) throw EpgGuideProblems.Error(EpgGuideProblem.InputLimit);
         using var data = await ReadBoundedAsync(input, MaxBytes, token).ConfigureAwait(false);
         return await Task.Run(() => Parse(data, token), token).ConfigureAwait(false);
     }
@@ -113,7 +113,7 @@ public static class EpgSourceLoader
             int count;
             while ((count = await input.ReadAsync(buffer.AsMemory(), token).ConfigureAwait(false)) > 0)
             {
-                if (data.Length + count > maxBytes) throw new FormatException("O guia excede o limite de leitura.");
+                if (data.Length + count > maxBytes) throw EpgGuideProblems.Error(EpgGuideProblem.InputLimit);
                 data.Write(buffer, 0, count);
             }
             token.ThrowIfCancellationRequested();
@@ -135,18 +135,22 @@ public static class EpgSourceLoader
         return XmlTvParser.Parse(data, gzip: first == 0x1f && second == 0x8b, cancellationToken: token);
     }
 
-    public static string Describe(Exception error) => error switch
+    public static string Describe(Exception error) => EpgGuideProblems.KnownMessage(error) ?? (error switch
     {
-        HttpRequestException { StatusCode: HttpStatusCode.Unauthorized } => "Autenticação recusada pelo servidor do guia.",
-        HttpRequestException { StatusCode: HttpStatusCode.Forbidden } => "Acesso ao guia negado pelo servidor.",
+        HttpRequestException { StatusCode: HttpStatusCode.Unauthorized } => "Autenticação recusada pelo servidor do guia. Confira a autorização da fonte XMLTV.",
+        HttpRequestException { StatusCode: HttpStatusCode.Forbidden } => "Acesso ao guia negado pelo servidor. Confira a autorização da fonte XMLTV.",
         HttpRequestException { StatusCode: HttpStatusCode.NotFound } => "Guia não encontrado. Confira o endereço.",
-        HttpRequestException => "Falha na conexão ou resposta do servidor do guia.",
+        HttpRequestException { StatusCode: HttpStatusCode.TooManyRequests } => "A fonte limitou as consultas ao guia. Aguarde antes de atualizar o EPG novamente.",
+        HttpRequestException { StatusCode: { } code } when (int)code >= 500 => "O servidor do guia informou uma falha. Tente atualizar apenas o EPG mais tarde.",
+        HttpRequestException => "Não foi possível obter o guia pela rede. Confira a conexão e o endereço XMLTV.",
         OperationCanceledException => "Tempo de download do guia esgotado.",
-        UnauthorizedAccessException => "Sem permissão para ler o arquivo.",
+        FileNotFoundException or DirectoryNotFoundException => "Arquivo do guia não encontrado. Selecione novamente o XMLTV local.",
+        UnauthorizedAccessException => "Sem permissão para ler o arquivo do guia. Selecione um XMLTV acessível.",
         IOException => "Falha de leitura do guia.",
-        FormatException => "Guia inválido, redirecionamento não permitido, limite excedido ou datas fora do período.",
-        _ => "Não foi possível salvar o guia."
-    };
+        FormatException => "Não foi possível validar os dados do guia. Confira a fonte XMLTV.",
+        Microsoft.Data.Sqlite.SqliteException => "Falha no armazenamento local do guia. Verifique o espaço disponível e tente novamente.",
+        _ => "Não foi possível concluir a atualização do guia."
+    });
 }
 
 // Não usar ToString de record para objetos que podem conter endereços de provedores.

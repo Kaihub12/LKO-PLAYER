@@ -158,8 +158,10 @@ static partial class Program
                 if (gallery.IsVisible || query.Text.Length != 0)
                     throw new InvalidOperationException("Consulta anterior reabriu a galeria.");
                 Console.WriteLine("Galeria WPF preenchida: filmes, séries, paginação, tamanhos lógicos 720/910/1366 e retorno ao início aprovados.");
+                await CheckGalleryReturn(window);
                 await CheckMiniPlayer(window);
                 await CheckCacheOnlySeries(window,fixtureTraffic);
+                await CheckSeriesResume(window,library.Open(2));
                 window.Close();
                 app.Shutdown(0);
             }

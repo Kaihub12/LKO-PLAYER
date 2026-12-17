@@ -100,7 +100,7 @@ public static class XmlTvParser
                 IgnoreProcessingInstructions = true
             });
             if (reader.MoveToContent() != XmlNodeType.Element || reader.Name != "tv" || reader.NamespaceURI != "")
-                throw new FormatException("O arquivo não contém uma raiz XMLTV válida.");
+                throw EpgGuideProblems.Error(EpgGuideProblem.Xml);
             List<EpgChannel> channels = [];
             List<EpgProgramme> programmes = [];
             int skipped = 0, entries = 0;
@@ -109,7 +109,7 @@ public static class XmlTvParser
                 cancellationToken.ThrowIfCancellationRequested();
                 if (reader.NodeType != XmlNodeType.Element || reader.Depth != 1 || reader.NamespaceURI != "" ||
                     reader.Name is not ("channel" or "programme")) continue;
-                if (++entries > maxEntries) throw new FormatException("O guia excede o limite de registros.");
+                if (++entries > maxEntries) throw EpgGuideProblems.Error(EpgGuideProblem.EntryLimit);
                 using var subtree = reader.ReadSubtree();
                 var node = XElement.Load(subtree);
                 if (node.Name.LocalName == "channel")
@@ -136,8 +136,8 @@ public static class XmlTvParser
             skipped += programmes.RemoveAll(p => !known.Contains(p.ChannelId));
             return new(channels, programmes, skipped);
         }
-        catch (XmlException) { throw new FormatException("XMLTV inválido ou acima do limite de expansão."); }
-        catch (InvalidDataException) { throw new FormatException("Arquivo XMLTV compactado inválido."); }
+        catch (XmlException) { throw EpgGuideProblems.Error(EpgGuideProblem.Xml); }
+        catch (InvalidDataException) { throw EpgGuideProblems.Error(EpgGuideProblem.Compressed); }
     }
 
     static string Field(string? value)

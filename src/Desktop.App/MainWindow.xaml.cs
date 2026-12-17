@@ -320,7 +320,7 @@ public partial class MainWindow : Window
     }
 
     // A consulta roda fora da thread da interface. Só o resultado mais recente é exibido.
-    async void Refresh()
+    async void Refresh(DetailOrigin? bookmark = null)
     {
         if (!_ready) return;
         var restore = _restoreOffset;
@@ -414,7 +414,12 @@ public partial class MainWindow : Window
             EmptyAction.Tag = import ? "import" : "all";
         }
         catch (Exception) { if (seq == _seq) Results.Text = "Não foi possível buscar os conteúdos."; }
-        finally { if (ReferenceEquals(_searchCancellation, search)) _searchCancellation = null; }
+        finally
+        {
+            if (ReferenceEquals(_searchCancellation, search)) _searchCancellation = null;
+            if (bookmark is not null && seq == _seq)
+                _ = Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle, new Action(() => RestoreDetailOrigin(bookmark, seq)));
+        }
     }
 
     void OnBrowseSeriesMatches(object sender, RoutedEventArgs e)

@@ -35,6 +35,14 @@ public partial class ChannelStore
                 PRIMARY KEY(series_title,grp)
             );
             """);
+        // Colunas opcionais: snapshots antigos seguem legíveis e migram na abertura local.
+        HashSet<string> cols = new(StringComparer.OrdinalIgnoreCase);
+        using (var cmd = Cmd(db, "PRAGMA table_info(series_episodes)"))
+        using (var reader = cmd.ExecuteReader())
+            while (reader.Read()) cols.Add(reader.GetString(1));
+        if (!cols.Contains("visual_series_id")) Exec(db,"ALTER TABLE series_episodes ADD COLUMN visual_series_id TEXT");
+        if (!cols.Contains("backdrop")) Exec(db,"ALTER TABLE series_episodes ADD COLUMN backdrop BLOB");
+        if (!cols.Contains("thumbnail")) Exec(db,"ALTER TABLE series_episodes ADD COLUMN thumbnail BLOB");
         if (Convert.ToInt64(Scalar(db, "PRAGMA user_version")) < 6)
         {
             List<(long Id, string Name)> rows = [];

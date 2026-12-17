@@ -68,8 +68,10 @@ public partial class ChannelStore
         using var db = Open();
         using var registration = InterruptOnCancellation(db, ct);
         const string pending = """
-            SELECT series_id,generation FROM deferred_series
+            SELECT series_id,generation FROM deferred_series d
             WHERE done=0 AND EXISTS(SELECT 1 FROM catalog_source WHERE id=1)
+              AND NOT EXISTS(SELECT 1 FROM deferred_series other
+                  WHERE other.title=d.title AND other.grp=d.grp AND other.series_id<>d.series_id)
             """;
         var sql = pending;
         var normalized = EpgGuide.NormalizeName(search);
@@ -219,7 +221,9 @@ public partial class ChannelStore
         }
         try
         {
-            var episodes=await XtreamApiSource.FetchSeriesEpisodesAsync(source,job.Id,title,group,artwork,metadata,ct,client).ConfigureAwait(false);
+            bool partial=false;
+            var episodes=await XtreamApiSource.FetchSeriesEpisodesAsync(source,job.Id,title,group,artwork,metadata,ct,client,
+                () => partial=true).ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
             using var db=Open();
             using var tx=db.BeginTransaction();
@@ -247,7 +251,10 @@ public partial class ChannelStore
                 InsertChannel(insert,episode,++id,row,cache);
             }
             Exec(db,"INSERT INTO search(rowid,name,grp) SELECT id,name,grp FROM channels WHERE id>$p0",before);
-            Exec(db,"UPDATE deferred_series SET done=1,retry_at=0 WHERE series_id=$p0 AND generation=$p1",job.Id,job.Generation);
+            // 0: pendente; 1: completo; 2: resposta parcial já aplicada.
+            // O índice/status preexistente comporta o terceiro valor sem migração;
+            // não deixar um item permanentemente incompleto ocupar a fila automática.
+            Exec(db,"UPDATE deferred_series SET done=$p2,retry_at=0 WHERE series_id=$p0 AND generation=$p1",job.Id,job.Generation,partial ? 2 : 1);
             ct.ThrowIfCancellationRequested();
             tx.Commit();
         }

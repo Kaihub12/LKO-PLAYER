@@ -86,14 +86,17 @@ public static partial class XtreamApiSource
     static string Id(JsonElement item,string name)
     {
         var id = Field(item,name);
-        if (id.Length is < 1 or > 19 || !id.All(char.IsAsciiDigit))
+        if (!ValidId(id))
             throw new FormatException("Identificador inválido na resposta Xtream.");
         return id;
     }
+    static bool ValidId(string id) => id.Length is >= 1 and <= 19 && id.All(char.IsAsciiDigit);
+    static bool ValidExtension(string ext) => ext.Length is >= 1 and <= 8 && ext.All(char.IsAsciiLetterOrDigit);
+
     static string Extension(JsonElement item)
     {
         var ext = Field(item,"container_extension").ToLowerInvariant();
-        if (ext.Length is < 1 or > 8 || !ext.All(char.IsAsciiLetterOrDigit))
+        if (!ValidExtension(ext))
             throw new FormatException("Formato de mídia ausente ou inválido na resposta Xtream.");
         return ext;
     }
@@ -262,19 +265,23 @@ public static partial class XtreamApiSource
         JsonElement item,string title,string group,CancellationToken ct)
     {
         return await ReadSeriesEpisodesCore(http,access,Id(item,"series_id"),title,group,
-            Artwork(item,access.Endpoint,SeriesArtwork),Metadata(item),ct).ConfigureAwait(false);
+            Artwork(item,access.Endpoint,SeriesArtwork),Metadata(item),ct,
+            // Sem fonte lembrada, a importação substitui a biblioteca inteira.
+            // Uma resposta parcial não deve autorizar a remoção dos dados antigos.
+            () => throw new FormatException("Lista de episódios incompleta. A importação integral não foi aplicada.")).ConfigureAwait(false);
     }
 
     internal static Task<List<Channel>> FetchSeriesEpisodesAsync(string location,string seriesId,string title,string group,
-        string artwork,ContentMetadata metadata,CancellationToken ct,HttpClient? client = null)
+        string artwork,ContentMetadata metadata,CancellationToken ct,HttpClient? client = null,Action? onPartial = null)
     {
         if (seriesId.Length is < 1 or > 19 || !seriesId.All(char.IsAsciiDigit)) throw new FormatException("Identificador inválido.");
-        return ReadSeriesEpisodesCore(client ?? Http,new Access(location),seriesId,title,group,artwork,metadata,ct);
+        return ReadSeriesEpisodesCore(client ?? Http,new Access(location),seriesId,title,group,artwork,metadata,ct,onPartial);
     }
 
     static async Task<List<Channel>> ReadSeriesEpisodesCore(HttpClient http,Access access,string seriesId,
-        string title,string group,string artwork,ContentMetadata metadata,CancellationToken ct)
+        string title,string group,string artwork,ContentMetadata metadata,CancellationToken ct,Action? onPartial)
     {
+        bool partial = false;
         List<Channel> rows = [];
         var episodeIds = new Dictionary<string,(int Season,int Number,string Extension)>(StringComparer.Ordinal);
         using var details = await Document(http,access.Api("get_series_info",seriesId),DetailLimit,ct).ConfigureAwait(false);
@@ -284,11 +291,13 @@ public static partial class XtreamApiSource
             throw new FormatException("Episódios ausentes na resposta Xtream.");
         if (IdConflicts(root,"series_id",seriesId))
             throw new FormatException("Identidade da série divergente.");
+        string backdrop = "";
         if (root.TryGetProperty("info",out var info))
         {
             if (IdConflicts(info,"series_id",seriesId))
                 throw new FormatException("Identidade da série divergente.");
             if (Artwork(info,access.Endpoint,SeriesArtwork) is { Length: > 0 } cover) artwork = cover;
+            backdrop = Artwork(info,access.Endpoint,"backdrop_path");
             var more = Metadata(info);
             metadata = new(more.Synopsis.Length > 0 ? more.Synopsis : metadata.Synopsis,more.Year ?? metadata.Year);
         }
@@ -297,15 +306,28 @@ public static partial class XtreamApiSource
             ct.ThrowIfCancellationRequested();
             if (IdConflicts(episode,"series_id",seriesId))
                 throw new FormatException("Identidade da série divergente.");
-            var id = Id(episode,"id");
+            if (episode.ValueKind == JsonValueKind.Object &&
+                episode.TryGetProperty("info",out var episodeInfo) && IdConflicts(episodeInfo,"series_id",seriesId))
+            {
+                // Metadados do episódio também podem denunciar associação a outra série.
+                // Não oferecer esse item para reprodução, mesmo que o ID e formato sejam válidos.
+                partial = true;
+                continue;
+            }
+            var id = Field(episode,"id");
+            var extension = Field(episode,"container_extension").ToLowerInvariant();
             var seasonValue = Field(episode,"season");
             if (seasonValue.Length == 0) seasonValue = seasonKey;
-            if (!int.TryParse(seasonValue,NumberStyles.None,CultureInfo.InvariantCulture,out int season) ||
+            if (!ValidId(id) || !ValidExtension(extension) || !int.TryParse(seasonValue,NumberStyles.None,CultureInfo.InvariantCulture,out int season) ||
                 season is < 0 or > 999 ||
                 !int.TryParse(Field(episode,"episode_num"),NumberStyles.None,CultureInfo.InvariantCulture,out int number) ||
                 number is < 1 or > 9999)
-                throw new FormatException("Numeração de episódio inválida na resposta Xtream.");
-            var extension = Extension(episode);
+            {
+                // Metadados ausentes não identificam uma mídia reproduzível.
+                // Não inferir formato, temporada ou ID; continuar com os demais.
+                partial = true;
+                continue;
+            }
             var identity = (season,number,extension);
             if (!episodeIds.TryAdd(id,identity))
             {
@@ -318,7 +340,15 @@ public static partial class XtreamApiSource
             var episodeTitle = Text(episode,"title");
             var name = $"{title} S{season:D2}E{number:D2}" + (episodeTitle.Length == 0 ? "" : " · " + episodeTitle);
             rows.Add(new Channel($"xtream|series|{id}",name,group,access.Media("series",id,extension),
-                "",MediaKind.Series,artwork,metadata));
+                "",MediaKind.Series,artwork,metadata)
+            {
+                Visuals = ReadEpisodeVisuals(seriesId,episode,id,backdrop,access.Endpoint)
+            });
+        }
+        if (partial)
+        {
+            if (rows.Count == 0) throw new FormatException("Nenhum episódio com metadados válidos na resposta Xtream.");
+            onPartial?.Invoke();
         }
         return rows;
     }
@@ -346,7 +376,7 @@ public static partial class XtreamApiSource
                     // indexação. A identidade e o episódio vêm do próprio registro.
                     foreach (var episode in property.Value.EnumerateObject()) yield return (property.Name,episode.Value);
                 }
-                else throw new FormatException("Temporada inválida na resposta Xtream.");
+                else yield return (property.Name,property.Value);
             }
             yield break;
         }
@@ -357,7 +387,7 @@ public static partial class XtreamApiSource
             {
                 foreach (var episode in entry.EnumerateArray()) yield return ("",episode);
             }
-            else throw new FormatException("Temporada inválida na resposta Xtream.");
+            else yield return ("",entry);
         }
     }
 

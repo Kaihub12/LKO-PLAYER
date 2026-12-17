@@ -2,7 +2,11 @@
 
 ## Direção atual — séries, imagens e navegação
 
-A [pesquisa comparativa](docs/COMPARATIVO-PLAYERS.md) gerou uma nova [ordem de entregas](ROADMAP.md) e [casos de aceite](docs/ACCEPTANCE.md). Na 0.40.0, uma amostra controlada reproduziu três lacunas: um episódio sem extensão derrubou a resposta inteira; apenas `info.backdrop_path` não forneceu imagem utilizável; e `episode.info.movie_image` não chegou como miniatura. Esses casos não foram confirmados na lista real. As correções, o retorno a filtros/rolagem/foco e a separação dos diagnósticos estão planejados, não implementados por esta revisão. O ZIP atual não mudou.
+**0.41.0** — Primeira entrega da pesquisa: detalhes Xtream parciais não descartam episódios válidos, e homônimos ambíguos no catálogo legado não exibem temporadas misturadas. Pôster, fundo e miniatura são separados e há reparo pontual para séries nativas identificadas. Voltar dos detalhes restaura o ponto da galeria; o atalho de retomada usa o episódio salvo da mesma lista. O guia explica falhas sem apagar a programação anterior. A resposta parcial não reentra na fila automática; a ação de metadados não recupera episódios faltantes, que dependem de nova atualização da seção.
+
+A suíte integrada teve 484 testes aprovados em Linux (.NET 10.0.405), e WPF/GallerySmoke compilaram para Windows sem avisos nem erros. Ensaio sintético da jornada em 277.420 entradas: 10,28 ms p50 e 14,68 ms p95 para obter os dados do primeiro episódio a partir da busca, 64,7 MiB de pico do processo inteiro. Não mede interface, reprodução, rede, Windows nem desempenho antes/depois. O ZIP depende da CI Windows; seguem pendentes os ensaios com provedor autorizado, hardware real, áreas não cobertas pelo retorno da galeria e diagnósticos completos de reprodução e imagens.
+
+A [pesquisa comparativa](docs/COMPARATIVO-PLAYERS.md) gerou uma nova [ordem de entregas](ROADMAP.md) e [casos de aceite](docs/ACCEPTANCE.md). Na 0.40.0, uma amostra controlada reproduziu três lacunas: um episódio sem extensão derrubou a resposta inteira; apenas `info.backdrop_path` não forneceu imagem utilizável; e `episode.info.movie_image` não chegou como miniatura. Esses casos não foram confirmados na lista real. Os casos motivaram a implementação da 0.41.0; veja as lacunas e os testes acima.
 
 ## Versões entregues
 

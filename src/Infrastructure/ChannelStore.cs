@@ -211,7 +211,7 @@ public partial class ChannelStore
 
     static SqliteCommand PrepareEpisodeInsert(SqliteConnection db)
     {
-        var cmd = Cmd(db, "INSERT INTO series_episodes(channel_id,series_title,normalized_title,season,episode) VALUES($p0,$p1,$p2,$p3,$p4)", 0L, "", "", 0, 0);
+        var cmd = Cmd(db, "INSERT INTO series_episodes(channel_id,series_title,normalized_title,season,episode,visual_series_id,backdrop,thumbnail) VALUES($p0,$p1,$p2,$p3,$p4,$p5,$p6,$p7)", 0L, "", "", 0, 0, DBNull.Value, DBNull.Value, DBNull.Value);
         cmd.Prepare();
         return cmd;
     }
@@ -241,6 +241,10 @@ public partial class ChannelStore
             episode.Parameters[2].Value = EpgGuide.NormalizeName(item.Title);
             episode.Parameters[3].Value = item.Season;
             episode.Parameters[4].Value = item.Episode;
+            var visuals = ch.Visuals;
+            episode.Parameters[5].Value = visuals is null ? DBNull.Value : (object)visuals.SeriesId;
+            episode.Parameters[6].Value = ArtworkAddress.Accept(visuals?.Backdrop,true) is { } bg ? metadataCache.Protect(bg) : DBNull.Value;
+            episode.Parameters[7].Value = ArtworkAddress.Accept(visuals?.Thumbnail,true) is { } tn ? metadataCache.Protect(tn) : DBNull.Value;
             episode.ExecuteNonQuery();
         }
     }

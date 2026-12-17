@@ -112,6 +112,8 @@ public sealed class EpgSourceTests
     [InlineData(HttpStatusCode.Unauthorized, "Autenticação")]
     [InlineData(HttpStatusCode.Forbidden, "negado")]
     [InlineData(HttpStatusCode.NotFound, "não encontrado")]
+    [InlineData(HttpStatusCode.TooManyRequests, "Aguarde")]
+    [InlineData(HttpStatusCode.ServiceUnavailable, "mais tarde")]
     public async Task Erro_http_sem_expor_endereco(HttpStatusCode status, string message)
     {
         using var http = Client(_ => new HttpResponseMessage(status));
@@ -119,6 +121,42 @@ public sealed class EpgSourceTests
             EpgSourceLoader.LoadUrlAsync("https://example.test/guide?token=segredo", http));
         Assert.Contains(message, EpgSourceLoader.Describe(error));
         Assert.DoesNotContain("segredo", EpgSourceLoader.Describe(error));
+    }
+
+    [Theory]
+    [InlineData("xml", "formato")]
+    [InlineData("tamanho", "limite de leitura")]
+    [InlineData("codificacao", "Codificação")]
+    [InlineData("redirecionamento", "redirecionamento")]
+    [InlineData("304", "sem o guia")]
+    public async Task Identifica_a_etapa_exata_de_uma_falha_sem_revelar_a_resposta(string stage, string expected)
+    {
+        using var http = Client(_ =>
+        {
+            if (stage == "redirecionamento")
+                return new HttpResponseMessage(HttpStatusCode.Redirect)
+                {
+                    Headers = { Location = new Uri("http://example.test/?privado-na-resposta") }
+                };
+            if (stage == "304") return new HttpResponseMessage(HttpStatusCode.NotModified);
+            var response = Body(stage == "tamanho" ? new byte[129] : Encoding.UTF8.GetBytes("<privado-na-resposta/>"));
+            if (stage == "codificacao") response.Content.Headers.ContentEncoding.Add("br");
+            return response;
+        });
+        var error = await Assert.ThrowsAsync<FormatException>(() =>
+            EpgSourceLoader.LoadUrlAsync("https://example.test/?privado-na-url", http, maxBytes: 128));
+        var message = EpgSourceLoader.Describe(error);
+        Assert.Contains(expected, message);
+        Assert.DoesNotContain("privado", message);
+        Assert.DoesNotContain("example.test", message);
+    }
+
+    [Fact]
+    public void Falha_desconhecida_nao_expoe_texto_privado_nem_acusa_a_fonte()
+    {
+        var result = EpgSourceLoader.Describe(new Exception("token-privado e caminho sensível"));
+        Assert.DoesNotContain("privado", result);
+        Assert.DoesNotContain("servidor", result);
     }
 
     [Fact]

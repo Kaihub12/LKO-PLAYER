@@ -297,7 +297,7 @@
                   <ItemsControl x:Name="PendingMatches">
                     <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate><DataTemplate>
-                      <Button Click="OnGalleryDetails" Width="210" Margin="0,0,8,4" Padding="12,7" HorizontalContentAlignment="Stretch"
+                      <Button x:Name="PendingSeriesAction" Click="OnGalleryDetails" Width="210" Margin="0,0,8,4" Padding="12,7" HorizontalContentAlignment="Stretch"
                               AutomationProperties.Name="{Binding Title}" ToolTip="{Binding Title}">
                         <StackPanel>
                           <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
@@ -343,7 +343,7 @@
                             <DataTemplate>
                               <Grid Width="{Binding Tag.CardWidth, RelativeSource={RelativeSource AncestorType=ListBox}, FallbackValue=168}" Margin="0,0,12,0">
                                 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                                <Button Click="OnOpenSeries" Style="{StaticResource CinemaPoster}" AutomationProperties.Name="{Binding Title}" ToolTip="{Binding Title}" Height="{Binding Tag.CardHeight, RelativeSource={RelativeSource AncestorType=ListBox}, FallbackValue=252}">
+                                <Button x:Name="GalleryOpenAction" Click="OnOpenSeries" Style="{StaticResource CinemaPoster}" AutomationProperties.Name="{Binding Title}" ToolTip="{Binding Title}" Height="{Binding Tag.CardHeight, RelativeSource={RelativeSource AncestorType=ListBox}, FallbackValue=252}">
                                   <Border Background="{StaticResource ThemeRaised}" CornerRadius="8" ClipToBounds="True">
                                     <Grid SizeChanged="OnArtworkSizeChanged">
                                       <StackPanel Style="{StaticResource PosterPlaceholder}" Margin="12">
@@ -361,7 +361,7 @@
                                     </Grid>
                                   </Border>
                                 </Button>
-                                <Button Click="OnGalleryDetails" Content="i" AutomationProperties.Name="Ver detalhes do conteúdo" ToolTip="Detalhes"
+                                <Button x:Name="GalleryInfoAction" Click="OnGalleryDetails" Content="i" AutomationProperties.Name="Ver detalhes do conteúdo" ToolTip="Detalhes"
                                         HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6" Width="32" Height="32" Padding="0" Background="#D9120D1C"/>
                                 <Button Click="OnGalleryFavorite" Content="{Binding FavoriteGlyph}" AutomationProperties.Name="{Binding FavoriteAction}" ToolTip="{Binding FavoriteAction}"
                                         HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6" Width="32" Height="32" Padding="0" FontSize="19" Foreground="{StaticResource ThemeHighlight}" Background="#D9120D1C"/>
@@ -474,6 +474,7 @@
                 <Border Background="{StaticResource Horizon}" CornerRadius="16" Padding="22">
                   <Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="168"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                    <Image x:Name="DetailBackdrop" Grid.ColumnSpan="2" Stretch="UniformToFill" ClipToBounds="True" Opacity="0.14" IsHitTestVisible="False" Height="242" VerticalAlignment="Top"/>
                     <Border Height="242" CornerRadius="8" Background="{StaticResource ThemeRaised}" ClipToBounds="True" VerticalAlignment="Top">
                       <Grid><TextBlock Text="LKO PLAYER" Foreground="{StaticResource ThemeMuted}" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="Bold"/>
                         <Image x:Name="DetailCover" Stretch="Uniform"/>
@@ -488,6 +489,7 @@
                       <TextBlock x:Name="DetailPosition" TextWrapping="Wrap" Foreground="{StaticResource ThemeHighlight}"/>
                       <ProgressBar x:Name="DetailProgress" Style="{StaticResource WatchProgress}" Maximum="1" Height="5" Visibility="Collapsed" Margin="0,8,0,8" AutomationProperties.Name="Progresso salvo"/>
                       <WrapPanel Margin="0,8,0,0">
+                        <Button x:Name="DetailResumeSeries" Content="Continuar série" Visibility="Collapsed" Click="OnResumeSeries" Margin="0,0,8,6"/>
                         <Button x:Name="DetailWatch" Content="Assistir" Style="{StaticResource Primary}" Click="OnDetailWatch" IsEnabled="False" Margin="0,0,8,6"/>
                         <Button x:Name="DetailFavorite" Content="Adicionar à minha lista" Click="OnDetailFavorite" Margin="0,0,8,6"/>
                         <Button x:Name="DetailRefreshMetadata" Content="Atualizar metadados" Click="OnDetailRefreshMetadata" Margin="0,0,0,6"/>
@@ -496,6 +498,7 @@
                   </Grid>
                 </Border>
                 <StackPanel x:Name="DetailSeries" Visibility="Collapsed" Margin="0,20,0,0">
+                  <Image x:Name="DetailThumbnail" Visibility="Collapsed" Height="90" Width="160" HorizontalAlignment="Left" Stretch="Uniform" Margin="0,0,0,8" AutomationProperties.Name="Miniatura do episódio selecionado"/>
                   <DockPanel Margin="0,0,0,10">
                     <ComboBox x:Name="DetailSeason" DockPanel.Dock="Right" Width="130" SelectionChanged="OnDetailSeason" AutomationProperties.Name="Temporada"/>
                     <TextBlock Text="Episódios" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center"/>

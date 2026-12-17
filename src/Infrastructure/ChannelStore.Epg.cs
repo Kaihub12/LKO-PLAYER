@@ -54,7 +54,7 @@ public partial class ChannelStore
         var last = now.AddDays(7);
         var programmes = guide.Programmes.Where(p => p.EndsUtc > first && p.StartsUtc < last).ToArray();
         if (programmes.Length == 0)
-            throw new FormatException("O guia não contém programação válida na janela de retenção.");
+            throw EpgGuideProblems.Error(guide.Programmes.Count == 0 ? EpgGuideProblem.NoUsableProgrammes : EpgGuideProblem.NoProgrammesInPeriod);
         using var db = Open();
         using var tx = db.BeginTransaction();
         EnsureEpgRevision(db, expectedRevision);

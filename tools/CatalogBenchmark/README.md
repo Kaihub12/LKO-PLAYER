@@ -22,3 +22,15 @@ O modo aparece na saída e é selecionado automaticamente conforme o sistema.
 - Nos demais sistemas, o banco temporário guarda apenas um resumo SHA-256 irreversível de cada endereço. Esse modo serve para acompanhar o desempenho do catálogo e não estima o custo da DPAPI no Windows.
 
 O gerador só usa dados sintéticos e endereços reservados, sem acesso à rede. A ferramenta remove o diretório temporário ao concluir ou capturar uma falha. A medição não inclui a descriptografia dos endereços, download, interface, reprodução ou GPU. O aceite desses itens exige validação separada no Windows.
+
+## Jornada de busca e detalhe: distribuição dos tempos
+
+```powershell
+dotnet run --project tools/CatalogBenchmark -c Release -- --jornada 277420
+```
+
+Este modo é independente do benchmark histórico. Use o mesmo comando antes/depois, em dois processos novos, na mesma máquina, SO, arquitetura, SDK/runtime, modo de energia e carga de fundo. Compare apenas a mesma versão da fixture (`jornada-m3u-v1`), quantidade e proteção. No Windows usa DPAPI; fora dele usa uma representação UTF-8 reversível **apenas para os registros sintéticos**, para poder ler a sinopse sem rede. Nunca recebe um caminho de lista ou dados do provedor.
+
+O catálogo começa vazio, usa o mesmo gerador M3U determinístico do modo histórico e termina inteiramente importado antes de iniciar o cronômetro. Não é teste de cache frio: nenhuma página do SO é expulsa. Após uma jornada de aquecimento, coleta 20 jornadas em ordem fixa, distribuídas do primeiro ao último título completo da categoria Séries 8. Cada busca deve devolver o título esperado. O primeiro snapshot precisa conter a temporada certa; a primeira página deve ter dez episódios verificáveis e o primeiro, a sinopse esperada; uma nova consulta deve encontrar a mesma seleção.
+
+Cada linha apresenta p50 e p95 (10ª e 19ª amostras ordenadas): busca até seleção, seleção até o detalhe do primeiro episódio da primeira temporada, percurso cumulativo e repetição da busca. O p95 cumulativo vem das jornadas completas; não é a soma dos p95 das fases. O tempo de reconsulta não é o tempo de restaurar foco ou rolagem. O pico de memória é o conjunto residente máximo informado pelo SO para o processo **inteiro**, incluindo importação e runtime. São indicadores da camada de catálogo, não de renderização, experiência de rede, latência de vídeo ou uso na máquina do usuário.

@@ -7,11 +7,13 @@ using Core.Domain;
 using Infrastructure;
 
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+var journey = args.FirstOrDefault() == "--jornada";
+var values = journey ? args[1..] : args;
 var count = 50_000;
-if (args.Length > 1 || (args.Length == 1 && !int.TryParse(args[0], out count)) ||
+if (values.Length > 1 || (values.Length == 1 && !int.TryParse(values[0], out count)) ||
     count is < 1_000 or > M3uParser.MaxItems)
 {
-    Console.Error.WriteLine($"Informe uma quantidade entre 1000 e {M3uParser.MaxItems}.");
+    Console.Error.WriteLine($"Uso: [--jornada] [quantidade entre 1000 e {M3uParser.MaxItems}].");
     return 2;
 }
 
@@ -20,8 +22,13 @@ try
     var dir = Directory.CreateTempSubdirectory("lko-bench-");
     try
     {
-        await RunAsync(dir, count);
-        await RunHybridAsync(dir);
+        if (journey)
+            await JourneyBenchmark.RunAsync(dir, count, Lines(count));
+        else
+        {
+            await RunAsync(dir, count);
+            await RunHybridAsync(dir);
+        }
     }
     finally
     {

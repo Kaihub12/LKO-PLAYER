@@ -9,13 +9,13 @@
 Player pessoal para Windows · TV ao vivo · Filmes · Séries
 
 [![Windows](https://img.shields.io/badge/Windows-x64-7854CF?style=flat-square)](#requisitos)
-[![Código-fonte](https://img.shields.io/badge/MAIN-0.40.0-6D28D9?style=flat-square)](#versão-de-desenvolvimento)
+[![Código-fonte](https://img.shields.io/badge/MAIN-0.41.0-6D28D9?style=flat-square)](#versão-de-desenvolvimento)
 [![Pacote Windows](https://img.shields.io/badge/Windows%20ZIP-0.40.0-512BD4?style=flat-square)](#baixar-para-windows)
 
 [![Baixar aplicativo Windows 0.40.0](https://img.shields.io/badge/BAIXAR_APLICATIVO-0.40.0_Windows_x64-8B5CF6?style=for-the-badge)][zip-windows]
-[![Baixar código 0.40.0](https://img.shields.io/badge/BAIXAR_C%C3%93DIGO-0.40.0_main-4C1D95?style=for-the-badge)][zip-source]
+[![Baixar código 0.41.0](https://img.shields.io/badge/BAIXAR_C%C3%93DIGO-0.41.0_main-4C1D95?style=for-the-badge)][zip-source]
 
-[Releases](https://github.com/Kaihub12/LKO-PLAYER/releases) · [Instalação](#baixar-para-windows) · [Recursos](#recursos) · [Novidades](#novidades-da-0400) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)
+[Releases](https://github.com/Kaihub12/LKO-PLAYER/releases) · [Instalação](#baixar-para-windows) · [Recursos](#recursos) · [Novidades](#novidades-da-0410) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)
 
 </div>
 
@@ -26,11 +26,15 @@ Player pessoal para Windows · TV ao vivo · Filmes · Séries
 | Pacote | Versão | Conteúdo |
 |---|---|---|
 | [Aplicativo Windows x64][zip-windows] | **0.40.0** | Executável, runtime, LibVLC, instalador e manifesto. Pré-release oficial. |
-| [Código-fonte da main][zip-source] | **0.40.0** | Requer SDK .NET 10. Consulte a [CI Windows](https://github.com/Kaihub12/LKO-PLAYER/actions/workflows/build.yml). |
+| [Código-fonte da main][zip-source] | **0.41.0** | Requer SDK .NET 10. Consulte a [CI Windows](https://github.com/Kaihub12/LKO-PLAYER/actions/workflows/build.yml). |
 
 [zip-source]: https://github.com/Kaihub12/LKO-PLAYER/archive/refs/heads/main.zip
 
 > O ZIP de código-fonte não é o instalador. O binário oficial só muda após a validação no GitHub Actions. O atualizador do aplicativo continua usando as releases oficiais com verificação de integridade.
+
+## Novidades da 0.41.0
+
+Episódios válidos aparecem mesmo quando a resposta Xtream é parcial. Nos detalhes, fundo e miniatura têm lugar próprio, e **Continuar** recupera a posição salva na série. Ao voltar dos detalhes, a galeria recupera o ponto da busca; erros do guia ficam separados e não removem o guia salvo. A tabela acima indica qual ZIP já foi publicado.
 
 ## Novidades da 0.40.0
 
@@ -82,7 +86,7 @@ Reparo de séries com consulta direta a `get_series`, diagnóstico das associaç
 
 ## Versão de desenvolvimento
 
-Para usar o [ZIP da main][zip-source] (0.40.0), extraia tudo em uma pasta no Windows e abra `Abrir.cmd`. É necessário o SDK .NET 10; o script orienta a instalação quando necessário. Para apenas instalar e usar, prefira o pacote Windows publicado.
+Para usar o [ZIP da main][zip-source] (0.41.0), extraia tudo em uma pasta no Windows e abra `Abrir.cmd`. É necessário o SDK .NET 10; o script orienta a instalação quando necessário. Para apenas instalar e usar, prefira o pacote Windows publicado.
 
 ## Conheça o LKO PLAYER
 
@@ -238,7 +242,7 @@ dotnet publish src/Desktop.App -c Release -r win-x64 --self-contained -o out
 
 ## Evolução
 
-**Próximos passos (planejados):** abrir séries mesmo quando a fonte entrega episódios incompletos, melhorar pôsteres e miniaturas, preservar o ponto da navegação ao voltar e mostrar onde ocorreu uma falha. A ordem e os critérios estão no [roadmap](ROADMAP.md), com a [pesquisa comparativa](docs/COMPARATIVO-PLAYERS.md) como referência. São planos para Windows, não recursos já presentes no ZIP.
+**Próximos passos:** validar a navegação e as imagens com fonte autorizada no Windows, ampliar o retorno a partir da reprodução, validar o reparo nas fontes autorizadas e concluir os diagnósticos por etapa. Veja o [roadmap](ROADMAP.md) e a [pesquisa comparativa](docs/COMPARATIVO-PLAYERS.md).
 
 | Versão | Entrega |
 |---|---|

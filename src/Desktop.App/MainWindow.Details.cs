@@ -25,17 +25,21 @@ public partial class MainWindow
         _detailInfoCancellation?.Cancel(); _detailInfoCancellation = null;
         _detailMetadataCancellation?.Cancel(); _detailMetadataCancellation = null;
         _detailCard = null; _detailStore = null; _detailRow = null;
+        _detailOrigin = null;
         DetailsPage.Visibility = Visibility.Collapsed;
         DetailCover.Source = null;
+        ClearSelectedVisuals();
         DetailSeason.ItemsSource = DetailEpisodes.ItemsSource = null;
         _detailBusy = false;
     }
 
-    async void OpenDetailsPage(VodCard card)
+    async void OpenDetailsPage(VodCard card, Button? origin = null)
     {
         if (_saving || IsWatching) return;
         bool fromHome = Home.Visibility == Visibility.Visible;
+        var bookmark = CaptureDetailOrigin(origin, card);
         CloseDetailsPage();
+        _detailOrigin = bookmark;
         CancelArtwork();
         InvalidateSearch();
         _detailFromHome = fromHome;
@@ -57,6 +61,7 @@ public partial class MainWindow
         DetailFeedback.Text = "";
         DetailWatch.IsEnabled = false;
         DetailWatch.Content = "Assistir";
+        ShowSeriesResume(null);
         DetailPosition.Text = "";
         DetailProgress.Visibility = Visibility.Collapsed;
         DetailSeries.Visibility = card.Series is null ? Visibility.Collapsed : Visibility.Visible;
@@ -112,8 +117,11 @@ public partial class MainWindow
     {
         DetailSeriesSynopsis.Text = snapshot.Metadata?.Synopsis ?? "";
         var seasons = snapshot.Seasons;
+        if (_detailStore is { } resumeStore) _ = RefreshSeriesResume(resumeStore,title,_detailSeq);
         var state = snapshot.Status switch
         {
+            SeriesDetailStatus.Ambiguous => "Há séries com o mesmo título e grupo na fonte. Não combinamos episódios de IDs diferentes.",
+            SeriesDetailStatus.Partial => "A fonte enviou episódios com dados incompletos. Exibindo os episódios disponíveis.",
             SeriesDetailStatus.Updating => "Buscando novos episódios…",
             SeriesDetailStatus.Incomplete => seasons.Count > 0 ? "Fonte indisponível ou incompleta. Exibindo episódios salvos." :
                 "Não foi possível consultar episódios na fonte.",
@@ -132,6 +140,7 @@ public partial class MainWindow
             }
             DetailFeedback.Text = snapshot.Status == SeriesDetailStatus.Updating ? "Consultando temporadas da série…" :
                 snapshot.Status == SeriesDetailStatus.Incomplete ? "Volte e reabra a série para tentar novamente." :
+                snapshot.Status == SeriesDetailStatus.Ambiguous ? "Os títulos precisam ser diferenciados na fonte para consultar esta série." :
                 "Nenhum episódio disponível.";
             return;
         }
@@ -153,7 +162,7 @@ public partial class MainWindow
             _detailOffset = 0;
             LoadDetailEpisodes();
         }
-        else if (refreshed && snapshot.Status == SeriesDetailStatus.Ready)
+        else if (refreshed && snapshot.Status is (SeriesDetailStatus.Ready or SeriesDetailStatus.Partial))
             LoadDetailEpisodes(preserveSelection:true);
     }
 
@@ -219,15 +228,36 @@ public partial class MainWindow
         {
             if (card.Series is { } title)
             {
-                int updated=await Task.Run(()=>store.RefreshSeriesArtworkIndexAsync(mode.AllowHttpArtwork,true,cancel.Token),cancel.Token);
+                var repair=await Task.Run(()=>store.RepairSeriesVisualsAsync(title,mode.AllowHttpArtwork,cancel.Token),cancel.Token);
+                if (!DetailCurrent(seq)) return;
+                if (!repair.Identified)
+                {
+                    DetailFeedback.Text="Sem vínculo Xtream nativo único. Para listas antigas, use Reparar capas de séries em configurações.";
+                    return;
+                }
                 var metadata=await Task.Run(()=>store.ReadSeriesMetadata(title),cancel.Token);
                 if (!DetailCurrent(seq)) return;
                 DetailSeriesSynopsis.Text=metadata?.Synopsis ?? "";
                 PosterLoader.ClearFailures();
-                var cover=await Task.Run(()=>LoadCardArtwork(store,card,mode,true,cancel.Token,priority:ArtworkPriority.Selected),cancel.Token);
-                if (!DetailCurrent(seq)) return;
-                if (cover is not null) { DetailCover.Source=cover; card.Artwork=cover; }
-                DetailFeedback.Text=updated>0 ? "Índice de séries atualizado; episódios mantidos." : "Fonte sem novos metadados.";
+                if (repair.Poster is { } poster)
+                {
+                    var cover=await Task.Run(()=>PosterLoader.LoadAsync(poster,cancel.Token,ChannelStore.ArtworkIdentity(title),
+                        mode.ArtworkMaxDimension,true,priority:ArtworkPriority.Selected),cancel.Token);
+                    if (!DetailCurrent(seq)) return;
+                    if (cover is not null) { DetailCover.Source=cover; card.Artwork=cover; }
+                }
+                if (DetailEpisodes.SelectedItem is EpisodeRow selected)
+                {
+                    int epSeq=_episodeSeq;
+                    var detail=await Task.Run(()=>store.ReadDetails(selected.Channel),cancel.Token);
+                    if (!DetailCurrent(seq)) return;
+                    if (epSeq==_episodeSeq && detail?.Visuals is { } visuals)
+                    {
+                        ClearSelectedVisuals();
+                        _=LoadSelectedVisuals(visuals,seq,epSeq);
+                    }
+                }
+                DetailFeedback.Text=$"Consulta desta série concluída. Imagens de {repair.Episodes} episódio(s) localizadas; biblioteca mantida.";
             }
             else if (card.Movie is { Kind:MediaKind.Movie } row)
             {
@@ -325,6 +355,7 @@ public partial class MainWindow
     {
         if (DetailWatch is null || _detailStore is not { } store) return;
         int seq = _detailSeq, episodeSeq = ++_episodeSeq;
+        ClearSelectedVisuals();
         _detailRow = null; DetailWatch.IsEnabled = false;
         DetailProgress.Visibility = Visibility.Collapsed;
         DetailPosition.Text = "";
@@ -337,6 +368,7 @@ public partial class MainWindow
             if (details is null) { DetailSynopsis.Text = "Episódio indisponível."; return; }
             _detailRow = details.Channel;
             RenderDetailMetadata(details);
+            if (details.Visuals is { } visuals) _ = LoadSelectedVisuals(visuals,seq,episodeSeq);
         }
         catch (Exception)
         { if (DetailCurrent(seq) && episodeSeq == _episodeSeq) DetailSynopsis.Text = "Não foi possível consultar este episódio."; }
@@ -368,14 +400,21 @@ public partial class MainWindow
 
     void OnDetailBack(object sender,RoutedEventArgs e)
     {
+        if (DetailsPage.Visibility != Visibility.Visible) return;
         bool home = _detailFromHome;
+        var bookmark = _detailOrigin;
         CloseDetailsPage();
-        if (home) ShowHome(); else Refresh();
+        if (home) ShowHome(); else Refresh(bookmark);
     }
 
     void OnDetailWatch(object sender,RoutedEventArgs e)
     {
         if (_detailRow is not { } row || !ReferenceEquals(_detailStore,_store)) return;
+        PlayDetailRow(row);
+    }
+
+    void PlayDetailRow(ChannelRow row)
+    {
         CloseDetailsPage();
         Play(row); Refresh();
     }

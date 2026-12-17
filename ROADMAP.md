@@ -16,6 +16,13 @@ Prioridade: sair da lista de pequenos ajustes e fechar jornadas que o usuário c
 
 **Validação comum:** medir tempo até o primeiro resultado e detalhe utilizável, tempo de retorno, p50/p95 e pico de memória em catálogo sintético comparável. Registrar separadamente teste automatizado de Windows e aceite em hardware modesto com fonte autorizada. Conservar SQLite, DPAPI, favoritos, histórico, backups, modo econômico e atualização opcional. O alvo permanece Windows pessoal/local; os apps mobile/TV são referências de fluxos, não um projeto de portar plataforma, trocar LibVLC por ExoPlayer ou adicionar revenda.
 
+## Primeira entrega do plano — 0.41.0
+
+- **Itens 1 e 2:** detalhes Xtream com resultado parcial seguro, fundo e miniatura independentes do pôster. O reparo pontual já funciona para séries Xtream nativas identificadas. Faltam aceite com fonte autorizada e cobertura das listas legadas sem vínculo inequívoco.
+- **Item 3:** retorno dos detalhes para a galeria com contexto e atalho de retomada por série. Restauração a partir da home e ao sair da reprodução, e verificação em DPI/hardware reais, continuam pendentes.
+- **Item 4:** diagnósticos distintos do guia XMLTV e associação por canal, sem substituir o guia salvo em caso de falha. Falhas de imagens e de reprodução ainda não têm diagnóstico integrado.
+- **Medição:** benchmark sintético da jornada no catálogo local, separado da interface e do aceite Windows. Ver [estado](PROJECT_STATE.md) e [aceite](docs/ACCEPTANCE.md).
+
 ## Histórico de entregas e validações
 
 ## Validação da 0.40.0

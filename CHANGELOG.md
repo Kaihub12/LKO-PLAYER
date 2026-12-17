@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.41.0 — Séries, navegação e guia
+
+- Nos detalhes de séries Xtream, exibe episódios válidos mesmo se outros vierem incompletos. Mantém biblioteca e progresso; não supõe a extensão da mídia nem mistura identidades. A importação integral continua transacional.
+- Guarda o pôster, o fundo da série e a miniatura do episódio separadamente. O fundo e a miniatura passam a aparecer nos detalhes quando fornecidos e válidos, com reaproveitamento do cache. Em séries Xtream nativas identificadas, **Atualizar metadados** consulta um título sem reimportar nem substituir episódios.
+- Ao voltar dos detalhes para a galeria, restaura página, busca, categoria, rolagem e foco na mesma lista; ao trocar de lista, descarta esse estado.
+- Inclui **Continuar T… E…** para retomar o episódio com posição salva, mesmo fora da primeira temporada. Se o alvo mudar, não inicia a reprodução de outro episódio.
+- Distingue falha de conexão, formato incompatível, datas fora do período e associação ausente ou ambígua no guia. Uma atualização recusada preserva o guia anterior.
+- Acrescenta benchmark sintético da jornada de catálogo e testes automatizados de retorno e retomada pela galeria WPF.
+
 ## 0.40.0 — Capas preservadas e versão visível
 
 - Preserva capas alternativas conhecidas ao reparar a mesma série da mesma fonte; descarta vínculos ambíguos ou desatualizados, sem reimportar episódios.

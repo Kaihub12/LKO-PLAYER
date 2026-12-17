@@ -33,6 +33,25 @@ public sealed class EpgStoreTests : IDisposable
     }
     public void Dispose() => _folder.Delete(true);
 
+    [Theory]
+    [InlineData(true, "nenhum no período aceito")]
+    [InlineData(false, "não trouxe programas utilizáveis")]
+    public void Diagnostica_conteudo_do_guia_sem_perder_guia_canais_ou_favoritos(bool outside, string expected)
+    {
+        var store = Library.Open(1);
+        store.Replace([new Channel("k", "Nome", "TV", "", "a", MediaKind.Live)]);
+        store.ToggleFavorite("k");
+        store.ReplaceEpg(Guide(), Now);
+        var invalid = outside
+            ? Xml.Replace("202612", "202512")
+            : Xml.Replace("programme channel=", "programme missing-channel=");
+        var error = Assert.Throws<FormatException>(() => store.ReplaceEpg(Guide(invalid), Now));
+        Assert.Contains(expected, EpgSourceLoader.Describe(error));
+        var reopened = Library.Open(1);
+        Assert.Equal("Agora", Assert.Single(reopened.LookupEpg("a", "Nome", Now).Schedule.Current).Title);
+        Assert.Equal("k", Assert.Single(reopened.Search("Nome", "", true, 10)).Key);
+    }
+
     [Fact]
     public void Preserva_id_m3u_sem_mudar_chave_historica_e_reabre()
     {

@@ -167,13 +167,13 @@ public partial class MainWindow
     void OnGalleryDetails(object sender, RoutedEventArgs e)
     {
         if (_saving || IsWatching || sender is not Button { DataContext: VodCard card }) return;
-        OpenDetailsPage(card);
+        OpenDetailsPage(card, sender as Button);
     }
 
     void OnOpenSeries(object sender, RoutedEventArgs e)
     {
         if (IsWatching || _saving || sender is not Button { DataContext: VodCard card }) return;
-        if (card.Series is not null || card.Movie?.Kind == MediaKind.Movie) { OpenDetailsPage(card); return; }
+        if (card.Series is not null || card.Movie?.Kind == MediaKind.Movie) { OpenDetailsPage(card, sender as Button); return; }
         if (card.Movie is { } row) { Play(row); Refresh(); }
     }
 
