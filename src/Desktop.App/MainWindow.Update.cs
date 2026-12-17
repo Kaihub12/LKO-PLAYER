@@ -7,6 +7,8 @@ namespace Desktop.App;
 public partial class MainWindow
 {
     bool _updating;
+    GithubReleaseStatus? _publishedReleaseStatus;
+    bool _releaseCheckFailed;
     readonly UpdateStartupCheck _startupUpdateCheck = new();
     CancellationTokenSource? _updateCancellation;
 
@@ -45,22 +47,40 @@ public partial class MainWindow
             string question;
             if (rollback is null)
             {
-                if (!automatic) Status.Text = "Consultando versões oficiais do GitHub…";
-                release = await GithubUpdate.FindAsync(timeout.Token);
+                Version running = GithubUpdate.CurrentVersion;
+                if (!automatic) Status.Text = $"Em uso: {running} · Conferindo os ZIPs publicados no GitHub…";
+                GithubReleaseStatus published;
+                try
+                {
+                    published = await GithubUpdate.CheckPublishedAsync(timeout.Token);
+                    _publishedReleaseStatus = published;
+                    _releaseCheckFailed = false;
+                }
+                catch
+                {
+                    _publishedReleaseStatus = null;
+                    _releaseCheckFailed = true;
+                    throw;
+                }
                 if (!CanUpdate || (automatic && !_performance.CheckForUpdates)) return;
+                release = published.UpdateFor(running);
                 if (release is null)
                 {
-                    if (!automatic) Status.Text = "Nenhuma versão oficial mais recente disponível.";
+                    if (!automatic)
+                        Status.Text = published.IncompleteRelease is Version pending && pending>=running
+                            ? $"Em uso: {running} · O pacote oficial de {pending} ainda não está completo no GitHub."
+                            : $"Em uso: {running} · Não há pacote oficial mais recente no GitHub.";
                     return;
                 }
-                question = $"Instalar LKO PLAYER {release.Version} e reiniciar? O ZIP será comparado ao build aprovado no GitHub. Sem assinatura Authenticode.";
+                question = $"Versão em uso: {running}.\nPacote publicado: {release.Version}.\n\nInstalar e reiniciar? O ZIP será comparado ao build aprovado no GitHub. Sem assinatura Authenticode.";
             }
             else
                 question = $"Voltar à versão {rollback.Key.Split('-')[0]} e reiniciar? As listas e preferências ficarão no computador.";
             if (MessageBox.Show(this, question, "Atualização", MessageBoxButton.YesNo, MessageBoxImage.Question,
                 MessageBoxResult.No) != MessageBoxResult.Yes)
             {
-                Status.Text = release is null ? "Retorno cancelado." : $"LKO PLAYER {release.Version} disponível em Desempenho.";
+                Status.Text = release is null ? "Retorno cancelado."
+                    : $"Em uso: {GithubUpdate.CurrentVersion} · Pacote oficial disponível: {release.Version}. Nada foi instalado.";
                 return;
             }
             if (!CanUpdate) return;
@@ -121,8 +141,9 @@ public partial class MainWindow
                 try { candidate.CloseMainWindow(); } catch (Exception) { }
             }
             if (IsLoaded && (!automatic || installing))
-                Status.Text = rollback is null ? "Não foi possível confirmar a atualização. Verifique a rede e a publicação oficial no GitHub."
-                    : "Não foi possível validar ou abrir a versão anterior. A instalação atual foi mantida.";
+                Status.Text = rollback is not null ? "Não foi possível validar ou abrir a versão anterior. A instalação atual foi mantida."
+                    : _releaseCheckFailed ? $"Em uso: {GithubUpdate.CurrentVersion} · Não consegui consultar os pacotes do GitHub."
+                    : "Não foi possível confirmar a atualização. A versão em uso foi mantida.";
         }
         finally
         {

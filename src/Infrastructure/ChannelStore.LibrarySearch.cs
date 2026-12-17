@@ -19,6 +19,7 @@ public partial class ChannelStore
     static void ReadPendingMatches(SqliteConnection db, string text, string group,
         bool favorites, bool alphabetical, List<SeriesTitle> pending, CancellationToken token)
     {
+        token.ThrowIfCancellationRequested();
         // Só ler o índice básico, sem agregar episódios, abrir outro banco ou
         // consultar a rede. A página de detalhes identifica por título + grupo,
         // então não oferecemos homônimos indistinguíveis nesse mesmo grupo.

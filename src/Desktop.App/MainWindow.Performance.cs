@@ -43,7 +43,7 @@ public partial class MainWindow
     void OnPerformanceSettings(object sender, RoutedEventArgs e)
     {
         if (_saving) return;
-        var dialog = new PerformanceWindow(_performance, PosterLoader.CacheBytes, PosterLoader.DiskBytes) { Owner = this };
+        var dialog = new PerformanceWindow(_performance, PosterLoader.CacheBytes, PosterLoader.DiskBytes, _publishedReleaseStatus, _releaseCheckFailed) { Owner = this };
         if (dialog.ShowDialog() != true) return;
         if (dialog.RollbackRequested is { } previous) { UpdateFromGithub(rollback: previous); return; }
         if(dialog.UpdateRequested) { UpdateFromGithub(); return; }

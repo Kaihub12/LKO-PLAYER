@@ -447,10 +447,10 @@ public partial class MainWindow
                 source = nativeSource;
                 ImportPhase.Text = "Link Xtream reconhecido; importando catálogo básico…";
             }
-            // Progress captura a thread da interface e publica só a cada 2 mil itens.
+            // Progress captura a thread da interface. O contador é atualizado desde o primeiro item, sem fila por item.
             var progress = new Progress<long>(count =>
             {
-                if (IsCurrent() && !finalizing) ImportItems.Text = $"{count:N0} itens processados";
+                if (IsCurrent() && !finalizing) ImportItems.Text = CountLabel(count, "item processado", "itens processados");
             });
             var bytes = new Progress<ImportReadProgress>(read =>
             {
@@ -480,11 +480,11 @@ public partial class MainWindow
             {
                 if (!IsCurrent()) return;
                 finalizing = true;
-                ImportItems.Text = $"{n:N0} itens processados";
+                ImportItems.Text = CountLabel(n, "item processado", "itens processados");
                 ImportPhase.Text = "Finalizando biblioteca";
                 ImportPercent.Text = "";
                 ImportBar.IsIndeterminate = true;
-                ImportDetail.Text = "Conferindo posições salvas e confirmando a transação.";
+                ImportDetail.Text = "Preparando o índice de busca e conferindo as posições salvas.";
             });
             var phase = new Progress<string>(message =>
             {

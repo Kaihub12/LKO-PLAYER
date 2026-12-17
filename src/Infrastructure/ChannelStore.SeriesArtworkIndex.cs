@@ -54,6 +54,23 @@ public partial class ChannelStore
     string? ReadIndexedSeriesArtwork(SqliteConnection db,SeriesTitle title) =>
         DecodeArtwork(Scalar(db,"SELECT a.artwork FROM series_artwork_index a WHERE a.title=$p0 AND a.grp=$p1 AND "+ValidArtworkState,title.Title,title.Group));
 
+    // A chave primária já compara título e grupo. O ID e a amostra também
+    // precisam ser iguais para que a miniatura alternativa continue utilizável.
+    const string UpdateArtworkMatch = """
+        ON CONFLICT(title,grp) DO UPDATE SET
+            candidates=CASE WHEN series_artwork_match.series_id=excluded.series_id
+                AND series_artwork_match.sample_id IS excluded.sample_id
+                THEN series_artwork_match.candidates ELSE NULL END,
+            series_id=excluded.series_id, generation=excluded.generation, sample_id=excluded.sample_id, retry_at=0
+        """;
+
+    static void FinishArtworkMatchRefresh(SqliteConnection db,string prefix,byte[] source)
+    {
+        Exec(db,"DELETE FROM series_artwork_match WHERE generation NOT GLOB $p0",prefix+"*");
+        Exec(db,"INSERT OR REPLACE INTO series_artwork_state(id,source,updated_at) VALUES(1,$p0,$p1)",
+            source,DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+    }
+
     // Só uma consulta de catálogo por vez; não faz get_series_info nem altera
     // os episódios. O índice só é substituído depois da resposta completa.
     public async Task<int> RefreshSeriesArtworkIndexAsync(bool allowHttp,bool force,CancellationToken token = default,HttpClient? client = null,bool recoverFromEpisodes=false)
@@ -123,10 +140,19 @@ public partial class ChannelStore
             if (!current.AsSpan().SequenceEqual(snapshot)) return 0;
             if(inferred && (Scalar(write,"SELECT url FROM channels WHERE id=$p0",seedId) is not byte[] check ||
                 !check.AsSpan().SequenceEqual(seedMedia!))) return 0;
+            // Sem a mesma fonte persistida (ou a mesma amostra validada
+            // abaixo, no modo inferido), não transferir candidatos anteriores.
+            if (Scalar(write,"SELECT 1 FROM series_artwork_state WHERE id=1 AND source=$p0",snapshot) is null)
+                Exec(write,"DELETE FROM series_artwork_match");
+
+            // Tags distintas por associação e por reparo. Respostas em voo
+            // da consulta anterior não podem atualizar o novo índice.
+            var prefix=Guid.NewGuid().ToString("N")+":";
+            int matchNumber=0;
+            string NewGeneration() => prefix+(++matchNumber).ToString(System.Globalization.CultureInfo.InvariantCulture);
             if (native)
             {
                 int updated=0, covers=0;
-                Exec(write,"DELETE FROM series_artwork_match");
                 foreach(var item in remote)
                 {
                     token.ThrowIfCancellationRequested();
@@ -144,13 +170,12 @@ public partial class ChannelStore
                     if(cover is not null) covers+=affected;
                     if(affected==1)
                         Exec(write,"""
-                            INSERT OR IGNORE INTO series_artwork_match(title,grp,series_id,generation)
+                            INSERT INTO series_artwork_match(title,grp,series_id,generation)
                             SELECT d.title,d.grp,d.series_id,$p1 FROM deferred_series d WHERE d.series_id=$p0
                             AND (SELECT COUNT(*) FROM deferred_series x WHERE x.title=d.title AND x.grp=d.grp)=1
-                            """,id,Guid.NewGuid().ToString("N"));
+                            """+" "+UpdateArtworkMatch,id,NewGeneration());
                 }
-                Exec(write,"DELETE FROM series_artwork_state");
-                Exec(write,"INSERT INTO series_artwork_state(id,source,updated_at) VALUES(1,$p0,$p1)",snapshot,DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+                FinishArtworkMatchRefresh(write,prefix,snapshot);
                 token.ThrowIfCancellationRequested();
                 tx.Commit();
                 LastSeriesArtworkReport=new("Consulta concluída",remote.Count,updated,updated,covers);
@@ -172,7 +197,7 @@ public partial class ChannelStore
             // Nunca adivinhar entre remakes/homônimos ou nomes parecidos.
             var remoteByName=remote.GroupBy(x=>ArtworkNameKey(x.Name)).ToDictionary(g=>g.Key,g=>g.ToArray(),StringComparer.Ordinal);
             var localCounts=local.GroupBy(x=>ArtworkNameKey(x.Title)).ToDictionary(g=>g.Key,g=>g.Count(),StringComparer.Ordinal);
-            Exec(write,"DELETE FROM series_artwork_index; DELETE FROM series_metadata_index; DELETE FROM series_artwork_match; DELETE FROM series_artwork_state");
+            Exec(write,"DELETE FROM series_artwork_index; DELETE FROM series_metadata_index;");
             int count=0, matched=0, coverCount=0;
             foreach(var item in local)
             {
@@ -190,8 +215,8 @@ public partial class ChannelStore
                 if (candidate is null) continue;
                 matched++;
                 var id=candidate.Key["xtream|series-index|".Length..];
-                Exec(write,"INSERT INTO series_artwork_match(title,grp,series_id,generation,sample_id) VALUES($p0,$p1,$p2,$p3,$p4)",
-                    item.Title,item.Group,id,Guid.NewGuid().ToString("N"),inferred ? (object)item.Sample : DBNull.Value);
+                Exec(write,"INSERT INTO series_artwork_match(title,grp,series_id,generation,sample_id) VALUES($p0,$p1,$p2,$p3,$p4) "+UpdateArtworkMatch,
+                    item.Title,item.Group,id,NewGeneration(),inferred ? (object)item.Sample : DBNull.Value);
                 var address=ArtworkAddress.Accept(candidate.Artwork,allowHttp:true);
                 if (address is not null)
                 {
@@ -206,7 +231,7 @@ public partial class ChannelStore
                         meta.Year is int year ? year : DBNull.Value);
                 if (address is not null || meta.Synopsis.Length>0 || meta.Year.HasValue) count++;
             }
-            Exec(write,"INSERT INTO series_artwork_state(id,source,updated_at) VALUES(1,$p0,$p1)",snapshot,DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+            FinishArtworkMatchRefresh(write,prefix,snapshot);
             token.ThrowIfCancellationRequested();
             tx.Commit();
             LastSeriesArtworkReport=new("Consulta concluída",remote.Count,local.Count,matched,coverCount);

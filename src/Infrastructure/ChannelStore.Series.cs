@@ -62,7 +62,7 @@ public partial class ChannelStore
         if (offset < 0) throw new ArgumentOutOfRangeException(nameof(offset));
         token.ThrowIfCancellationRequested();
         using var db = Open();
-        using var registration = InterruptOnCancellation(db, token);
+        using var cancellation = SearchCancellation.Attach(db, token);
         try { return ReadSeriesPage(db, text, group, offset, favorites, token); }
         catch (SqliteException ex) when (token.IsCancellationRequested && ex.SqliteErrorCode == 9)
         { throw new OperationCanceledException(null, ex, token); }
@@ -118,7 +118,11 @@ public partial class ChannelStore
         using var reader = cmd.ExecuteReader();
         List<SeriesTitle> rows = [];
         while (reader.Read())
+        {
+            token.ThrowIfCancellationRequested();
             rows.Add(new(reader.GetString(0), reader.GetString(1), reader.GetInt32(2), reader.GetInt32(3), reader.GetBoolean(4)));
+        }
+        token.ThrowIfCancellationRequested();
         bool more = rows.Count > SeriesPageSize;
         if (more) rows.RemoveAt(SeriesPageSize);
         return new(rows.AsReadOnly(), more, ungrouped);

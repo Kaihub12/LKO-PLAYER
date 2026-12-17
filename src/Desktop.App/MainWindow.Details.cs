@@ -12,7 +12,7 @@ public partial class MainWindow
     ChannelRow? _detailRow;
     CancellationTokenSource? _detailArtwork, _detailInfoCancellation, _detailMetadataCancellation;
     int _detailSeq, _episodeSeq, _detailOffset;
-    bool _detailFromHome, _detailMore, _detailBusy;
+    bool _detailFromHome, _detailMore, _detailBusy, _updatingDetailSeasons;
 
     bool DetailCurrent(int seq) => seq == _detailSeq && IsLoaded &&
         DetailsPage.Visibility == Visibility.Visible && ReferenceEquals(_detailStore,_store);
@@ -77,19 +77,15 @@ public partial class MainWindow
                 _detailInfoCancellation = seriesCancel;
                 try
                 {
-                    var metadata = await Task.Run(() => store.ReadSeriesMetadata(title), seriesCancel.Token);
-                    if (!DetailCurrent(seq)) return;
-                    if (metadata is not null) DetailSeriesSynopsis.Text = metadata.Synopsis;
-                    // Consultar episódios pendentes quando a série é aberta.
-                    await store.EnsureSeriesAsync(title, seriesCancel.Token);
+                    bool updated = false;
+                    await foreach (var snapshot in store.ReadSeriesDetailsAsync(title,seriesCancel.Token))
+                    {
+                        if (!DetailCurrent(seq)) return;
+                        ApplySeriesDetails(title,snapshot,updated);
+                        updated = true;
+                    }
                 }
                 finally { if (ReferenceEquals(_detailInfoCancellation,seriesCancel)) _detailInfoCancellation = null; }
-                if (!DetailCurrent(seq)) return;
-                var seasons = await Task.Run(() => store.ReadSeasons(title));
-                if (!DetailCurrent(seq)) return;
-                DetailSeason.ItemsSource = seasons;
-                if (seasons.Count > 0) { DetailSeason.SelectedIndex = 0; DetailInfo.Text = $"{title.Group} · {seasons.Count} temporada(s)"; }
-                else { DetailFeedback.Text = "Nenhum episódio disponível."; }
             }
             else if (card.Movie is { } row)
             {
@@ -110,6 +106,55 @@ public partial class MainWindow
                 DetailFeedback.Text = "Não foi possível consultar os detalhes.";
             }
         }
+    }
+
+    void ApplySeriesDetails(SeriesTitle title, SeriesDetailSnapshot snapshot, bool refreshed)
+    {
+        DetailSeriesSynopsis.Text = snapshot.Metadata?.Synopsis ?? "";
+        var seasons = snapshot.Seasons;
+        var state = snapshot.Status switch
+        {
+            SeriesDetailStatus.Updating => "Buscando novos episódios…",
+            SeriesDetailStatus.Incomplete => seasons.Count > 0 ? "Fonte indisponível ou incompleta. Exibindo episódios salvos." :
+                "Não foi possível consultar episódios na fonte.",
+            _ => ""
+        };
+        DetailInfo.Text = string.Join(" · ",new[]{title.Group,$"{seasons.Count} temporada(s)",state}.Where(x=>x.Length>0));
+        if (seasons.Count == 0)
+        {
+            if (DetailSeason.ItemsSource is not null)
+            {
+                ++_episodeSeq;
+                DetailSeason.ItemsSource = DetailEpisodes.ItemsSource = null;
+                DetailWatch.IsEnabled = DetailPrev.IsEnabled = DetailNext.IsEnabled = false;
+                _detailRow = null;
+                _detailBusy = _detailMore = false;
+            }
+            DetailFeedback.Text = snapshot.Status == SeriesDetailStatus.Updating ? "Consultando temporadas da série…" :
+                snapshot.Status == SeriesDetailStatus.Incomplete ? "Volte e reabra a série para tentar novamente." :
+                "Nenhum episódio disponível.";
+            return;
+        }
+
+        int? previous = DetailSeason.SelectedItem is int season ? season : null;
+        if (DetailSeason.ItemsSource is not IEnumerable<int> shown || !shown.SequenceEqual(seasons))
+        {
+            _updatingDetailSeasons = true;
+            try
+            {
+                DetailSeason.ItemsSource = seasons;
+                DetailSeason.SelectedItem = previous is int old && seasons.Contains(old) ? old : seasons[0];
+            }
+            finally { _updatingDetailSeasons = false; }
+        }
+        if (DetailSeason.SelectedItem is not int selected) return;
+        if (selected != previous)
+        {
+            _detailOffset = 0;
+            LoadDetailEpisodes();
+        }
+        else if (refreshed && snapshot.Status == SeriesDetailStatus.Ready)
+            LoadDetailEpisodes(preserveSelection:true);
     }
 
     async Task LoadDetailCover(ChannelStore store,VodCard card,int seq)
@@ -231,7 +276,7 @@ public partial class MainWindow
 
     void OnDetailSeason(object sender,SelectionChangedEventArgs e)
     {
-        if (DetailEpisodes is null || _detailCard?.Series is null) return;
+        if (_updatingDetailSeasons || DetailEpisodes is null || _detailCard?.Series is null) return;
         _detailOffset = 0;
         LoadDetailEpisodes();
     }
@@ -240,10 +285,11 @@ public partial class MainWindow
     void OnDetailNext(object sender,RoutedEventArgs e)
     { if (!_detailBusy && _detailMore) { _detailOffset += ChannelStore.EpisodePageSize; LoadDetailEpisodes(); } }
 
-    async void LoadDetailEpisodes()
+    async void LoadDetailEpisodes(bool preserveSelection = false)
     {
         if (_detailStore is not { } store || _detailCard?.Series is not { } title ||
             DetailSeason.SelectedItem is not int season) return;
+        string? previousKey = preserveSelection && DetailEpisodes.SelectedItem is EpisodeRow episode ? episode.Channel.Key : null;
         int seq = _detailSeq, episodeSeq = ++_episodeSeq, offset = _detailOffset;
         _detailBusy = true; _detailRow = null;
         DetailWatch.IsEnabled = DetailPrev.IsEnabled = DetailNext.IsEnabled = false;
@@ -262,7 +308,11 @@ public partial class MainWindow
             _detailBusy = false;
             DetailPrev.IsEnabled = offset > 0;
             DetailNext.IsEnabled = _detailMore;
-            if (page.Episodes.Count > 0) DetailEpisodes.SelectedIndex = 0;
+            if (page.Episodes.Count > 0)
+            {
+                var previous = previousKey is null ? null : page.Episodes.FirstOrDefault(row => row.Channel.Key == previousKey);
+                DetailEpisodes.SelectedItem = previous ?? page.Episodes[0];
+            }
         }
         catch (Exception)
         {

@@ -273,7 +273,9 @@ static partial class Program
     static async Task CheckMiniPlayer(MainWindow window)
     {
         var video = window.FindName("Video");
-        var bar = (FrameworkElement)window.FindName("MiniBar");
+        var bar = (DockPanel)window.FindName("MiniBar");
+        var miniLabel = bar.Children.OfType<TextBlock>().Single();
+        var playerLabel = (TextBlock)window.FindName("PlaybackStateLabel");
         var controls = (FrameworkElement)window.FindName("ControlsBar");
         var library = (FrameworkElement)window.FindName("Library");
         var bounds = window.RestoreBounds;
@@ -281,8 +283,26 @@ static partial class Program
             PresentationSource.FromVisual(window)!, Environment.TickCount, key) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
 
         window.SetPlayerLayout(true);
+        window.UpdatePlaybackLabel(PlaybackState.Reconnecting);
+        window.OnBufferingChanged(true);
+        window.UpdatePlaybackLabel(PlaybackState.Opening);
+        if (playerLabel.Text != "CARREGANDO BUFFER")
+            throw new InvalidOperationException("O player descartou o buffer que chegou antes da abertura.");
         Click(window, "MiniPlayer");
-        await Wait(() => window.Topmost && bar.IsVisible && !controls.IsVisible && !library.IsVisible);
+        await Wait(() => window.Topmost && bar.IsVisible && !controls.IsVisible && !library.IsVisible &&
+            miniLabel.Text == "CARREGANDO BUFFER");
+        window.UpdatePlaybackLabel(PlaybackState.Playing);
+        if (playerLabel.Text != "CARREGANDO BUFFER")
+            throw new InvalidOperationException("O rótulo do buffer piscou ao iniciar a reprodução.");
+        window.UpdatePlaybackLabel(PlaybackState.Paused);
+        await Wait(() => miniLabel.Text == "PAUSADO");
+        window.UpdatePlaybackLabel(PlaybackState.Playing);
+        if (playerLabel.Text != "REPRODUZINDO")
+            throw new InvalidOperationException("O atraso para buffer breve não reiniciou ao retomar.");
+        await Wait(() => miniLabel.Text == "CARREGANDO BUFFER");
+        window.OnBufferingChanged(false);
+        await Wait(() => miniLabel.Text == "REPRODUZINDO");
+        window.UpdatePlaybackLabel(PlaybackState.Idle);
         Click(window, "RestorePlayer");
         await Wait(() => !window.Topmost && controls.IsVisible && library.IsVisible);
         if (window.MinWidth != 680 || window.MinHeight != 440 ||
@@ -303,7 +323,7 @@ static partial class Program
             ((ItemsControl)window.FindName("HomeShelves")).Items.Count > 0);
         if (video is null || !ReferenceEquals(video, window.FindName("Video")))
             throw new InvalidOperationException("A superfície de vídeo mudou na troca de modo.");
-        Console.WriteLine("Mini-player WPF, restauração, tela cheia, Esc e retorno ao início aprovados sem reprodução.");
+        Console.WriteLine("Mini-player WPF, rótulos de abertura/buffer/pausa, restauração, tela cheia, Esc e início aprovados sem reprodução.");
     }
 
     static void Click(Window window,string name) =>

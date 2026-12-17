@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.40.0 — Capas preservadas e versão visível
+
+- Preserva capas alternativas conhecidas ao reparar a mesma série da mesma fonte; descarta vínculos ambíguos ou desatualizados, sem reimportar episódios.
+- Interrompe consultas de busca substituídas na conexão SQLite, mesmo se o cancelamento ocorrer antes da primeira linha.
+- Exibe o primeiro item processado na importação M3U sem esperar 2.000; limita os avisos e mantém a lista anterior em caso de cancelamento.
+- Abre temporadas Xtream já salvas antes de consultar novas; preserva episódios, progresso e seleção se a consulta falhar ou completar em segundo plano.
+- Mantém o rótulo de buffer correto no player e miniplayer durante a reabertura, sem piscar em interrupções breves.
+- Mostra a versão em uso junto ao logo e distingue, em Desempenho, o pacote disponível no GitHub de uma publicação incompleta. A validação de procedência e integridade continua obrigatória.
+
 ## 0.39.0 — Resposta do catálogo e confiabilidade
 
 - **Capas:** preserva a capa atualizada manualmente contra respostas automáticas atrasadas; consulta alternativas em disco antes da rede; desocupa a fila cancelando downloads sem leitores.

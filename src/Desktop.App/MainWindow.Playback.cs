@@ -15,24 +15,42 @@ public partial class MainWindow
     WindowState _previousState;
     long? _playingId;
     bool _scrollToPlaying;
-    PlaybackState _lastPlaybackState;
+    PlaybackState _lastPlaybackState => _bufferIndicator.TransportState;
     ChannelRow? _previousChannel;
     readonly DispatcherTimer _bufferLabelTimer = new() { Interval = TimeSpan.FromMilliseconds(350) };
-    bool _bufferingNow;
+    readonly PlaybackBufferIndicator _bufferIndicator = new();
 
     void ResetBufferLabel()
     {
         _bufferLabelTimer.Stop();
-        _bufferingNow = false;
+        _bufferIndicator.ResetBuffering();
     }
 
     string PlayingLabel => _playingRow?.Kind == MediaKind.Live ? "AO VIVO" : "REPRODUZINDO";
 
+    void RefreshPlaybackLabel()
+    {
+        if (_bufferIndicator.DelayPending) _bufferLabelTimer.Start();
+        else _bufferLabelTimer.Stop();
+        string label = _bufferIndicator.VisibleState switch
+        {
+            PlaybackState.Opening => "ABRINDO",
+            PlaybackState.Buffering => "CARREGANDO BUFFER",
+            PlaybackState.Reconnecting => "RECONECTANDO",
+            PlaybackState.Paused => "PAUSADO",
+            PlaybackState.Error => "FALHA NA REPRODUÇÃO",
+            PlaybackState.Playing => PlayingLabel,
+            _ => ""
+        };
+        if (PlaybackStateLabel.Text != label) PlaybackStateLabel.Text = label;
+    }
+
     void ShowDelayedBufferLabel()
     {
         _bufferLabelTimer.Stop();
-        if (IsWatching && _bufferingNow && _lastPlaybackState == PlaybackState.Playing)
-            PlaybackStateLabel.Text = "CARREGANDO BUFFER";
+        if (!IsWatching) return;
+        _bufferIndicator.DelayElapsed();
+        RefreshPlaybackLabel();
     }
 
     // Não carregar DLLs, plugins e decodificadores ao navegar pela biblioteca.
@@ -58,43 +76,25 @@ public partial class MainWindow
         if (IsWatching && _previousChannel is { } previous) Play(previous);
     }
 
-    void OnBufferingChanged(bool buffering)
+    internal void UpdatePlaybackLabel(PlaybackState state)
+    {
+        _bufferIndicator.StateChanged(state);
+        RefreshPlaybackLabel();
+    }
+
+    internal void OnBufferingChanged(bool buffering)
     {
         if (!IsWatching) return;
-        _bufferingNow = buffering;
-        _bufferLabelTimer.Stop();
-        if (_lastPlaybackState == PlaybackState.Playing)
-        {
-            if (buffering) _bufferLabelTimer.Start();
-            else PlaybackStateLabel.Text = PlayingLabel;
-        }
-        else if (_lastPlaybackState == PlaybackState.Opening)
-            PlaybackStateLabel.Text = buffering ? "CARREGANDO BUFFER" : "ABRINDO";
+        _bufferIndicator.BufferingChanged(buffering);
+        RefreshPlaybackLabel();
     }
 
     void OnPlaybackState(PlaybackState state)
     {
         if (!IsWatching) return;
         if (state == PlaybackState.Error) LeaveMiniPlayer();
-        _lastPlaybackState = state;
-        if (state is PlaybackState.Opening or PlaybackState.Reconnecting or PlaybackState.Error or PlaybackState.Ended or PlaybackState.Idle)
-            ResetBufferLabel();
-        else if (state == PlaybackState.Paused) _bufferLabelTimer.Stop();
-        PlaybackStateLabel.Text = state switch
-        {
-            PlaybackState.Opening => "ABRINDO",
-            PlaybackState.Buffering => "CARREGANDO BUFFER",
-            PlaybackState.Reconnecting => "RECONECTANDO",
-            PlaybackState.Paused => "PAUSADO",
-            PlaybackState.Error => "FALHA NA REPRODUÇÃO",
-            PlaybackState.Playing => PlayingLabel,
-            _ => ""
-        };
-        if (state == PlaybackState.Playing)
-        {
-            if (_bufferingNow) _bufferLabelTimer.Start();
-            UpdateSoundControl();
-        }
+        UpdatePlaybackLabel(state);
+        if (state == PlaybackState.Playing) UpdateSoundControl();
         if (state != PlaybackState.Buffering) TrackMenu.IsEnabled = _playingRow is not null;
         PlayingTitle.ToolTip = _engine.RequestedMode + " (configuração solicitada, não confirmação do decoder efetivo)";
         if (state == PlaybackState.Buffering) return;
@@ -161,8 +161,7 @@ public partial class MainWindow
             PlayingTitle.Text = row.Name;
             RetryPlayback.Visibility = Visibility.Collapsed;
             ResetBufferLabel();
-            _lastPlaybackState = PlaybackState.Opening;
-            PlaybackStateLabel.Text = "ABRINDO";
+            UpdatePlaybackLabel(PlaybackState.Opening);
             Status.Text = "Abrindo…";
             Pause.Content = "\uE769";
             TrackMenu.IsEnabled = false;

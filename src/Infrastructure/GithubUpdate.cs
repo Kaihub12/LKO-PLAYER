@@ -5,6 +5,11 @@ using System.Text.Json;
 namespace Infrastructure;
 
 public sealed record GithubRelease(Version Version,string Zip,string Checksum);
+public sealed record GithubReleaseStatus(GithubRelease? LatestPackage,Version? IncompleteRelease)
+{
+    public GithubRelease? UpdateFor(Version current) =>
+        LatestPackage is { } release && release.Version>current ? release : null;
+}
 public sealed record UpdateDownloadProgress(long BytesReceived,long? TotalBytes,bool IsVerifying=false);
 
 public static partial class GithubUpdate
@@ -15,31 +20,43 @@ public static partial class GithubUpdate
     public static Version CurrentVersion { get; }=typeof(GithubUpdate).Assembly.GetName().Version is { } v ? new(v.Major,v.Minor,v.Build) : new(0,0,0);
     static readonly HttpClient Http=new(new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false,UseDefaultCredentials=false}){Timeout=Timeout.InfiniteTimeSpan};
 
-    public static GithubRelease? SelectRelease(string json,Version current)
+    public static GithubRelease? SelectRelease(string json,Version current) =>
+        InspectReleases(json).UpdateFor(current);
+
+    public static GithubReleaseStatus InspectReleases(string json)
     {
         using var doc=JsonDocument.Parse(json);
         GithubRelease? best=null;
+        Version? incomplete=null;
         foreach(var release in doc.RootElement.EnumerateArray())
         {
             if(release.GetProperty("draft").GetBoolean()) continue;
             var tag=release.GetProperty("tag_name").GetString() ?? "";
             if(!tag.StartsWith("v",StringComparison.Ordinal) || !Version.TryParse(tag[1..],out var version) ||
-                tag!="v"+version || version.Build<0 || version.Revision!=-1 || version<=current || (best is not null && version<=best.Version)) continue;
+                tag!="v"+version || version.Build<0 || version.Revision!=-1 || (best is not null && version<=best.Version)) continue;
             var name=$"LKO-PLAYER-{version}-win-x64.zip";
             string zip=Base+tag+"/"+name, hash=zip+".sha256";
-            var urls=release.GetProperty("assets").EnumerateArray()
+            var urls=release.GetProperty("assets").EnumerateArray().Where(IsAvailableAsset)
                 .Select(a=>a.GetProperty("browser_download_url").GetString()).ToHashSet(StringComparer.Ordinal);
             if(urls.Contains(zip) && urls.Contains(hash)) best=new(version,zip,hash);
+            else if(incomplete is null || version>incomplete) incomplete=version;
         }
-        return best;
+        return new(best,(best is null || incomplete>best.Version) ? incomplete : null);
     }
 
-    public static async Task<GithubRelease?> FindAsync(CancellationToken ct)
+    static bool IsAvailableAsset(JsonElement asset) =>
+        (!asset.TryGetProperty("state",out var state) || state.GetString()=="uploaded") &&
+        (!asset.TryGetProperty("size",out var size) || (size.ValueKind==JsonValueKind.Number && size.TryGetInt64(out var bytes) && bytes>0));
+
+    public static async Task<GithubReleaseStatus> CheckPublishedAsync(CancellationToken ct)
     {
         using var response=await Get(new Uri("https://api.github.com/repos/"+Repo+"/releases?per_page=50"),ct);
         var json=await ReadSmall(response,2*1024*1024,ct);
-        return SelectRelease(json,CurrentVersion);
+        return InspectReleases(json);
     }
+
+    public static async Task<GithubRelease?> FindAsync(CancellationToken ct) =>
+        (await CheckPublishedAsync(ct)).UpdateFor(CurrentVersion);
 
     static bool Trusted(Uri uri)=>uri.Scheme=="https" && uri.IsDefaultPort && uri.UserInfo.Length==0 &&
         (uri.Host is "github.com" or "api.github.com" or "release-assets.githubusercontent.com" or "objects.githubusercontent.com");

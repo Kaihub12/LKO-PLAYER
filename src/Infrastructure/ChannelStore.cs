@@ -146,6 +146,7 @@ public partial class ChannelStore
         using var insert = PrepareChannelInsert(db);
         using var episode = PrepareEpisodeInsert(db);
         var metadataCache = new ImportMetadataCache(_secret);
+        var progressSampler = progress is null ? null : new ImportProgressSampler(TimeProvider.System);
         long id = lastRetainedId, count = 0;
         bool deferred = false;
         await foreach (var ch in channels.WithCancellation(token).ConfigureAwait(false))
@@ -162,8 +163,13 @@ public partial class ChannelStore
             else InsertChannel(insert, episode, ++id, ch, metadataCache);
             count++;
             if (retained + count > M3uParser.MaxItems) throw new FormatException("Limite do catálogo excedido.");
-            if (count % 2000 == 0) progress?.Report(count);
+            if (progressSampler?.ShouldReport(count) == true)
+            {
+                token.ThrowIfCancellationRequested();
+                progress!.Report(count);
+            }
         }
+        token.ThrowIfCancellationRequested();
         if (count == 0) throw new FormatException("Nenhum item válido recebido. A biblioteca anterior foi mantida.");
         finalizing?.Report(count);
         CompleteCatalog(db, token, preserveMissingProgress: deferred || section.HasValue, afterId: lastRetainedId);
@@ -299,7 +305,7 @@ public partial class ChannelStore
         if (words.Length > 64) return [];
         var expressions = words.Select(word => $"\"{word.Replace("\"", "\"\"")}\"*").ToArray();
         using var db = Open();
-        using var registration = InterruptOnCancellation(db, token);
+        using var cancellation = SearchCancellation.Attach(db, token);
         if (alphabetical)
             db.CreateCollation("PTBR", (a, b) => string.Compare(a, b, true, System.Globalization.CultureInfo.GetCultureInfo("pt-BR")));
 

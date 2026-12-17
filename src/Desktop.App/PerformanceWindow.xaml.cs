@@ -1,5 +1,6 @@
 using System.Windows;
 using Core.Domain;
+using Infrastructure;
 
 namespace Desktop.App;
 
@@ -13,10 +14,18 @@ public partial class PerformanceWindow : Window
     public Infrastructure.PreparedUpdate? RollbackRequested { get; private set; }
     public bool UpdateRequested { get; private set; }
 
-    public PerformanceWindow(PerformanceMode current, long cacheBytes, long? diskBytes)
+    public PerformanceWindow(PerformanceMode current, long cacheBytes, long? diskBytes,
+        GithubReleaseStatus? published, bool releaseCheckFailed)
     {
         InitializeComponent();
-        UpdateVersion.Text = "Versão instalada: " + Infrastructure.GithubUpdate.CurrentVersion;
+        UpdateVersion.Text = "Versão em uso: " + GithubUpdate.CurrentVersion;
+        UpdatePublished.Text = published is null
+            ? releaseCheckFailed ? "Não foi possível conferir a publicação nesta sessão." : "Pacotes do GitHub ainda não consultados nesta sessão."
+            : published.LatestPackage is { } latest ? $"Último pacote oficial encontrado: {latest.Version} (ZIP e SHA-256)."
+            : "Nenhum pacote oficial completo encontrado no GitHub.";
+        if (published?.IncompleteRelease is Version pending)
+            UpdatePublished.Text += $"\nA release {pending} ainda não tem ZIP e SHA-256 disponíveis.";
+
         if (_previous is not null)
         {
             RestoreVersion.Content = "Voltar à versão " + _previous.Key.Split('-')[0];
