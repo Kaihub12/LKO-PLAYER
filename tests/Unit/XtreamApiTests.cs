@@ -9,6 +9,7 @@ public sealed class XtreamApiTests
     {
         public List<string> Actions { get; } = [];
         public bool AlternateFields { get; init; }
+        public bool UnnamedCategories { get; init; }
         public bool Reject { get; init; }
         public string? EmptyAction { get; set; }
         public bool Updated { get; set; }
@@ -34,6 +35,11 @@ public sealed class XtreamApiTests
             {
                 if (action=="get_vod_categories") json="""[null,{"category_id":"?"}]""";
                 if (action=="get_vod_streams") json="""[{"stream_id":"22","name":"Filme","category_id":"2","category_name":"Cinema","container_extension":"mp4","stream_icon":[null,42,{}, "/posters/first.jpg","/posters/second.jpg"]}]""";
+            }
+            if (UnnamedCategories)
+            {
+                if (action=="get_vod_categories") json="""[{"category_id":2,"category_name":"Drama"},{"category_id":"2","category_name":"  "},{"category_id":3},{"category_id":4,"category_name":"  "}]""";
+                if (action=="get_vod_streams") json="""[{"stream_id":22,"name":"Primeiro","category_id":"2","category_name":"Outro","container_extension":"mp4"},{"stream_id":23,"name":"Segundo","category_id":"3","category_name":"Cinema","container_extension":"mp4"},{"stream_id":24,"name":"Terceiro","category_id":"4","container_extension":"mp4"}]""";
             }
             if (Updated) json = json.Replace("Canal","Telejornal").Replace("Filme","Longa").Replace("Série","Novela");
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new StringContent(json)});
@@ -232,4 +238,16 @@ public sealed class XtreamApiTests
         Assert.Equal(1,handler.Calls);
     }
 
+
+    [Fact]
+    public async Task Categoria_sem_nome_nao_apaga_grupo_valido_nem_fallback_do_item()
+    {
+        using var handler = new Fake { UnnamedCategories = true };
+        using var client = new HttpClient(handler);
+        var source = XtreamApiSource.CreateLocation("https://example.test","u","p");
+        var rows = new List<Channel>();
+        await foreach (var row in XtreamApiSource.StreamAsync(source,client:client,section:MediaKind.Movie))
+            rows.Add(row);
+        Assert.Equal(new[]{"Drama","Cinema","Filmes"},rows.Select(x=>x.Group));
+    }
 }

@@ -5,6 +5,16 @@ namespace Infrastructure;
 
 public partial class ChannelStore
 {
+    public string[] ReadCachedSeriesArtworkAlternatives(SeriesTitle title, bool allowHttp)
+    {
+        using var db = Open();
+        if (Scalar(db, "SELECT m.candidates FROM series_artwork_match m WHERE m.title=$p0 AND m.grp=$p1 AND " +
+            ValidArtworkState,title.Title,title.Group) is not byte[] cached) return [];
+        return (JsonSerializer.Deserialize<string[]>(_secret.Unprotect(cached)) ?? [])
+            .Select(value => ArtworkAddress.Accept(value,allowHttp)).OfType<string>()
+            .Distinct(StringComparer.Ordinal).Take(8).ToArray();
+    }
+
     // O índice mapeia inclusive títulos sem cover. Nunca adivinhar series_id
     // a partir do ID de um episódio. As alternativas são protegidas e expiram.
     public async Task<string[]> SeriesArtworkAlternativesAsync(SeriesTitle title,bool allowHttp,

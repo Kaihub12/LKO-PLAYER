@@ -173,7 +173,9 @@ public static partial class XtreamApiSource
             {
                 var id = Field(category,"category_id");
                 if (id.Length is <1 or >19 || !id.All(char.IsAsciiDigit)) continue;
-                categories[id] = NameCategory(category,label);
+                var name = Text(category,"category_name");
+                if (name.Length > 0) categories[id] = name;
+                else categories.TryAdd(id,name);
                 if (categories.Count > 100000) throw new FormatException("Categorias Xtream demais.");
             }
             var action = kind == MediaKind.Series ? "get_series" : "get_" + prefix + "_streams";
@@ -183,7 +185,7 @@ public static partial class XtreamApiSource
             {
                 ct.ThrowIfCancellationRequested();
                 var title = Name(item);
-                if (!categories.TryGetValue(Field(item,"category_id"),out var group))
+                if (!categories.TryGetValue(Field(item,"category_id"),out var group) || group.Length == 0)
                     group = NameCategory(item,label);
                 if (kind != MediaKind.Series)
                 {

@@ -15,6 +15,37 @@ public sealed class GithubUpdateTests
         Assert.Equal(new Version(0,23,0),GithubUpdate.SelectRelease(json,new(0,22,0))?.Version);
         Assert.Null(GithubUpdate.SelectRelease(json,new(0,23,0)));
     }
+    [Fact]
+    public void Hash_respeita_cancelamento_durante_um_arquivo_sem_ler_o_restante()
+    {
+        using var cts = new CancellationTokenSource();
+        using var input = new CancelAfterReadStream(new byte[150000], cts);
+        Assert.Throws<OperationCanceledException>(() => GithubUpdate.PackageHash(input, cts.Token));
+        Assert.True(input.Position > 0 && input.Position < input.Length);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(201001)]
+    public void Hash_do_pacote_continua_sendo_o_sha256_integral(int tamanho)
+    {
+        byte[] data = new byte[tamanho];
+        new Random(42).NextBytes(data);
+        using var input = new MemoryStream(data);
+        Assert.Equal(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(data)),
+            GithubUpdate.PackageHash(input, CancellationToken.None));
+    }
+
+    sealed class CancelAfterReadStream(byte[] bytes, CancellationTokenSource cts) : MemoryStream(bytes)
+    {
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            int n = base.Read(buffer, offset, count);
+            cts.Cancel();
+            return n;
+        }
+    }
+
     [Theory]
     [InlineData("../escape")]
     [InlineData("x/../../escape")]

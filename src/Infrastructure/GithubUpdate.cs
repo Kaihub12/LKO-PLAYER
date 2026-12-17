@@ -89,12 +89,32 @@ public static partial class GithubUpdate
         return full;
     }
 
-    static void VerifyHash(string file,string expected)
+    static void VerifyHash(string file,string expected,CancellationToken ct)
     {
         if(expected.Length!=64 || !expected.All(Uri.IsHexDigit)) throw new InvalidDataException("SHA-256 inválido.");
         using var input=File.OpenRead(file);
-        if(!Convert.ToHexString(SHA256.HashData(input)).Equals(expected,StringComparison.OrdinalIgnoreCase))
+        if(!PackageHash(input,ct).Equals(expected,StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("SHA-256 divergente.");
+    }
+
+    internal static string PackageHash(Stream input, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        var buffer = System.Buffers.ArrayPool<byte>.Shared.Rent(64 * 1024);
+        try
+        {
+            while (true)
+            {
+                ct.ThrowIfCancellationRequested();
+                int count = input.Read(buffer, 0, 64 * 1024);
+                if (count == 0) break;
+                hash.AppendData(buffer, 0, count);
+            }
+            ct.ThrowIfCancellationRequested();
+            return Convert.ToHexString(hash.GetHashAndReset());
+        }
+        finally { System.Buffers.ArrayPool<byte>.Shared.Return(buffer); }
     }
 
     internal static string VerifyPackage(string folder,Version version, CancellationToken ct = default)
@@ -116,7 +136,7 @@ public static partial class GithubUpdate
             var path=SafePath(folder,entry.GetProperty("path").GetString() ?? "");
             if(!files.Add(path) || files.Count>20000) throw new InvalidDataException();
             if((File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0) throw new InvalidDataException();
-            VerifyHash(path,entry.GetProperty("sha256").GetString() ?? "");
+            VerifyHash(path,entry.GetProperty("sha256").GetString() ?? "",ct);
         }
         if(!files.Contains(Path.Combine(folder,"Desktop.App.exe")) ||
             Directory.EnumerateFiles(folder,"*",SearchOption.AllDirectories).Any(p=>p!=manifest && !files.Contains(p))) throw new InvalidDataException();
@@ -159,7 +179,7 @@ public static partial class GithubUpdate
             }
             bytesReceived?.Report(0);
             ct.ThrowIfCancellationRequested();
-            VerifyHash(zip,hash);
+            VerifyHash(zip,hash,ct);
             using(var archive=ZipFile.OpenRead(zip))
             {
                 if(archive.Entries.Count>20000) throw new InvalidDataException();

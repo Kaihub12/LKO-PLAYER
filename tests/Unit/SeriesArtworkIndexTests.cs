@@ -186,6 +186,8 @@ public sealed class SeriesArtworkIndexTests
             await store.RefreshSeriesArtworkIndexAsync(false,true,client:client);
             var title=store.ReadSeries("Obra","").Titles.Single();
             Assert.Null(store.ArtworkFor(title));
+            Assert.Empty(store.ReadCachedSeriesArtworkAlternatives(title,false));
+            Assert.Equal(0,handler.DetailCalls);
             if(cancelFirst)
                 await Assert.ThrowsAnyAsync<OperationCanceledException>(()=>
                     store.SeriesArtworkAlternativesAsync(title,false,cancel.Token,client));
@@ -194,7 +196,10 @@ public sealed class SeriesArtworkIndexTests
             Assert.Equal(expected,await store.SeriesArtworkAlternativesAsync(title,false,client:client));
             Assert.Equal(cancelFirst ? 2 : 1,handler.DetailCalls);
             Assert.Single(store.ReadEpisodes(title,1).Episodes);
+            var reopened = new CatalogLibrary(folder.FullName,new Protector()).Open(1);
+            Assert.Equal(expected,reopened.ReadCachedSeriesArtworkAlternatives(title,false));
             store.ForgetCatalogSource();
+            Assert.Empty(reopened.ReadCachedSeriesArtworkAlternatives(title,false));
             Assert.Empty(await store.SeriesArtworkAlternativesAsync(title,false,client:client));
         }
         finally { folder.Delete(true); }

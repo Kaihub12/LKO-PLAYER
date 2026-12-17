@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.37.0 — Capas em cache e estabilidade
+
+- Reaproveita capas alternativas de séries em modo somente cache, sem consultar o provedor.
+- Seleciona a página da busca alfabética antes de carregar favoritos e progresso, preservando filtros, ordem e desempate.
+- Preserva categorias Xtream válidas mesmo quando a fonte envia registros duplicados sem nome.
+- Reinicia o prazo de reconexão ao retomar com buffer ativo, sem contar o tempo em pausa.
+- Permite cancelar a verificação SHA-256 da atualização sem desativar nenhuma checagem de integridade.
+
 ## 0.36.0 — Capas e categorias Xtream
 
 Ao cancelar uma consulta de capa de série, o player libera a próxima tentativa sem esperar 90 segundos. O Xtream aceita listas de imagens nos campos de capa de canais, filmes e séries. A importação ignora IDs de categoria inválidos e usa a categoria informada no item quando disponível.

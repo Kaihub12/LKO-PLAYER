@@ -5,18 +5,27 @@ namespace Core.Domain;
 public sealed class PlaybackWatchdog
 {
     long? _opening, _buffering, _playing;
-    bool _started;
+    bool _started, _paused;
 
     public void Start(long now) { Reset(); _opening = now; }
     public void Reset()
     {
         _opening = _buffering = _playing = null;
+        _started = _paused = false;
+    }
+
+    public void Pause()
+    {
+        _opening = _playing = null;
         _started = false;
+        _paused = true;
     }
 
     public void Playing(long now)
     {
         _opening = null;
+        if (_paused && _buffering is not null) _buffering = now;
+        _paused = false;
         _started = true;
         if (_buffering is null) _playing ??= now;
     }

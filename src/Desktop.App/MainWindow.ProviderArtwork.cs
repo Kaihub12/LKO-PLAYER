@@ -20,11 +20,21 @@ internal static class CatalogArtworkService
         var address = card.Movie is { } row ? store.ArtworkFor(row) :
             card.Series is { } series ? store.ArtworkFor(series) : null;
         var image = await PosterLoader.LoadAsync(address,token,identity,dimension,allowNetwork,priority:priority).ConfigureAwait(false);
-        if (image is not null || !allowNetwork) return image;
+        if (image is not null) return image;
         if (card.Series is { } seriesTitle)
         {
             try
             {
+                if (!allowNetwork)
+                {
+                    foreach (var candidate in store.ReadCachedSeriesArtworkAlternatives(seriesTitle,mode.AllowHttpArtwork))
+                    {
+                        if (candidate == address) continue;
+                        if (await PosterLoader.LoadAsync(candidate,token,identity,dimension,false,priority:priority).ConfigureAwait(false) is { } cached)
+                            return cached;
+                    }
+                    return null;
+                }
                 // M3U legado: obter o índice de capas pelo ID da série, sem baixar episódios.
                 await store.RefreshSeriesArtworkIndexAsync(mode.AllowHttpArtwork,false,token).ConfigureAwait(false);
                 var indexed = store.ArtworkFor(seriesTitle);
@@ -44,7 +54,7 @@ internal static class CatalogArtworkService
             catch (Exception) { PosterLoader.RecordPipelineFailure(); }
             return null;
         }
-        if (card.Movie is not { Kind:MediaKind.Movie } movie) return null;
+        if (!allowNetwork || card.Movie is not { Kind:MediaKind.Movie } movie) return null;
         try
         {
             var info = await store.ProviderMovieInfoAsync(movie,mode.AllowHttpArtwork,token).ConfigureAwait(false);

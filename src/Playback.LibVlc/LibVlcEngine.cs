@@ -77,7 +77,7 @@ public sealed class LibVlcEngine : IPlaybackEngine
                 return;
             }
             if (state == PlaybackState.Playing) { _everPlayed = true; _paused=false; _watchdog.Playing(Environment.TickCount64); }
-            if (state == PlaybackState.Paused) { _paused=true; _watchdog.Reset(); }
+            if (state == PlaybackState.Paused) { _paused=true; _watchdog.Pause(); }
             if (state == PlaybackState.Ended) { _source = null; _watchdog.Reset(); }
             StateChanged?.Invoke(state);
         }, null);

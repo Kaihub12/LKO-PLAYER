@@ -1,5 +1,7 @@
 # Estado do projeto (17/12/2026)
 
+**0.37.0** — Cinco ajustes de capas, busca, Xtream, reprodução e cancelamento do atualizador. Base 348cb09f. 358 testes unitários passaram no .NET 10 em Linux; compilação cruzada WPF e pacote de teste Windows x64 passaram. CI Windows e validação com catálogo autorizado ainda pendentes. Até a publicação oficial, o ZIP recomendado continua sendo o 0.36.0.
+
 **0.36.0** — Ao cancelar uma consulta de capa de série, o player libera a próxima tentativa sem esperar 90 segundos. O Xtream aceita listas de imagens nos campos de capa de canais, filmes e séries. A importação ignora IDs de categoria inválidos e usa a categoria informada no item quando disponível. Testes sintéticos adicionados para cancelamento e nova tentativa, deduplicação e importação com categoria inválida. SDK .NET indisponível localmente. Acompanhar CI Windows, publicação do ZIP e aceite com fonte autorizada. O README já oferece a 0.35.0.
 
 **0.35.0 — Xtream Connection:** CI 49861314749 da 0.34.0 reprovada por `ANDEXISTS` em consulta SQLite de alternativas de capa (344/346 testes aprovados); espaço corrigido. Nova consulta de conta, diagnóstico sem segredos, opção de lembrar fonte no formulário Xtream, API nativa sugerida em listas vazias e proteção contra troca de formato sobre biblioteca existente pelo formulário. Testes sintéticos adicionados; nova CI, pacote oficial e validação com fonte real pendentes. A release oficial anterior permanece 0.33.0 até confirmação.

@@ -64,4 +64,22 @@ public sealed class CatalogSearchTests : IDisposable
         Assert.Empty(_store.Search(new string('x', 4096), "", false, 10));
         Assert.Equal(new[] { "a", "c" }, _store.Search("Esta\tNorte", "", false, 10).Select(x => x.Key));
     }
+
+    [Fact]
+    public void Ordem_alfabetica_pagina_antes_de_carregar_metadados_sem_perder_empates()
+    {
+        _store.Replace([
+            new("z", "Estação Sul", "Filmes", "https://example.invalid/movie/z", Kind: MediaKind.Movie),
+            new("a", "Estação Norte", "Filmes", "https://example.invalid/movie/a", Kind: MediaKind.Movie),
+            new("b", "Estação Norte", "Filmes", "https://example.invalid/movie/b", Kind: MediaKind.Movie),
+            new("tv", "Estação A", "Filmes", "https://example.invalid/live/1", Kind: MediaKind.Live)]);
+        _store.ToggleFavorite("b");
+        _store.SaveProgress("b", new PlaybackProgress(10_000, 60_000));
+        var item = Assert.Single(_store.Search("estacao", "Filmes", false, 1, alphabetical: true, kind: MediaKind.Movie, offset: 1));
+        Assert.Equal("b", item.Key);
+        Assert.True(item.Favorite);
+        Assert.Equal(new PlaybackProgress(10_000, 60_000), item.Progress);
+        Assert.Equal(new[]{"a", "b", "z"}, _store.Search("", "Filmes", false, 3, alphabetical: true, kind: MediaKind.Movie).Select(x => x.Key));
+    }
+
 }

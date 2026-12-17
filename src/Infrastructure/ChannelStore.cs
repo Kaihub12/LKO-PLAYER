@@ -305,17 +305,18 @@ public partial class ChannelStore
         // entrega rowids em ordem e pode parar na primeira página, sem um IN
         // com todas as correspondências de um prefixo comum.
         string sql;
-        if (!favorites && !recents && !alphabetical)
+        if (!favorites && !recents)
         {
-            var ids = words.Length == 0 ? "SELECT id FROM channels WHERE 1=1" :
-                group.Length == 0 && kind is null ? "SELECT rowid AS id FROM search WHERE search MATCH $p0" :
+            var ids = words.Length == 0 ? "SELECT c.id FROM channels c WHERE 1=1" :
+                !alphabetical && group.Length == 0 && kind is null ? "SELECT rowid AS id FROM search WHERE search MATCH $p0" :
                 "SELECT search.rowid AS id FROM search CROSS JOIN channels c ON c.id=search.rowid WHERE search MATCH $p0";
-            if (group.Length > 0) ids += words.Length == 0 ? " AND grp=$p1" : " AND c.grp=$p1";
-            if (kind is not null) ids += " AND media_kind=$p3";
-            var orderBy = words.Length == 0 ? "id" : "search.rowid";
+            if (group.Length > 0) ids += " AND c.grp=$p1";
+            if (kind is not null) ids += " AND c.media_kind=$p3";
+            var finalOrder = alphabetical ? "c.name COLLATE PTBR, c.id" : "c.id";
+            var orderBy = alphabetical || words.Length == 0 ? finalOrder : "search.rowid";
             sql = $"WITH page AS MATERIALIZED ({ids} ORDER BY {orderBy} LIMIT $p2 OFFSET $p4)\n" +
                 ChannelSelect.Replace("FROM channels c", "FROM page CROSS JOIN channels c ON c.id=page.id") +
-                " ORDER BY c.id";
+                $" ORDER BY {finalOrder}";
         }
         else
         {
