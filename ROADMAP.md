@@ -2,11 +2,27 @@
 
 Revisão de escopo aprovada pelo usuário em 15/12/2026. Substitui os requisitos de operação gerenciada da especificação Especificacao_Tecnica_IPTV_Windows.docx v1.0; o documento original permanece referência técnica histórica, não meta integral. O produto é um player Windows de uso próprio e local, sem fornecimento de conteúdo. A internet pode ser necessária para consumir fontes autorizadas, programação, imagens e atualização opcional; o aplicativo e o catálogo local não exigem cadastro ou servidor de ativação.
 
+## Plano vigente — pesquisa comparativa de 17/12/2026
+
+Prioridade: sair da lista de pequenos ajustes e fechar jornadas que o usuário consegue verificar no Windows. Esta sequência organiza as próximas entregas; não atribui números de versão nem remove os requisitos P0. Veja [evidências, referências e limites da comparação](docs/COMPARATIVO-PLAYERS.md) e a [matriz de aceite](docs/ACCEPTANCE.md). A manutenção existente pode avançar em paralelo, sem contar como fechamento destes marcos.
+
+| Ordem | Entrega | Resultado verificável |
+|---|---|---|
+| 1 · P0 | Séries Xtream que abrem mesmo com itens incompletos | Uma resposta com episódio válido e outro sem extensão mantém o válido acessível; o incompleto recebe estado claro, sem inventar extensão. Resposta parcial não apaga episódios bons do cache nem cruza fontes ou IDs de série. |
+| 2 · P0 | Imagem certa no lugar certo | Pôster da série, fundo dos detalhes e miniatura do episódio têm papéis distintos. Usar os campos válidos do provedor, inclusive alternativas, sem trocar pôster por imagem arbitrária. Priorizar o que está na tela, tentar cache antes da rede quando aplicável e permitir reparar um título sem reimportar. |
+| 3 · P0 | Buscar, abrir, voltar e continuar | Voltar de detalhes ou reprodução restaura lista, categoria, filtro, busca, página, rolagem e foco. Retomar usa o episódio e a posição corretos, inclusive com títulos iguais de fontes diferentes. Medir a jornada em catálogo grande e validar com teclado. |
+| 4 · P0 | Saber por que algo não abriu | Separar estados e ações de fonte, catálogo, guia, imagens e reprodução. Distinguir dados ausentes/inválidos, falha HTTP, mídia indisponível e falha de decodificação; um problema não deve obrigar a recarregar tudo. Preservar dados salvos e manter diagnóstico sem credenciais. |
+| 5 · P1 | Atalhos úteis da biblioteca | Considerar fixar grupos por fonte/tipo, origem visível na busca unificada e consultar o guia sem perder a TV atual. Só avançar sem comprometer desempenho ou os P0. |
+
+**Validação comum:** medir tempo até o primeiro resultado e detalhe utilizável, tempo de retorno, p50/p95 e pico de memória em catálogo sintético comparável. Registrar separadamente teste automatizado de Windows e aceite em hardware modesto com fonte autorizada. Conservar SQLite, DPAPI, favoritos, histórico, backups, modo econômico e atualização opcional. O alvo permanece Windows pessoal/local; os apps mobile/TV são referências de fluxos, não um projeto de portar plataforma, trocar LibVLC por ExoPlayer ou adicionar revenda.
+
+## Histórico de entregas e validações
+
 ## Validação da 0.40.0
 
 - Testar terceiro reparo da mesma série já associada, sem apagar miniatura válida ou misturar origens.
 - Verificar lista antiga intacta após cancelar a importação, consulta de busca obsoleta interrompida e temporadas Xtream salvas em caso de indisponibilidade.
-- Confirmar no WPF o indicador de buffering no miniplayer e os estados do atualizador. Publicar o ZIP somente com a CI Windows verde.
+- Confirmar no WPF o indicador de buffering no miniplayer e os estados do atualizador. [CI Windows aprovada](https://github.com/Kaihub12/LKO-PLAYER/actions/runs/50147648017) e [ZIP oficial publicado](https://github.com/Kaihub12/LKO-PLAYER/releases/tag/v0.40.0). Aceite em Windows real com fonte autorizada segue pendente.
 
 ## Validação da 0.39.0
 
@@ -62,7 +78,7 @@ Revisão de escopo aprovada pelo usuário em 15/12/2026. Substitui os requisitos
 
 - Corrigir SQL do fallback de capas da 0.34.0, validar diagnóstico de conta, modo nativo em listas novas, consentimento para lembrar fonte e proteção da biblioteca legada. Validar CI e uso real antes de declarar concluído.
 
-## Próximas entregas — ordem proposta
+## Requisitos permanentes de entrega (P0 e opcionais)
 
 | Prioridade | Entrega | Critério de aceite |
 |---|---|---|
@@ -122,7 +138,7 @@ Validar todos os itens P0 aplicáveis, inclusive execução e reprodução real 
 
 - 0.10.1: priorizar falha relatada ao abrir Filmes. Corrigir binding de progresso e reagrupamento durante layout; validar galeria populada na CI e com catálogo real. Capas continuam pendentes.
 
-## Ciclo de dez entregas após 0.10.1 (prioridade solicitada em 15/12/2026)
+## Histórico: ciclo de dez entregas após 0.10.1 (15/12/2026)
 
 | Entrega planejada | Escopo | Aceite mínimo |
 |---|---|---|

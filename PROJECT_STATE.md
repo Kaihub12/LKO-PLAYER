@@ -1,6 +1,12 @@
 # Estado do projeto (17/12/2026)
 
-**0.40.0** — Seis correções: reparo de capas sem perder alternativas válidas, cancelamento da busca SQLite, progresso M3U desde o primeiro item, temporadas salvas com fonte Xtream indisponível, indicador de buffering e versão visível. 458 testes unitários passaram no .NET 10.0.405/Linux; WPF e galeria compilaram para Windows sem avisos ou erros. Os cenários locais usam dados sintéticos. A CI Windows, o ZIP oficial e o aceite com provedor real são validações separadas.
+## Direção atual — séries, imagens e navegação
+
+A [pesquisa comparativa](docs/COMPARATIVO-PLAYERS.md) gerou uma nova [ordem de entregas](ROADMAP.md) e [casos de aceite](docs/ACCEPTANCE.md). Na 0.40.0, uma amostra controlada reproduziu três lacunas: um episódio sem extensão derrubou a resposta inteira; apenas `info.backdrop_path` não forneceu imagem utilizável; e `episode.info.movie_image` não chegou como miniatura. Esses casos não foram confirmados na lista real. As correções, o retorno a filtros/rolagem/foco e a separação dos diagnósticos estão planejados, não implementados por esta revisão. O ZIP atual não mudou.
+
+## Versões entregues
+
+**0.40.0** — Seis correções: reparo de capas sem perder alternativas válidas, cancelamento da busca SQLite, progresso M3U desde o primeiro item, temporadas salvas com fonte Xtream indisponível, indicador de buffering e versão visível. 458 testes unitários passaram no .NET 10.0.405/Linux; WPF e galeria compilaram para Windows sem avisos ou erros. Os cenários locais usam dados sintéticos. A [CI Windows](https://github.com/Kaihub12/LKO-PLAYER/actions/runs/50147648017) passou e o [ZIP oficial](https://github.com/Kaihub12/LKO-PLAYER/releases/tag/v0.40.0) foi publicado. O aceite com provedor real é separado e permanece pendente.
 
 **0.39.0** — Dezoito melhorias em seis frentes: capas, busca, M3U, Xtream, reprodução e atualização. 429 testes unitários passaram no .NET 10.0.405/Linux; a aplicação WPF e a galeria compilaram para Windows sem avisos ou erros. No ensaio sintético de leitura e parser de 277.420 itens M3U em Linux, as alocações cumulativas caíram de cerca de 954 MB para 470 MB, sem mudanças na contagem ou checksum agregado do catálogo. Isso não mede pico de RAM, SQLite, rede nem o aplicativo no Windows. A [CI Windows](https://github.com/Kaihub12/LKO-PLAYER/actions/runs/50144621365) e o [ZIP oficial da 0.39.0](https://github.com/Kaihub12/LKO-PLAYER/releases/tag/v0.39.0) foram confirmados.
 

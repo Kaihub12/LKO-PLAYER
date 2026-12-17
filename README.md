@@ -238,6 +238,8 @@ dotnet publish src/Desktop.App -c Release -r win-x64 --self-contained -o out
 
 ## Evolução
 
+**Próximos passos (planejados):** abrir séries mesmo quando a fonte entrega episódios incompletos, melhorar pôsteres e miniaturas, preservar o ponto da navegação ao voltar e mostrar onde ocorreu uma falha. A ordem e os critérios estão no [roadmap](ROADMAP.md), com a [pesquisa comparativa](docs/COMPARATIVO-PLAYERS.md) como referência. São planos para Windows, não recursos já presentes no ZIP.
+
 | Versão | Entrega |
 |---|---|
 | 0.1–0.4 | Purple Cinema, biblioteca, cache e otimizações |
@@ -259,6 +261,8 @@ Ainda faltam aceite visual e teste prolongado de oito horas em Windows real, com
 
 - [Roadmap e critérios de aceite](ROADMAP.md)
 - [Estado do projeto e evidências](PROJECT_STATE.md)
+- [Pesquisa comparativa de players](docs/COMPARATIVO-PLAYERS.md)
+- [Matriz de aceite e protocolo Windows](docs/ACCEPTANCE.md)
 - [Histórico de versões](CHANGELOG.md)
 - [Teste de reprodução LibVLC](tests/PlaybackSmoke/README.md)
 - [Benchmark de catálogo](tools/CatalogBenchmark/README.md)

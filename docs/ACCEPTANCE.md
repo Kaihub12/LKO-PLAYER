@@ -20,6 +20,18 @@ Auditoria em 15/12/2026. Escopo normativo: ROADMAP.md. Nenhum percentual de prod
 | Distribuição | ZIP oficial, SHA-256, instalação x64, rollback com fixtures | Assinatura digital; rollback de binários reais, atalho e atualização em máquina de teste |
 | Aceite real | runner Windows e galeria em larguras lógicas 720/910/1366 DIP | Windows 10/11 reais, 1366×768, DPI 100/125/150/200%, teclado, sessão contínua 8h e trocas repetidas |
 
+## Casos exigidos para o plano vigente (pendentes)
+
+A [CI da 0.40.0](https://github.com/Kaihub12/LKO-PLAYER/actions/runs/50147648017) e a [publicação do ZIP](https://github.com/Kaihub12/LKO-PLAYER/releases/tag/v0.40.0) foram verificadas. Isso não aprova os novos casos do [roadmap](../ROADMAP.md), nem substitui Windows real.
+
+| Caso | Evidência exigida na entrega |
+|---|---|
+| Resposta Xtream parcial | Fixture com episódios válido e inválido na mesma série: manter o válido, não inferir extensão, preservar cache e progresso; conferir que outra fonte/série não recebe dados da primeira. Windows: abrir o episódio válido e ver um estado claro para o indisponível. |
+| Imagens por função | Provar casos de pôster válido, alternativa em cache sem rede, só fundo, miniatura de episódio em metadados aninhados e nenhuma imagem. No WPF, fundo não ocupa automaticamente todo campo de pôster; homônimos não compartilham imagem; reparo de um título não reimporta a lista. |
+| Voltar e retomar | Buscar em catálogo grande, descer na lista, abrir detalhes, reproduzir e voltar com mouse e teclado. Comparar fonte, categoria, filtro, busca, página, rolagem e foco; retomar o mesmo episódio na posição salva. Incluir 1366×768 e escala de 100% e 200%. |
+| Diagnóstico localizado | Simular ausência de metadados, erro da fonte, falha de imagem, guia sem correspondência e erro de reprodução. Cada estado indica a ação pertinente e mantém biblioteca e atividade; logs de suporte sem URL de mídia, usuário, senha ou tokens. |
+| Desempenho e aceite real | Antes/depois com mesma versão de fixture, máquina, perfil de cache e catálogo; registrar p50/p95 da busca/detalhe, latência até retorno e pico de RAM. Em Windows modesto com fonte autorizada, registrar o que abriu e o estágio do que falhou, separadamente dos dados sintéticos. |
+
 ## Protocolo manual pendente
 Usar somente fonte própria/autorizada, sem publicar URL, usuário ou senha. Anotar versão e commit do manifesto, Windows, CPU, GPU, RAM, resolução, escala e perfil de desempenho. Conferir hash do ZIP antes da instalação. Fazer backup antes de atualizar.
 1. Importar fonte local e fonte autorizada, cancelar atualização no meio e comprovar catálogo anterior.
