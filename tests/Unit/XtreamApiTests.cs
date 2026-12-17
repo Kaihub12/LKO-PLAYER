@@ -8,6 +8,7 @@ public sealed class XtreamApiTests
     sealed class Fake : HttpMessageHandler
     {
         public List<string> Actions { get; } = [];
+        public bool AlternateFields { get; init; }
         public bool Reject { get; init; }
         public string? EmptyAction { get; set; }
         public bool Updated { get; set; }
@@ -29,9 +30,28 @@ public sealed class XtreamApiTests
                 _ => throw new InvalidOperationException()
             };
             if (action == EmptyAction) json = "[]";
+            if (AlternateFields)
+            {
+                if (action=="get_vod_categories") json="""[null,{"category_id":"?"}]""";
+                if (action=="get_vod_streams") json="""[{"stream_id":"22","name":"Filme","category_id":"2","category_name":"Cinema","container_extension":"mp4","stream_icon":[null,42,{}, "/posters/first.jpg","/posters/second.jpg"]}]""";
+            }
             if (Updated) json = json.Replace("Canal","Telejornal").Replace("Filme","Longa").Replace("Série","Novela");
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new StringContent(json)});
         }
+    }
+
+    [Fact]
+    public async Task Preserva_filme_com_categoria_invalida_e_lista_de_capas()
+    {
+        using var handler=new Fake { AlternateFields=true };
+        using var client=new HttpClient(handler);
+        var source=XtreamApiSource.CreateLocation("https://example.test","u","p");
+        var rows=new List<Channel>();
+        await foreach (var row in XtreamApiSource.StreamAsync(source,client:client,section:MediaKind.Movie))
+            rows.Add(row);
+        var movie=Assert.Single(rows);
+        Assert.Equal("Cinema",movie.Group);
+        Assert.Equal("https://example.test/posters/first.jpg",movie.Artwork);
     }
 
     [Fact]

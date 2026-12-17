@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.36.0 — Capas e categorias Xtream
+
+Ao cancelar uma consulta de capa de série, o player libera a próxima tentativa sem esperar 90 segundos. O Xtream aceita listas de imagens nos campos de capa de canais, filmes e séries. A importação ignora IDs de categoria inválidos e usa a categoria informada no item quando disponível.
+
+A leitura examina até 16 elementos por campo e mantém até oito alternativas distintas nos detalhes de série.
+
 ## 0.35.0 — Xtream Connection (CI pendente)
 
 - Corrige concatenação SQL `ANDEXISTS` que bloqueou os dois testes de alternativas de capas na CI 49861314749 (344 aprovados, 2 reprovados).

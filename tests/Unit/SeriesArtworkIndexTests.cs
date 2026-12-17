@@ -12,7 +12,7 @@ public sealed class SeriesArtworkIndexTests
         public byte[] Protect(string text)=>Encoding.UTF8.GetBytes(text);
         public string Unprotect(byte[] data)=>Encoding.UTF8.GetString(data);
     }
-    sealed class Api(bool decorated=false,bool noCover=false,bool wrongId=false) : HttpMessageHandler
+    sealed class Api(bool decorated=false,bool noCover=false,bool wrongId=false,CancellationTokenSource? cancelFirst=null) : HttpMessageHandler
     {
         public int CatalogCalls { get; private set; }
         public int DetailCalls { get; private set; }
@@ -28,8 +28,13 @@ public sealed class SeriesArtworkIndexTests
             {
                 Assert.Contains("series_id=71",query);
                 DetailCalls++;
+                if(DetailCalls==1 && cancelFirst is not null)
+                {
+                    cancelFirst.Cancel();
+                    token.ThrowIfCancellationRequested();
+                }
                 json=wrongId ? """{"info":{"series_id":"72","cover":"https://cdn.example.test/wrong.jpg"}}""" :
-                    """{"info":{"series_id":"71","cover":"https://cdn.example.test/broken.jpg","cover_big":"https://cdn.example.test/large.jpg"},"episodes":{"1":[{"id":"1","info":{"movie_image":"https://cdn.example.test/still.jpg"}}]}}""";
+                    """{"info":{"series_id":"71","cover":"https://cdn.example.test/broken.jpg","cover_big":[null,"https://cdn.example.test/broken.jpg","https://cdn.example.test/large.jpg"]},"episodes":{"1":[{"id":"1","info":{"movie_image":"https://cdn.example.test/still.jpg"}}]}}""";
             }
             else if(query.Contains("action=get_series"))
             {
@@ -160,9 +165,10 @@ public sealed class SeriesArtworkIndexTests
 
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Busca_alternativas_da_serie_identificada_mesmo_sem_cover(bool wrongId)
+    [InlineData(false,false)]
+    [InlineData(true,false)]
+    [InlineData(false,true)]
+    public async Task Busca_alternativas_da_serie_identificada_mesmo_sem_cover(bool wrongId,bool cancelFirst)
     {
         var folder=Directory.CreateTempSubdirectory();
         try
@@ -174,15 +180,19 @@ public sealed class SeriesArtworkIndexTests
                 yield return new("old","Obra S01E01","Séries","https://example.test/series/u/p/1.mp4",Kind:MediaKind.Series);
             }
             await store.ReplaceAsync(Items(),rememberedSource:M3u,importSource:M3u);
-            using var handler=new Api(noCover:true,wrongId:wrongId);
+            using var cancel=new CancellationTokenSource();
+            using var handler=new Api(noCover:true,wrongId:wrongId,cancelFirst:cancelFirst ? cancel : null);
             using var client=new HttpClient(handler);
             await store.RefreshSeriesArtworkIndexAsync(false,true,client:client);
             var title=store.ReadSeries("Obra","").Titles.Single();
             Assert.Null(store.ArtworkFor(title));
+            if(cancelFirst)
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(()=>
+                    store.SeriesArtworkAlternativesAsync(title,false,cancel.Token,client));
             var expected=wrongId ? Array.Empty<string>() : new[]{"https://cdn.example.test/broken.jpg","https://cdn.example.test/large.jpg"};
             Assert.Equal(expected,await store.SeriesArtworkAlternativesAsync(title,false,client:client));
             Assert.Equal(expected,await store.SeriesArtworkAlternativesAsync(title,false,client:client));
-            Assert.Equal(1,handler.DetailCalls);
+            Assert.Equal(cancelFirst ? 2 : 1,handler.DetailCalls);
             Assert.Single(store.ReadEpisodes(title,1).Episodes);
             store.ForgetCatalogSource();
             Assert.Empty(await store.SeriesArtworkAlternativesAsync(title,false,client:client));

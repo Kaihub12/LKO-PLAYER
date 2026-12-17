@@ -2,6 +2,11 @@
 
 Revisão de escopo aprovada pelo usuário em 15/12/2026. Substitui os requisitos de operação gerenciada da especificação Especificacao_Tecnica_IPTV_Windows.docx v1.0; o documento original permanece referência técnica histórica, não meta integral. O produto é um player Windows de uso próprio e local, sem fornecimento de conteúdo. A internet pode ser necessária para consumir fontes autorizadas, programação, imagens e atualização opcional; o aplicativo e o catálogo local não exigem cadastro ou servidor de ativação.
 
+## Validação da 0.36.0
+
+- Abrir uma série sem capa, sair durante a consulta e voltar imediatamente. Conferir a nova tentativa e o cache após a resposta.
+- Conferir fontes com listas de imagens e categorias inconsistentes. Verificar também a preservação de grupos válidos.
+
 ## Fora do escopo
 - RF-05 integral: ativação por código, licença gerenciada, revogação remota, marca branca sincronizada.
 - Painel web, ASP.NET Core/PostgreSQL para revenda, clientes, organizações, multiempresa, papéis administrativos, tokens de ativação, cobrança, nuvem obrigatória e testes exclusivamente associados.

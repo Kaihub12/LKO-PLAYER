@@ -55,9 +55,8 @@ public static partial class XtreamApiSource
             root.TryGetProperty("info",out var info);
             if(IdConflicts(root,"series_id",seriesId) || IdConflicts(info,"series_id",seriesId)) return [];
             // Só imagens de nível de série, nunca imagens arbitrárias de episódios.
-            return new[]{info,root}.SelectMany(item=>SeriesArtwork.Select(field=>
-                ArtworkAddress.ResolveProvider(Field(item,field),uri)))
-                .OfType<string>().Distinct(StringComparer.Ordinal).Take(8).ToArray();
+            return new[]{info,root}.SelectMany(item=>ArtworkCandidates(item,uri,SeriesArtwork))
+                .Distinct(StringComparer.Ordinal).Take(8).ToArray();
         }
         finally { SeriesDetailArtworkSlots.Release(); }
     }

@@ -119,13 +119,31 @@ public static partial class XtreamApiSource
     static readonly string[] SeriesArtwork = ["cover","cover_big","stream_icon","poster","movie_image","image","poster_url","cover_url"];
     static readonly string[] StreamArtwork = ["stream_icon","movie_image","cover_big","cover","poster","icon","logo","image","poster_url","cover_url"];
 
-    static string Artwork(JsonElement item,Uri endpoint,params string[] fields)
+    static IEnumerable<string> ArtworkCandidates(JsonElement item,Uri endpoint,string[] fields)
     {
+        if (item.ValueKind != JsonValueKind.Object) yield break;
         foreach (var field in fields)
-            if (ArtworkAddress.ResolveProvider(Field(item,field),endpoint) is { } address)
-                return address;
-        return "";
+        {
+            if (!item.TryGetProperty(field,out var value)) continue;
+            if (value.ValueKind == JsonValueKind.Array)
+            {
+                int inspected=0;
+                foreach (var entry in value.EnumerateArray())
+                {
+                    if (++inspected>16) break;
+                    if (entry.ValueKind==JsonValueKind.String &&
+                        ArtworkAddress.ResolveProvider(entry.GetString() ?? "",endpoint) is { } candidate)
+                        yield return candidate;
+                }
+            }
+            else if (value.ValueKind==JsonValueKind.String &&
+                ArtworkAddress.ResolveProvider(value.GetString() ?? "",endpoint) is { } address)
+                yield return address;
+        }
     }
+
+    static string Artwork(JsonElement item,Uri endpoint,params string[] fields) =>
+        ArtworkCandidates(item,endpoint,fields).FirstOrDefault() ?? "";
 
     public static async IAsyncEnumerable<Channel> StreamAsync(string location,
         [EnumeratorCancellation] CancellationToken ct = default,
@@ -153,7 +171,8 @@ public static partial class XtreamApiSource
             var categories = new Dictionary<string,string>(StringComparer.Ordinal);
             await foreach (var category in Array(http,access.Api("get_" + prefix + "_categories"),ct).ConfigureAwait(false))
             {
-                var id = Id(category,"category_id");
+                var id = Field(category,"category_id");
+                if (id.Length is <1 or >19 || !id.All(char.IsAsciiDigit)) continue;
                 categories[id] = NameCategory(category,label);
                 if (categories.Count > 100000) throw new FormatException("Categorias Xtream demais.");
             }
@@ -164,7 +183,8 @@ public static partial class XtreamApiSource
             {
                 ct.ThrowIfCancellationRequested();
                 var title = Name(item);
-                var group = categories.GetValueOrDefault(Field(item,"category_id"),label);
+                if (!categories.TryGetValue(Field(item,"category_id"),out var group))
+                    group = NameCategory(item,label);
                 if (kind != MediaKind.Series)
                 {
                     var id = Id(item,"stream_id");

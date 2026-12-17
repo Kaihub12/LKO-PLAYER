@@ -11,6 +11,7 @@ public partial class ChannelStore
         CancellationToken token=default,HttpClient? client=null)
     {
         string generation,id,api;
+        long reservation;
         using(var db=Open())
         using(var tx=db.BeginTransaction())
         {
@@ -42,21 +43,32 @@ public partial class ChannelStore
             if(retry>now)
                 return cached is null ? [] : JsonSerializer.Deserialize<string[]>(_secret.Unprotect(cached)) ?? [];
             token.ThrowIfCancellationRequested();
-            Exec(db,"UPDATE series_artwork_match SET retry_at=$p1 WHERE generation=$p0",generation,now+90);
+            reservation=now+90;
+            Exec(db,"UPDATE series_artwork_match SET retry_at=$p1 WHERE generation=$p0",generation,reservation);
             tx.Commit();
         }
 
         string[] candidates;
-        try { candidates=await XtreamApiSource.FetchSeriesArtworkAlternativesAsync(api,id,allowHttp,token,client).ConfigureAwait(false); }
-        catch(OperationCanceledException) when(token.IsCancellationRequested) { throw; }
+        try
+        {
+            candidates=await XtreamApiSource.FetchSeriesArtworkAlternativesAsync(api,id,allowHttp,token,client).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+        }
+        catch(OperationCanceledException) when(token.IsCancellationRequested)
+        {
+            // Ao sair da tela, liberar apenas a reserva desta consulta.
+            using var cleanup=Open();
+            Exec(cleanup,"UPDATE series_artwork_match SET retry_at=0 WHERE generation=$p0 AND retry_at=$p1",
+                generation,reservation);
+            throw;
+        }
         catch(Exception) when(client is null) { return []; }
-        token.ThrowIfCancellationRequested();
         using var write=Open();
         // A geração muda ao recarregar/esquecer a fonte. Resposta antiga não
         // deve ser aplicada a um catálogo que já não contém a mesma série.
-        if(Exec(write,"UPDATE series_artwork_match SET candidates=$p1,retry_at=$p2 WHERE generation=$p0",
+        if(Exec(write,"UPDATE series_artwork_match SET candidates=$p1,retry_at=$p2 WHERE generation=$p0 AND retry_at=$p3",
             generation,_secret.Protect(JsonSerializer.Serialize(candidates)),
-            DateTimeOffset.UtcNow.AddMinutes(candidates.Length>0 ? 60 : 2).ToUnixTimeSeconds())!=1) return [];
+            DateTimeOffset.UtcNow.AddMinutes(candidates.Length>0 ? 60 : 2).ToUnixTimeSeconds(),reservation)!=1) return [];
         return candidates;
     }
 }

@@ -9,11 +9,11 @@
 Player pessoal para Windows · TV ao vivo · Filmes · Séries
 
 [![Windows](https://img.shields.io/badge/Windows-x64-7854CF?style=flat-square)](#requisitos)
-[![Código-fonte](https://img.shields.io/badge/MAIN-0.35.0%20CI%20pendente-6D28D9?style=flat-square)](#versão-de-desenvolvimento)
+[![Código-fonte](https://img.shields.io/badge/MAIN-0.36.0%20CI%20pendente-6D28D9?style=flat-square)](#versão-de-desenvolvimento)
 [![Pacote Windows](https://img.shields.io/badge/Windows%20ZIP-0.35.0-512BD4?style=flat-square)](#baixar-para-windows)
 
 [![Baixar aplicativo Windows 0.35.0](https://img.shields.io/badge/BAIXAR_APLICATIVO-0.35.0_Windows_x64-8B5CF6?style=for-the-badge)][zip-windows]
-[![Baixar código 0.35.0](https://img.shields.io/badge/BAIXAR_C%C3%93DIGO-0.35.0_main-4C1D95?style=for-the-badge)][zip-source]
+[![Baixar código 0.36.0](https://img.shields.io/badge/BAIXAR_C%C3%93DIGO-0.36.0_main-4C1D95?style=for-the-badge)][zip-source]
 
 [Releases](https://github.com/Kaihub12/LKO-PLAYER/releases) · [Instalação](#baixar-para-windows) · [Recursos](#recursos) · [Novidades](#novidades-da-0290) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)
 
@@ -26,23 +26,27 @@ Player pessoal para Windows · TV ao vivo · Filmes · Séries
 | Pacote | Versão | Conteúdo |
 |---|---|---|
 | [Aplicativo Windows x64][zip-windows] | **0.35.0** | Executável, runtime, LibVLC, instalador e manifesto. Pré-release oficial. |
-| [Código-fonte da main][zip-source] | **0.35.0** | Arquivos do projeto, requer SDK .NET 10 e compilação. Não testado. |
+| [Código-fonte da main][zip-source] | **0.36.0** | Arquivos do projeto, requer SDK .NET 10 e compilação. Não testado. |
 
 [zip-source]: https://github.com/Kaihub12/LKO-PLAYER/archive/refs/heads/main.zip
 
 > O ZIP de código-fonte não é o instalador. A compilação e publicação da 0.29.0 foram solicitadas sem testes; consulte as notas da release para saber se o pacote foi gerado. O atualizador do aplicativo continua usando as releases oficiais com verificação de integridade.
 
+## Novidades da 0.36.0
+
+Ao cancelar uma consulta de capa de série, o player libera a próxima tentativa sem esperar 90 segundos. O Xtream aceita listas de imagens nos campos de capa de canais, filmes e séries. A importação ignora IDs de categoria inválidos e usa a categoria informada no item quando disponível.
+
 ## Novidades da 0.35.0
 
-Teste de conexão Xtream com status e validade da conta, conexões ativas e limite quando informados pela fonte. API nativa recomendada em listas novas, opção de lembrar fonte protegida no formulário. Corrige SQL do fallback de capas. CI pendente; pacote oficial permanece 0.33.0 até nova publicação.
+Teste de conexão Xtream com status e validade da conta, conexões ativas e limite quando informados pela fonte. API nativa recomendada em listas novas, opção de lembrar fonte protegida no formulário. Corrige SQL do fallback de capas.
 
 ## Novidades da 0.34.0
 
-Alternativas de capas de séries por `series_id`: quando a capa inicial está ausente ou falha, consulta os detalhes do provedor para outros endereços válidos. Cache protegido, concorrência limitada e sem reimportar episódios. CI pendente; download oficial continua na 0.33.0 até publicação.
+Alternativas de capas de séries por `series_id`: quando a capa inicial está ausente ou falha, consulta os detalhes do provedor para outros endereços válidos. Cache protegido, concorrência limitada e sem reimportar episódios.
 
 ## Novidades da 0.33.0
 
-Reparo de séries com consulta direta a `get_series`, diagnóstico das associações, suporte explícito a listas sem fonte lembrada e conciliação conservadora de títulos decorados. A compilação da 0.33.0 está pendente. Use **Mais e configurações → Reparar capas de séries** após atualizar.
+Reparo de séries com consulta direta a `get_series`, diagnóstico das associações, suporte explícito a listas sem fonte lembrada e conciliação conservadora de títulos decorados. Use **Mais e configurações → Reparar capas de séries** após atualizar.
 
 ## Novidades da 0.32.0
 
@@ -62,7 +66,7 @@ Reparo de séries com consulta direta a `get_series`, diagnóstico das associaç
 
 ## Versão de desenvolvimento
 
-Para usar o [ZIP da main][zip-source] (0.35.0), extraia tudo em uma pasta no Windows e abra `Abrir.cmd`. É necessário o SDK .NET 10; o script orienta a instalação quando necessário. A compilação pode falhar: esta versão não foi testada. Para apenas instalar e usar, prefira o pacote Windows publicado.
+Para usar o [ZIP da main][zip-source] (0.36.0), extraia tudo em uma pasta no Windows e abra `Abrir.cmd`. É necessário o SDK .NET 10; o script orienta a instalação quando necessário. A compilação pode falhar: esta versão não foi testada. Para apenas instalar e usar, prefira o pacote Windows publicado.
 
 ## Conheça o LKO PLAYER
 
