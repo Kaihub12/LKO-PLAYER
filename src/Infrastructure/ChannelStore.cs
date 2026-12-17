@@ -38,6 +38,8 @@ public partial class ChannelStore
             CREATE INDEX IF NOT EXISTS channels_key ON channels(key);
             CREATE TABLE IF NOT EXISTS favorites(key TEXT PRIMARY KEY);
             CREATE TABLE IF NOT EXISTS history(key TEXT PRIMARY KEY, played_at INTEGER);
+            -- A leitura em ordem inversa também preserva rowid DESC nos empates.
+            CREATE INDEX IF NOT EXISTS history_played_at ON history(played_at);
             CREATE TABLE IF NOT EXISTS progress(
                 key TEXT PRIMARY KEY NOT NULL,
                 position_ms INTEGER NOT NULL CHECK(position_ms > 0),
@@ -321,13 +323,13 @@ public partial class ChannelStore
         else
         {
             // Favoritos e histórico costumam ter muito menos linhas que o catálogo.
-            // Forçar a tabela pequena no laço externo evita varrer o catálogo inteiro.
+            // Forçar a tabela pequena no laço externo e consultar seu índice por
+            // chave. Um filtro de grupo/tipo pode levar o SQLite a escolher o
+            // índice da categoria e percorrê-la de novo para cada chave.
             var select = favorites
-                ? ChannelSelect.Replace("FROM channels c", "FROM favorites f CROSS JOIN channels c ON c.key=f.key")
+                ? ChannelSelect.Replace("FROM channels c", "FROM favorites f CROSS JOIN channels c INDEXED BY channels_key ON c.key=f.key")
                     .Replace("LEFT JOIN favorites f ON f.key = c.key", "")
-                : recents
-                    ? ChannelSelect.Replace("FROM channels c", "FROM history h CROSS JOIN channels c ON c.key=h.key")
-                    : ChannelSelect;
+                : ChannelSelect.Replace("FROM channels c", "FROM history h CROSS JOIN channels c INDEXED BY channels_key ON c.key=h.key");
             sql = select + (recents && favorites ? " JOIN history h ON h.key=c.key" : "") + " WHERE 1=1";
             // Consultar channels_key pela chave da prateleira e só depois testar a
             // pertinência no conjunto FTS. O + unário impede que o SQLite tente

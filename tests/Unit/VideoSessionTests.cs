@@ -72,6 +72,59 @@ public class VideoSessionTests
         Assert.Null(session.Checkpoint);
     }
 
+    [Fact]
+    public void Salto_curto_nao_confirma_quadro_anterior_nem_apaga_progresso()
+    {
+        var saved = new PlaybackProgress(42000, 90000);
+        var session = new VideoSession(saved);
+        session.SeekRequested(2700, previousPosition: 5300);
+        Assert.Null(session.Observe(5300, 90000, true));
+        Assert.Null(session.Observe(5480, 90000, true));
+        Assert.Equal(saved, session.Checkpoint);
+        Assert.Null(session.Observe(2900, 90000, true));
+        Assert.Null(session.Checkpoint);
+    }
+
+    [Fact]
+    public void Salto_na_posicao_atual_nao_bloqueia_amostragem()
+    {
+        var session = new VideoSession(new PlaybackProgress(12000, 90000));
+        session.SeekRequested(17000, previousPosition: 17000);
+        Assert.Null(session.Observe(17000, 90000, true));
+        Assert.Equal(new PlaybackProgress(17000, 90000), session.Checkpoint);
+    }
+
+    [Fact]
+    public void Saltos_rapidos_somam_enquanto_o_relogio_nao_atualiza()
+    {
+        var session = new VideoSession(null);
+        const long duration = 90000, before = 20000;
+        long Request(int offset)
+        {
+            var target = PlaybackSeek.Relative(before, offset, duration, session.PendingSeekTarget);
+            session.SeekRequested(target, before);
+            return target;
+        }
+
+        Assert.Equal(30000, Request(10000));
+        Assert.Equal(40000, Request(10000));
+        Assert.Equal(30000, Request(-10000));
+        Assert.Null(session.Observe(30050, duration, true));
+        Assert.Null(session.PendingSeekTarget);
+        Assert.Equal(40050, PlaybackSeek.Relative(30050, 10000, duration, session.PendingSeekTarget));
+    }
+
+    [Fact]
+    public void Salto_pendente_respeita_duracao_e_e_limpo_ao_reconectar()
+    {
+        var session = new VideoSession(null);
+        session.SeekRequested(89000, 20000);
+        Assert.Equal(89999, PlaybackSeek.Relative(20000, 10000, 90000, session.PendingSeekTarget));
+        session.Reconnect();
+        Assert.Null(session.PendingSeekTarget);
+        Assert.Equal(30000, PlaybackSeek.Relative(20000, 10000, 90000, session.PendingSeekTarget));
+    }
+
     sealed class ManualClock : TimeProvider
     {
         long _now;

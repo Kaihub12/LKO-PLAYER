@@ -245,9 +245,9 @@ public partial class MainWindow
             Status.Text = "Este conteúdo não permite saltos neste momento.";
             return;
         }
-        var target = PlaybackSeek.Relative(current, offset, length);
-        _session?.SeekRequested(target);
-        player.Time = target;
+        var target = PlaybackSeek.Relative(current, offset, length, _session?.PendingSeekTarget);
+        _session?.SeekRequested(target, current);
+        _engine.Seek(target);
         Status.Text = $"Posição solicitada: {new PlaybackProgress(target, length).TimeLabel}";
     }
 

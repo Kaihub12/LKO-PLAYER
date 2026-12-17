@@ -60,6 +60,7 @@ public partial class ChannelStore
 
     readonly object _seriesGate = new();
     readonly Dictionary<SeriesJob, SeriesRequest> _seriesInFlight = new();
+    readonly HashSet<SeriesJob> _activeSeriesJobs = [];
     bool _selectionBusy, _prefetchBusy;
 
     List<SeriesJob> FindSeriesJobs(SeriesTitle? title, Priority priority, CancellationToken ct, string search = "",bool matchingOnly=false)
@@ -154,14 +155,17 @@ public partial class ChannelStore
     // por capas visíveis e sincronização. Uma seleção promove a consulta pendente.
     void DispatchSeries()
     {
+        // Sem assinantes, uma consulta cancelada sai da fila, mas ainda pode
+        // estar fechando a conexão. Adiar apenas a retomada do mesmo trabalho.
+        bool Ready(SeriesRequest r) => !r.Started && !_activeSeriesJobs.Contains(r.Job);
         if (!_selectionBusy && _seriesInFlight.Values.FirstOrDefault(r =>
-            !r.Started && r.Priority == Priority.Selected) is { } selected)
+            Ready(r) && r.Priority == Priority.Selected) is { } selected)
         {
             _selectionBusy = true;
             StartSeries(selected, true);
         }
         if (!_prefetchBusy && _seriesInFlight.Values.Where(r =>
-            !r.Started && r.Priority != Priority.Selected).MaxBy(r => r.Priority) is { } prefetch)
+            Ready(r) && r.Priority != Priority.Selected).MaxBy(r => r.Priority) is { } prefetch)
         {
             _prefetchBusy = true;
             StartSeries(prefetch, false);
@@ -171,6 +175,7 @@ public partial class ChannelStore
     void StartSeries(SeriesRequest request, bool selection)
     {
         request.Started = true;
+        _activeSeriesJobs.Add(request.Job);
         _ = Task.Run(async () =>
         {
             try
@@ -184,6 +189,7 @@ public partial class ChannelStore
             {
                 lock (_seriesGate)
                 {
+                    _activeSeriesJobs.Remove(request.Job);
                     if (selection) _selectionBusy = false;
                     else _prefetchBusy = false;
                     DispatchSeries();

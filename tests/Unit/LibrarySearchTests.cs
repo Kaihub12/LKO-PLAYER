@@ -60,4 +60,33 @@ public sealed class LibrarySearchTests : IDisposable
         _store.ForgetCatalogSource();
         Assert.Empty(_store.SearchLibrary("titulo", "", false, 20).Pending);
     }
+
+    [Fact]
+    public async Task Busca_pendente_preserva_prioridade_exata_marcacoes_e_identidade_por_categoria()
+    {
+        static async IAsyncEnumerable<Channel> Fixture()
+        {
+            await Task.Yield();
+            yield return new("xtream|series-index|1", "A Estação", "A", "", Kind: MediaKind.Series);
+            yield return new("xtream|series-index|2", "Estação", "A", "", Kind: MediaKind.Series);
+            yield return new("xtream|series-index|3", "Estação", "B", "", Kind: MediaKind.Series);
+            yield return new("xtream|series-index|4", "Estação", "B", "", Kind: MediaKind.Series);
+            yield return new("xtream|series-index|5", "Estação", "C", "", Kind: MediaKind.Series);
+        }
+        await _store.ReplaceAsync(Fixture(),
+            rememberedSource: XtreamApiSource.CreateLocation("https://example.invalid", "fixture", "fixture"));
+        Assert.True(_store.SetSeriesFavorite(new("A Estação", "A", 0, 0), true));
+        Assert.True(_store.SetSeriesFavorite(new("Estação", "B", 0, 0), true));
+        Assert.True(_store.SetSeriesFavorite(new("Estação", "C", 0, 0), true));
+
+        var all = _store.SearchLibrary("estação", "", false, 20).Pending;
+        Assert.Equal(new[] { ("Estação", "A", false), ("Estação", "C", true), ("A Estação", "A", true) },
+            all.Select(s => (s.Title, s.Group, s.Favorite)));
+        Assert.Equal(new[] { ("A Estação", "A"), ("Estação", "C") },
+            _store.SearchLibrary("estação", "", true, 20, alphabetical: true).Pending.Select(s => (s.Title, s.Group)));
+        Assert.Equal("A Estação", Assert.Single(_store.SearchLibrary("estação", "A", true, 20).Pending).Title);
+        Assert.Empty(_store.SearchLibrary("estação", "B", true, 20).Pending);
+        _store.ForgetCatalogSource();
+        Assert.Empty(_store.SearchLibrary("estação", "", true, 20).Pending);
+    }
 }

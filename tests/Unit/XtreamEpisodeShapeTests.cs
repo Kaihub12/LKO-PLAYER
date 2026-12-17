@@ -42,6 +42,7 @@ public sealed class XtreamEpisodeShapeTests
     [InlineData("""[{"id":101,"season":2,"episode_num":3,"series_id":"7","container_extension":"mkv"},{"id":102,"season":"0","episode_num":1,"container_extension":"mp4"}]""")]
     [InlineData("""{"2":[{"id":101,"episode_num":3,"container_extension":"mkv"}],"0":[{"id":102,"episode_num":1,"container_extension":"mp4"}]}""")]
     [InlineData("""[[{"id":101,"season":2,"episode_num":3,"container_extension":"mkv"}],[{"id":102,"season":0,"episode_num":1,"container_extension":"mp4"}]]""")]
+    [InlineData("""{"2":{"10":{"id":101,"episode_num":3,"container_extension":"mkv"}},"0":{"20":{"id":102,"episode_num":1,"container_extension":"mp4"}}}""")]
     public async Task Selecao_consulta_so_a_serie_aberta_e_preserva_temporada_explicita(string episodes)
     {
         var folder=Directory.CreateTempSubdirectory();
@@ -66,10 +67,25 @@ public sealed class XtreamEpisodeShapeTests
         finally { folder.Delete(true); }
     }
 
+    [Fact]
+    public async Task Detalhe_ignora_id_repetido_mas_preserva_variantes_com_ids_diferentes()
+    {
+        using var handler=new Source("""{"1":[{"id":101,"episode_num":1,"title":"Original","container_extension":"mp4"},{"id":"101","episode_num":"1","title":"Cópia","container_extension":"MP4"},{"id":102,"episode_num":1,"title":"Versão alternativa","container_extension":"mkv"}]}""");
+        using var client=new HttpClient(handler);
+        var episodes=await XtreamApiSource.FetchSeriesEpisodesAsync(Endpoint,"7","Alfa","Séries","",
+            new ContentMetadata(),default,client);
+        Assert.Equal(new[]{"xtream|series|101","xtream|series|102"},episodes.Select(e=>e.Key));
+        Assert.Equal(new[]{"Alfa S01E01 · Original","Alfa S01E01 · Versão alternativa"},episodes.Select(e=>e.Name));
+        Assert.Equal(new[]{"7"},handler.DetailIds);
+    }
+
     [Theory]
     [InlineData("""[{"id":1,"episode_num":1,"container_extension":"mp4"}]""")]
     [InlineData("""{"1":[{"id":1,"episode_num":1,"container_extension":"mp4"},{"id":2,"series_id":"8","episode_num":2,"container_extension":"mp4"}]}""")]
-    public async Task Nao_publica_resultado_parcial_com_temporada_ausente_ou_outra_serie(string episodes)
+    [InlineData("""{"2":{"3":{"id":101,"container_extension":"mp4"}}}""")]
+    [InlineData("""{"1":[{"id":7,"episode_num":1,"container_extension":"mp4"},{"id":7,"episode_num":2,"container_extension":"mp4"}]}""")]
+    [InlineData("""{"1":[{"id":7,"episode_num":1,"container_extension":"mp4"},{"id":7,"episode_num":1,"container_extension":"mkv"}]}""")]
+    public async Task Nao_publica_resultado_parcial_com_temporada_ausente_ou_identidade_divergente(string episodes)
     {
         var folder=Directory.CreateTempSubdirectory();
         try

@@ -56,10 +56,23 @@ public static partial class GithubUpdate
         if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0) throw new InvalidDataException();
     }
 
-    static void RejectLinkedEntries(string folder)
+    internal static IEnumerable<string> EnumerateUnlinkedFiles(string folder,CancellationToken ct)
     {
-        foreach (var path in Directory.EnumerateFileSystemEntries(folder, "*", SearchOption.AllDirectories))
-            RejectLink(path);
+        var directories=new Stack<string>();
+        directories.Push(folder);
+        while(directories.TryPop(out var directory))
+        {
+            ct.ThrowIfCancellationRequested();
+            RejectLink(directory);
+            foreach(var path in Directory.EnumerateFileSystemEntries(directory))
+            {
+                ct.ThrowIfCancellationRequested();
+                var attributes=File.GetAttributes(path);
+                if((attributes&FileAttributes.ReparsePoint)!=0) throw new InvalidDataException();
+                if((attributes&FileAttributes.Directory)!=0) directories.Push(path);
+                else yield return path;
+            }
+        }
     }
 
     static string ManifestDigest(string folder) =>
@@ -124,7 +137,11 @@ public static partial class GithubUpdate
             var key = Path.GetFileName(folder);
             if (!Regex.IsMatch(key,KeyPattern) || key.Equals(current,StringComparison.OrdinalIgnoreCase) ||
                 key.Equals(previous,StringComparison.OrdinalIgnoreCase)) continue;
-            try { RejectLink(folder); RejectLinkedEntries(folder); Directory.Delete(folder, true); }
+            try
+            {
+                foreach (var _ in EnumerateUnlinkedFiles(folder, CancellationToken.None)) { }
+                Directory.Delete(folder, true);
+            }
             catch (Exception) { /* pasta em uso ou redirecionada permanece */ }
         }
     }

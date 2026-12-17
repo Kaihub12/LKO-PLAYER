@@ -216,12 +216,29 @@ public partial class ChannelStore
     {
         if (season < 0 || offset < 0) throw new ArgumentOutOfRangeException();
         using var db = Open();
-        // Acrescentar campos ao SELECT existente para reutilizar favorito e progresso.
-        var sql = ChannelSelect.Replace("c.media_kind", "c.media_kind,s.season,s.episode") + """
-             JOIN series_episodes s ON s.channel_id=c.id
-             WHERE s.series_title=$p0 AND c.grp=$p1 AND s.season=$p2
-             ORDER BY s.episode,c.id LIMIT $p3 OFFSET $p4
+        // O índice de temporada entrega IDs e números na ordem de exibição.
+        // Só consultar favorito/progresso para os episódios da página, não para
+        // os que o OFFSET descartou nem para os homônimos de outra categoria.
+        const string page = """
+            WITH page AS MATERIALIZED (
+                SELECT c.id,c.key,c.name,c.grp,c.tvg_id,c.media_kind,s.season,s.episode
+                FROM series_episodes s CROSS JOIN channels c ON c.id=s.channel_id
+                WHERE s.series_title=$p0 AND c.grp=$p1 AND s.season=$p2
+                ORDER BY s.episode,s.channel_id LIMIT $p3 OFFSET $p4
+            )
             """;
+        // Na primeira página não há linhas a descartar. Preservar a consulta
+        // direta evita o custo fixo de materializar uma segunda tabela.
+        var sql = offset == 0
+            ? ChannelSelect.Replace("c.media_kind", "c.media_kind,s.season,s.episode") + """
+                 JOIN series_episodes s ON s.channel_id=c.id
+                 WHERE s.series_title=$p0 AND c.grp=$p1 AND s.season=$p2
+                 ORDER BY s.episode,c.id LIMIT $p3
+                """
+            : page + "\n" + ChannelSelect
+                .Replace("c.media_kind", "c.media_kind,c.season,c.episode")
+                .Replace("FROM channels c", "FROM page c")
+                + " ORDER BY c.episode,c.id";
         using var cmd = Cmd(db, sql, title.Title, title.Group, season, EpisodePageSize+1, offset);
         using var reader = cmd.ExecuteReader();
         List<EpisodeRow> rows = [];

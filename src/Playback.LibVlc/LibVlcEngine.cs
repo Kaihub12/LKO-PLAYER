@@ -209,6 +209,16 @@ public sealed class LibVlcEngine : IPlaybackEngine
     {
         if (!CanControl) return;
         long now = Environment.TickCount64;
+        if (_isVideo)
+        {
+            long? position = null;
+            if (!_paused && Player.IsSeekable)
+            {
+                long length = Player.Length, time = Player.Time;
+                if (time >= 0 && time < length) position = time;
+            }
+            _watchdog.ObserveVodPosition(position, now);
+        }
         if (_watchdog.Stable(now)) _attempts = 0;
         if (_watchdog.Expired(now, _paused, _retrying)) Retry(_generation);
     }
@@ -220,6 +230,12 @@ public sealed class LibVlcEngine : IPlaybackEngine
         _watchdog.Reset();
     }
     public void TogglePause() { if (CanControl) Player.Pause(); }
+    public void Seek(long target)
+    {
+        if (!CanControl || !Player.IsSeekable) return;
+        if (_isVideo) _watchdog.SeekRequested();
+        Player.Time = target;
+    }
     public void Stop()
     {
         if (_disposed) return;

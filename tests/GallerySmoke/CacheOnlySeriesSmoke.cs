@@ -93,11 +93,13 @@ static partial class Program
         // da primeira série nem da terceira série existe no disco.
         Seed(Alternate,alternateSeries,7);
         Seed(store.ArtworkFor(titles[OrdinaryTitle]) ?? throw new InvalidOperationException("Série sem primária."),titles[OrdinaryTitle],4);
+        await CheckCachedSeriesWithNetworkAllowed(folder,store,alternateSeries);
     }
 
     static async Task CheckCacheOnlySeries(MainWindow window, FixtureRequests traffic)
     {
         if (traffic.Count == 0) throw new InvalidOperationException("Controle positivo HTTP da fixture ausente.");
+        CheckDetailCoverOrder();
         var before = traffic.Count;
         var catalogs = (ComboBox)window.FindName("Catalogs");
         catalogs.SelectedItem = catalogs.Items.Cast<ComboBoxItem>().Single(c => Equals(c.Tag,3));

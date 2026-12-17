@@ -5,6 +5,7 @@ using System.Text.Json;
 namespace Infrastructure;
 
 public sealed record GithubRelease(Version Version,string Zip,string Checksum);
+public sealed record UpdateDownloadProgress(long BytesReceived,long? TotalBytes,bool IsVerifying=false);
 
 public static partial class GithubUpdate
 {
@@ -147,31 +148,74 @@ public static partial class GithubUpdate
 
     internal static string VerifyPackage(string folder,Version version, CancellationToken ct = default)
     {
+        ct.ThrowIfCancellationRequested();
         var manifest=Path.Combine(folder,"package-manifest.json");
         RejectLink(folder);
         RejectLink(manifest);
-        // Não seguir uma junção até o destino antes de validar a árvore.
-        RejectLinkedEntries(folder);
+        // Uma única inspeção, com cancelamento antes de acessar cada entrada.
+        var remaining=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach(var path in EnumerateUnlinkedFiles(folder,ct))
+        {
+            if(path==manifest) continue;
+            if(!remaining.Add(path) || remaining.Count>20000) throw new InvalidDataException();
+        }
         if(new FileInfo(manifest).Length>4*1024*1024) throw new InvalidDataException();
+        ct.ThrowIfCancellationRequested();
         using var doc=JsonDocument.Parse(File.ReadAllText(manifest));
         var root=doc.RootElement;
         string commit=root.GetProperty("commit").GetString() ?? "";
         if(root.GetProperty("version").GetString()!=version.ToString() || commit.Length!=40 || !commit.All(Uri.IsHexDigit)) throw new InvalidDataException();
-        var files=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        bool hasExecutable=false;
         foreach(var entry in root.GetProperty("files").EnumerateArray())
         {
             ct.ThrowIfCancellationRequested();
             var path=SafePath(folder,entry.GetProperty("path").GetString() ?? "");
-            if(!files.Add(path) || files.Count>20000) throw new InvalidDataException();
-            if((File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0) throw new InvalidDataException();
+            if(!remaining.Remove(path)) throw new InvalidDataException();
+            RejectLink(path);
             VerifyHash(path,entry.GetProperty("sha256").GetString() ?? "",ct);
+            hasExecutable|=path.Equals(Path.Combine(folder,"Desktop.App.exe"),StringComparison.OrdinalIgnoreCase);
         }
-        if(!files.Contains(Path.Combine(folder,"Desktop.App.exe")) ||
-            Directory.EnumerateFiles(folder,"*",SearchOption.AllDirectories).Any(p=>p!=manifest && !files.Contains(p))) throw new InvalidDataException();
+        ct.ThrowIfCancellationRequested();
+        if(!hasExecutable || remaining.Count!=0) throw new InvalidDataException();
         return version+"-"+commit;
     }
 
-    public static async Task<PreparedUpdate> PrepareAsync(GithubRelease release,CancellationToken ct, IProgress<long>? bytesReceived = null)
+    static void ValidateDownloadLength(long? totalBytes)
+    {
+        if(totalBytes is <=0 or >MaxZip) throw new InvalidDataException("Tamanho do ZIP inválido.");
+    }
+
+    internal static async Task CopyPackageAsync(Stream input,Stream output,long? totalBytes,
+        IProgress<UpdateDownloadProgress>? progress,CancellationToken ct)
+    {
+        ValidateDownloadLength(totalBytes);
+        ct.ThrowIfCancellationRequested();
+        var buffer=System.Buffers.ArrayPool<byte>.Shared.Rent(64*1024);
+        try
+        {
+            long received=0, lastReport=0;
+            progress?.Report(new(0,totalBytes));
+            int count;
+            while((count=await input.ReadAsync(buffer.AsMemory(0,64*1024),ct))>0)
+            {
+                received+=count;
+                if(received>(totalBytes ?? MaxZip)) throw new InvalidDataException("Tamanho do ZIP excedido.");
+                await output.WriteAsync(buffer.AsMemory(0,count),ct);
+                if(received-lastReport>=1024*1024)
+                {
+                    progress?.Report(new(received,totalBytes));
+                    lastReport=received;
+                }
+            }
+            ct.ThrowIfCancellationRequested();
+            if(received==0 || (totalBytes.HasValue && received!=totalBytes.Value))
+                throw new InvalidDataException("Download do ZIP incompleto.");
+            if(received!=lastReport) progress?.Report(new(received,totalBytes));
+        }
+        finally { System.Buffers.ArrayPool<byte>.Shared.Return(buffer); }
+    }
+
+    public static async Task<PreparedUpdate> PrepareAsync(GithubRelease release,CancellationToken ct, IProgress<UpdateDownloadProgress>? downloadProgress = null)
     {
         var expected=Base+"v"+release.Version+"/LKO-PLAYER-"+release.Version+"-win-x64.zip";
         if(release.Version<=CurrentVersion || release.Zip!=expected || release.Checksum!=expected+".sha256") throw new InvalidDataException();
@@ -190,22 +234,13 @@ public static partial class GithubUpdate
             var zip=Path.Combine(work,"package.zip");
             using(var response=await Get(new Uri(release.Zip),ct))
             {
-                if(response.Content.Headers.ContentLength>MaxZip) throw new InvalidDataException();
+                var length=response.Content.Headers.ContentLength;
+                ValidateDownloadLength(length);
                 await using var input=await response.Content.ReadAsStreamAsync(ct);
                 await using var output=File.Create(zip);
-                byte[] buffer=new byte[65536]; long total=0, nextReport=0; int n;
-                while((n=await input.ReadAsync(buffer,ct))>0)
-                {
-                    if((total+=n)>MaxZip) throw new InvalidDataException();
-                    await output.WriteAsync(buffer.AsMemory(0,n),ct);
-                    if (total >= nextReport)
-                    {
-                        bytesReceived?.Report(total);
-                        nextReport = total + 1024 * 1024;
-                    }
-                }
+                await CopyPackageAsync(input,output,length,downloadProgress,ct);
             }
-            bytesReceived?.Report(0);
+            downloadProgress?.Report(new(0,null,IsVerifying:true));
             ct.ThrowIfCancellationRequested();
             VerifyHash(zip,hash,ct);
             using(var archive=ZipFile.OpenRead(zip))

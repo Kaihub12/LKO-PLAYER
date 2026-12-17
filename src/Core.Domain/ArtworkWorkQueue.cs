@@ -15,6 +15,7 @@ public sealed class ArtworkWorkQueue<T> where T : class
         public TaskCompletionSource<T?> Result { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public bool Started;
         public int Subscribers;
+        public Task Cancellation = Task.CompletedTask;
     }
     readonly object _gate = new();
     readonly Dictionary<string,Work> _entries = new(StringComparer.Ordinal);
@@ -54,12 +55,11 @@ public sealed class ArtworkWorkQueue<T> where T : class
             lock (_gate)
             {
                 work.Subscribers--;
-                if (!work.Started && work.Subscribers==0 &&
+                if (work.Subscribers==0 && !work.Result.Task.IsCompleted &&
                     _entries.TryGetValue(key,out var current) && ReferenceEquals(current,work))
                 {
                     _entries.Remove(key);
-                    work.Result.TrySetCanceled();
-                    work.Lifetime.Dispose();
+                    Cancel(work);
                 }
             }
         }
@@ -68,14 +68,17 @@ public sealed class ArtworkWorkQueue<T> where T : class
     {
         lock (_gate)
         {
-            foreach(var work in _entries.Values)
-            {
-                work.Result.TrySetCanceled();
-                if (work.Started) work.Lifetime.Cancel();
-                else work.Lifetime.Dispose();
-            }
+            foreach(var work in _entries.Values) Cancel(work);
             _entries.Clear();
         }
+    }
+    static void Cancel(Work work)
+    {
+        work.Result.TrySetCanceled();
+        // A chave fica livre para novos consumidores, mas o slot só é liberado
+        // por Run, depois que o download abandonado realmente sair.
+        if (work.Started) work.Cancellation = work.Lifetime.CancelAsync();
+        else work.Lifetime.Dispose();
     }
     void Dispatch()
     {
@@ -95,13 +98,19 @@ public sealed class ArtworkWorkQueue<T> where T : class
         catch (Exception) { work.Result.TrySetResult(null); }
         finally
         {
+            Task cancellation;
             lock (_gate)
             {
                 if (_entries.TryGetValue(work.Key,out var current) && ReferenceEquals(current,work)) _entries.Remove(work.Key);
-                work.Lifetime.Dispose();
+                cancellation = work.Cancellation;
                 _running--;
                 Dispatch();
             }
+            // Não executar callbacks de cancelamento sob o lock nem dispor do
+            // token enquanto um callback ainda estiver em andamento.
+            try { await cancellation.ConfigureAwait(false); }
+            catch (AggregateException) { }
+            finally { work.Lifetime.Dispose(); }
         }
     }
 }

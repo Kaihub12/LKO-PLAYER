@@ -203,6 +203,70 @@ public sealed class XtreamConcurrencyTests
     }
 
     [Fact]
+    public async Task Reabrir_serie_aguarda_consulta_cancelada_sem_bloquear_outra_serie()
+    {
+        var dir=Directory.CreateTempSubdirectory();
+        try
+        {
+            using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(12));
+            using var viewport=CancellationTokenSource.CreateLinkedTokenSource(deadline.Token);
+            var firstStarted=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var cancelObserved=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var releaseFirst=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var prematureRetry=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var handler=new Fake
+            {
+                BeforeDetail=async (id,token) =>
+                {
+                    if (id!="1") return;
+                    if (firstStarted.TrySetResult())
+                    {
+                        try { await Task.Delay(Timeout.Infinite,token); }
+                        catch (OperationCanceledException) when (token.IsCancellationRequested)
+                        {
+                            cancelObserved.TrySetResult();
+                            await releaseFirst.Task.WaitAsync(deadline.Token);
+                            throw;
+                        }
+                    }
+                    else if (!releaseFirst.Task.IsCompleted) prematureRetry.TrySetResult();
+                }
+            };
+            using var client=new HttpClient(handler);
+            var source=XtreamApiSource.CreateLocation("https://example.test","u","p");
+            var store=new ChannelStore(Path.Combine(dir.FullName,"catalog.db"),new Protector());
+            await store.ReplaceAsync(XtreamApiSource.StreamAsync(source,client:client,deferredSeries:true),rememberedSource:source);
+            var first=Assert.Single(store.ReadSeries("Series 1","").Titles);
+            var second=Assert.Single(store.ReadSeries("Series 2","").Titles);
+            var old=store.EnsureSeriesArtworkAsync(first,viewport.Token,client);
+            Task reopen=Task.CompletedTask;
+            try
+            {
+                await firstStarted.Task.WaitAsync(deadline.Token);
+                viewport.Cancel();
+                await cancelObserved.Task.WaitAsync(deadline.Token);
+                reopen=store.EnsureSeriesAsync(first,deadline.Token,client);
+                await store.EnsureSeriesAsync(second,deadline.Token,client);
+                Assert.Single(store.ReadSeasons(second));
+                await Task.WhenAny(prematureRetry.Task,Task.Delay(300,deadline.Token));
+                Assert.False(prematureRetry.Task.IsCompleted);
+                Assert.Equal(1,handler.Requested.Count(id=>id=="1"));
+            }
+            finally
+            {
+                viewport.Cancel();
+                releaseFirst.TrySetResult();
+                await Task.WhenAll(old,reopen).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+            }
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(()=>old);
+            await reopen;
+            Assert.Single(store.ReadSeasons(first));
+            Assert.Equal(2,handler.Requested.Count(id=>id=="1"));
+        }
+        finally { dir.Delete(true); }
+    }
+
+    [Fact]
     public async Task Capa_respeita_retry_persistente_e_selecao_explicita_pode_tentar_antes()
     {
         var dir = Directory.CreateTempSubdirectory();

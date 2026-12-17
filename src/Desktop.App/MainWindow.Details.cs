@@ -124,10 +124,19 @@ public partial class MainWindow
             {
                 return await LoadCardArtwork(store,card,mode,mode.AutomaticArtwork,cancel.Token,priority:ArtworkPriority.Selected).ConfigureAwait(false);
             },cancel.Token);
-            if (DetailCurrent(seq) && !cancel.IsCancellationRequested) { DetailCover.Source = cover; card.Artwork = cover; }
+            if (DetailCurrent(seq) && !cancel.IsCancellationRequested) TrySetAutomaticDetailCover(card,DetailCover,cover);
         }
         catch (Exception) { }
         finally { if (ReferenceEquals(_detailArtwork,cancel)) _detailArtwork = null; }
+    }
+
+    // A atualização manual tem precedência. O carregamento iniciado ao abrir
+    // a tela pode terminar depois, inclusive sem bitmap, na mesma sequência.
+    internal static void TrySetAutomaticDetailCover(VodCard card,Image image,System.Windows.Media.ImageSource? cover)
+    {
+        if (cover is null || card.Artwork is not null) return;
+        image.Source = cover;
+        card.Artwork = cover;
     }
 
     async Task EnrichDetail(ChannelStore store,ContentDetails local,int seq)

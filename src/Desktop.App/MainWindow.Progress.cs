@@ -58,7 +58,7 @@ public partial class MainWindow
         var position = player.Time;
         if (!player.IsSeekable || duration <= 0 || position < 0 || position > duration) return;
         var target = _session.Observe(position, duration, true);
-        if (target.HasValue) player.Time = target.Value;
+        if (target.HasValue) _engine.Seek(target.Value);
         Timeline.DataContext = new PlaybackProgress(position, duration);
         Timeline.Visibility = CompactPlayer ? Visibility.Collapsed : Visibility.Visible;
         if (!SeekBar.IsMouseCaptureWithin) SeekBar.Value = (double)position / duration;
@@ -104,15 +104,16 @@ public partial class MainWindow
         if (_session is null || !_engine.CanControl) return;
         var player = _engine.Player;
         if (!player.IsSeekable || PlaybackSeek.Target(SeekBar.Value,player.Length) is not long target) return;
-        _session.SeekRequested(target);
-        player.Time = target;
+        _session.SeekRequested(target, player.Time);
+        _engine.Seek(target);
     }
 
     void OnRestart(object sender, RoutedEventArgs e)
     {
         if (_session is null || !_engine.CanControl || !_engine.Player.IsSeekable) return;
-        _session.SeekRequested(0);
-        _engine.Player.Time = 0;
+        var player = _engine.Player;
+        _session.SeekRequested(0, player.Time);
+        _engine.Seek(0);
         Status.Text = "Voltando ao início do vídeo…";
     }
 }

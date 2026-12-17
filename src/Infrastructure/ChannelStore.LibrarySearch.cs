@@ -23,18 +23,37 @@ public partial class ChannelStore
         // consultar a rede. A página de detalhes identifica por título + grupo,
         // então não oferecemos homônimos indistinguíveis nesse mesmo grupo.
         var order = alphabetical ? "d.title COLLATE PTBR" : "d.normalized=$p0 DESC,d.normalized";
-        using var cmd = Cmd(db, $"""
-            SELECT d.title,d.grp,f.series_title IS NOT NULL
-            FROM deferred_series d
-            LEFT JOIN series_favorites f ON f.series_title=d.title AND f.grp=d.grp
-            WHERE d.done=0 AND instr(d.normalized,$p0)>0
-              AND ($p1='' OR d.grp=$p1)
-              AND ($p2=0 OR f.series_title IS NOT NULL)
-              AND EXISTS(SELECT 1 FROM catalog_source WHERE id=1)
+        order += ",d.title,d.grp";
+        var category = group.Length == 0 ? "" : " AND d.grp=$p1";
+        const string eligible = """
+            WHERE source.id=1 AND d.done=0 AND instr(d.normalized,$p0)>0
               AND NOT EXISTS(SELECT 1 FROM deferred_series other
                 WHERE other.title=d.title AND other.grp=d.grp AND other.series_id<>d.series_id)
-            ORDER BY {order},d.title,d.grp LIMIT 12
-            """, EpgGuide.NormalizeName(text), group, favorites);
+            """;
+        // Em Minha lista, partir das chaves salvas resolve cada título pelo
+        // índice, sem varrer todas as séries que ainda aguardam sincronização.
+        // Na busca geral, marcar como favorito apenas os títulos da página.
+        var sql = favorites
+            ? $"""
+              SELECT d.title,d.grp,1
+              FROM catalog_source source
+              CROSS JOIN series_favorites f
+              CROSS JOIN deferred_series d ON d.title=f.series_title AND d.grp=f.grp
+              {eligible}{category}
+              ORDER BY {order} LIMIT 12
+              """
+            : $"""
+              WITH page AS MATERIALIZED (
+                SELECT d.title,d.grp,d.normalized
+                FROM catalog_source source CROSS JOIN deferred_series d
+                {eligible}{category}
+                ORDER BY {order} LIMIT 12
+              )
+              SELECT d.title,d.grp,f.series_title IS NOT NULL
+              FROM page d LEFT JOIN series_favorites f ON f.series_title=d.title AND f.grp=d.grp
+              ORDER BY {order}
+              """;
+        using var cmd = Cmd(db, sql, EpgGuide.NormalizeName(text), group);
         using var reader = cmd.ExecuteReader();
         while (reader.Read())
         {

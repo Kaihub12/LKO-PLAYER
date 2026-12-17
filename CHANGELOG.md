@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.39.0 — Resposta do catálogo e confiabilidade
+
+- **Capas:** preserva a capa atualizada manualmente contra respostas automáticas atrasadas; consulta alternativas em disco antes da rede; desocupa a fila cancelando downloads sem leitores.
+- **Busca:** usa índice temporal do histórico; pagina episódios antes de projetar favoritos e progresso; limita a busca de séries pendentes antes de carregar a atividade.
+- **M3U:** aceita quebras de linha CR e CRLF mesmo entre blocos; analisa atributos sem criar objetos intermediários de expressão regular; limita a leitura ao orçamento de bytes e respeita o cancelamento.
+- **Xtream:** aceita mapas de episódios por temporada; elimina duplicatas sem juntar episódios incompatíveis; aguarda o encerramento da consulta anterior da mesma série antes de reabri-la.
+- **Reprodução:** ignora a posição antiga depois de um salto curto; acumula comandos rápidos de dez segundos; reconecta vídeos sob demanda com o relógio parado, sem mudar a política de TV ao vivo.
+- **Atualização:** mostra progresso em MiB e percentual quando o tamanho é conhecido; permite cancelar a inspeção dos arquivos; prioriza a verificação manual sem repetir a consulta automática.
+
 ## 0.38.0 — Catálogo e retomada mais confiáveis
 
 - Evita repetir trabalho do SQLite em buscas amplas pelos favoritos ou histórico.

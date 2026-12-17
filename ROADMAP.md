@@ -2,11 +2,17 @@
 
 Revisão de escopo aprovada pelo usuário em 15/12/2026. Substitui os requisitos de operação gerenciada da especificação Especificacao_Tecnica_IPTV_Windows.docx v1.0; o documento original permanece referência técnica histórica, não meta integral. O produto é um player Windows de uso próprio e local, sem fornecimento de conteúdo. A internet pode ser necessária para consumir fontes autorizadas, programação, imagens e atualização opcional; o aplicativo e o catálogo local não exigem cadastro ou servidor de ativação.
 
+## Validação da 0.39.0
+
+- Confirmar galeria WPF com capa em cache antes da rede e atualização manual resistente a respostas tardias.
+- Conferir histórico filtrado e episódios paginados, limites de importação M3U e consulta Xtream sob demanda.
+- Validar busca, retomada, instalação, cancelamento do atualizador e ZIP oficial na CI Windows. Manter o aceite em hardware modesto e com fonte autorizada separado.
+
 ## Validação da 0.38.0
 
 - Executar a galeria WPF sem rede de imagens: conferir a capa alternativa, a capa normal e o cartão legítimo sem imagem.
 - Medir catálogo sintético grande; testar busca em atividade, episódios Xtream planos, retomada após salto e uma nova tentativa de atualização.
-- Confirmar ZIP oficial depois dos testes Windows. A compatibilidade com catálogos autorizados reais e o uso prolongado em hardware modesto continuam como aceite separado.
+- CI Windows e ZIP oficial confirmados. A compatibilidade com catálogos autorizados reais e o uso prolongado em hardware modesto continuam como aceite separado.
 
 ## Validação da 0.37.0
 

@@ -106,4 +106,36 @@ public sealed class CatalogSearchTests : IDisposable
         Assert.True(second.Favorite);
         Assert.Empty(_store.Search("est", "TV", true, 12, recents: true));
     }
+
+    [Fact]
+    public void Indice_novo_no_historico_preserva_empates_paginacao_e_itens_removidos()
+    {
+        var path = Path.Combine(_directory.FullName, "search.db");
+        _store.RecordPlayed("a");
+        _store.RecordPlayed("b");
+        _store.RecordPlayed("removido");
+        _store.RecordPlayed("c");
+        _store.ToggleFavorite("a");
+        var progress = new PlaybackProgress(10_000, 60_000);
+        _store.SaveProgress("a", progress);
+        // Simula banco anterior sem índice temporal e reproduções no mesmo instante.
+        using (var db = new Microsoft.Data.Sqlite.SqliteConnection(
+            new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString()))
+        {
+            db.Open();
+            using var cmd = db.CreateCommand();
+            cmd.CommandText = "DROP INDEX IF EXISTS history_played_at; UPDATE history SET played_at=1";
+            cmd.ExecuteNonQuery();
+        }
+
+        var reopened = new ChannelStore(path, new Protector());
+        Assert.Equal("c", Assert.Single(reopened.Search("", "", false, 1, recents: true)).Key);
+        var page = reopened.Search("", "Filmes", false, 2, recents: true, kind: MediaKind.Movie);
+        Assert.Equal(new[] { "b", "a" }, page.Select(row => row.Key));
+        var second = Assert.Single(reopened.Search("", "Filmes", false, 1,
+            recents: true, kind: MediaKind.Movie, offset: 1));
+        Assert.Equal(page[1], second);
+        Assert.True(second.Favorite);
+        Assert.Equal(progress, second.Progress);
+    }
 }

@@ -72,6 +72,35 @@ public sealed class SeriesTests : IDisposable
         Assert.Equal(new[]{101,102},store.ReadEpisodes(title,1,100).Episodes.Select(e=>e.Episode));
     }
 
+
+    [Fact]
+    public void Episodios_mantem_empate_de_numero_entre_paginas_e_apenas_metadados_da_categoria()
+    {
+        var store = Library.Open(1);
+        store.Replace(Enumerable.Range(1, 100)
+            .Select(i => new Channel($"b{i}", $"Longa S01E{i:D3}", "Séries", ""))
+            .Concat([
+                new("other-group", "Longa S01E100", "Séries Dubladas", ""),
+                new("alternate", "Longa S01E100", "Séries", ""),
+                new("next", "Longa S01E101", "Séries", ""),
+                new("other-season", "Longa S02E100", "Séries", "")
+            ]));
+        store.ToggleFavorite("alternate");
+        var progress = new PlaybackProgress(15_000, 60_000);
+        store.SaveProgress("alternate", progress);
+
+        var title = Assert.Single(store.ReadSeries("Longa", "Séries").Titles);
+        var initial = store.ReadEpisodes(title, 1);
+        Assert.True(initial.HasMore);
+        Assert.Equal("b100", initial.Episodes[^1].Channel.Key);
+        var next = store.ReadEpisodes(title, 1, 100);
+        Assert.False(next.HasMore);
+        Assert.Equal(new[] { "alternate", "next" }, next.Episodes.Select(e => e.Channel.Key));
+        Assert.Equal(new[] { 100, 101 }, next.Episodes.Select(e => e.Episode));
+        Assert.True(next.Episodes[0].Channel.Favorite);
+        Assert.Equal(progress, next.Episodes[0].Channel.Progress);
+    }
+
     [Fact]
     public void Migra_v5_com_nomes_existentes_sem_ler_urls()
     {

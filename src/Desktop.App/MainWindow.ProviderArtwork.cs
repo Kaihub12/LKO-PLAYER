@@ -19,22 +19,30 @@ internal static class CatalogArtworkService
             ChannelStore.ArtworkIdentity(card.Series!);
         var address = card.Movie is { } row ? store.ArtworkFor(row) :
             card.Series is { } series ? store.ArtworkFor(series) : null;
-        var image = await PosterLoader.LoadAsync(address,token,identity,dimension,allowNetwork,priority:priority).ConfigureAwait(false);
+        // Para séries, usar a melhor miniatura local disponível antes de abrir
+        // conexão para a primária. Um servidor lento não deve ocultar a alternativa.
+        bool seriesCard = card.Series is not null;
+        var image = await PosterLoader.LoadAsync(address,token,identity,dimension,allowNetwork && !seriesCard,priority:priority).ConfigureAwait(false);
         if (image is not null) return image;
         if (card.Series is { } seriesTitle)
         {
             try
             {
-                if (!allowNetwork)
+                foreach (var candidate in store.ReadCachedSeriesArtworkAlternatives(seriesTitle,mode.AllowHttpArtwork))
                 {
-                    foreach (var candidate in store.ReadCachedSeriesArtworkAlternatives(seriesTitle,mode.AllowHttpArtwork))
-                    {
-                        if (candidate == address) continue;
-                        if (await PosterLoader.LoadAsync(candidate,token,identity,dimension,false,priority:priority).ConfigureAwait(false) is { } cached)
-                            return cached;
-                    }
-                    return null;
+                    if (candidate == address) continue;
+                    if (await PosterLoader.LoadAsync(candidate,token,identity,dimension,false,priority:priority).ConfigureAwait(false) is { } cached)
+                        return cached;
                 }
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
+            catch (Exception) { PosterLoader.RecordPipelineFailure(); }
+            if (!allowNetwork) return null;
+            try
+            {
+                if (address is not null &&
+                    await PosterLoader.LoadAsync(address,token,identity,dimension,true,priority:priority).ConfigureAwait(false) is { } primary)
+                    return primary;
                 // M3U legado: obter o índice de capas pelo ID da série, sem baixar episódios.
                 await store.RefreshSeriesArtworkIndexAsync(mode.AllowHttpArtwork,false,token).ConfigureAwait(false);
                 var indexed = store.ArtworkFor(seriesTitle);

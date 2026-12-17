@@ -38,9 +38,11 @@ public sealed class VideoSession(PlaybackProgress? saved, TimeProvider? timeProv
 {
     bool _restore = saved is not null;
     long? _seekTarget;
+    long _seekTolerance;
     readonly TimeProvider _clock = timeProvider ?? TimeProvider.System;
     (long Since, long First, long Last)? _missedSeek;
     public PlaybackProgress? Checkpoint { get; private set; } = saved;
+    public long? PendingSeekTarget => _seekTarget;
 
     public void Reconnect()
     {
@@ -49,10 +51,13 @@ public sealed class VideoSession(PlaybackProgress? saved, TimeProvider? timeProv
         _missedSeek = null;
     }
 
-    public void SeekRequested(long target)
+    public void SeekRequested(long target, long? previousPosition = null)
     {
         _restore = false;
         _seekTarget = target;
+        // A margem não pode incluir o quadro de origem de um salto curto.
+        _seekTolerance = previousPosition is long origin && origin >= 0
+            ? Math.Min(3000, Math.Abs(origin - target) / 2) : 3000;
         _missedSeek = null;
     }
 
@@ -66,12 +71,12 @@ public sealed class VideoSession(PlaybackProgress? saved, TimeProvider? timeProv
             if (point.DurationMs > 0 && Math.Abs(point.DurationMs - duration) <= 2000 &&
                 WorthSaving(point.PositionMs, duration))
             {
-                SeekRequested(point.PositionMs);
+                SeekRequested(point.PositionMs, position);
                 return point.PositionMs;
             }
         }
 
-        if (_seekTarget is long target && Math.Abs(position - target) > 3000)
+        if (_seekTarget is long target && Math.Abs(position - target) > _seekTolerance)
         {
             // Alguns demuxers ignoram o salto ou param num quadro-chave fora da margem.
             // Aceitar a posição real só se o vídeo avançou, não por tempo em pausa/buffer.

@@ -7,6 +7,7 @@ namespace Desktop.App;
 public partial class MainWindow
 {
     bool _updating;
+    readonly UpdateStartupCheck _startupUpdateCheck = new();
     CancellationTokenSource? _updateCancellation;
 
     void OnCancelUpdate(object sender, RoutedEventArgs e)
@@ -17,18 +18,20 @@ public partial class MainWindow
 
     bool CanUpdate => IsLoaded && !_saving && !IsWatching && _epgCancellation is null && IsActive && IsEnabled;
 
-    internal void CheckForUpdatesOnStartup()
+    internal async void CheckForUpdatesOnStartup()
     {
-        if (_performance.CheckForUpdates) UpdateFromGithub(automatic: true);
+        if (!_performance.CheckForUpdates || !await _startupUpdateCheck.WaitAsync()) return;
+        if (CanUpdate && _performance.CheckForUpdates) UpdateFromGithub(automatic: true);
     }
 
     async void UpdateFromGithub(bool automatic = false, PreparedUpdate? rollback = null)
     {
-        if (_updating || (!automatic && !CanUpdate))
+        if (_updating || !CanUpdate)
         {
             if (!automatic) Status.Text = _updating ? "Já existe uma verificação em andamento." : "Conclua a operação atual antes de atualizar.";
             return;
         }
+        if (!automatic) _startupUpdateCheck.Skip();
         _updating = true;
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(10));
         void Cancel(object? sender, EventArgs args) => timeout.Cancel();
@@ -37,8 +40,7 @@ public partial class MainWindow
         bool installing = false, activated = false;
         try
         {
-            if (automatic) await Task.Delay(4000, timeout.Token);
-            if (!CanUpdate || (automatic && !_performance.CheckForUpdates)) return;
+            if (automatic && !_performance.CheckForUpdates) return;
             GithubRelease? release = null;
             string question;
             if (rollback is null)
@@ -72,10 +74,14 @@ public partial class MainWindow
             UpdatePhase.Text = rollback is null ? "Conferindo a origem do ZIP no GitHub…" : "Verificando os arquivos da versão anterior…";
             CancelUpdate.IsEnabled = true;
             CancelUpdate.Focus();
-            var progress = new Progress<long>(bytes =>
+            var progress = new Progress<UpdateDownloadProgress>(download =>
             {
-                if (_updateCancellation == timeout && !timeout.IsCancellationRequested)
-                    UpdatePhase.Text = bytes > 0 ? $"Baixando o pacote oficial · {bytes / 1048576d:N1} MiB" : "Conferindo SHA-256 e extraindo os arquivos…";
+                if (_updateCancellation != timeout || timeout.IsCancellationRequested) return;
+                string received = $"{download.BytesReceived / 1048576d:N1} MiB";
+                UpdatePhase.Text = download.IsVerifying ? "Conferindo SHA-256 e extraindo os arquivos…"
+                    : download.TotalBytes is long total
+                    ? $"Baixando o pacote oficial · {Math.Floor(download.BytesReceived * 100d / total):N0}% · {received} de {total / 1048576d:N1} MiB"
+                    : $"Baixando o pacote oficial · {received}";
             });
             var update = rollback is null
                 ? await Task.Run(() => GithubUpdate.PrepareAsync(release!, timeout.Token, progress), timeout.Token)

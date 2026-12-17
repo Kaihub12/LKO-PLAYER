@@ -276,6 +276,7 @@ public static partial class XtreamApiSource
         string title,string group,string artwork,ContentMetadata metadata,CancellationToken ct)
     {
         List<Channel> rows = [];
+        var episodeIds = new Dictionary<string,(int Season,int Number,string Extension)>(StringComparer.Ordinal);
         using var details = await Document(http,access.Api("get_series_info",seriesId),DetailLimit,ct).ConfigureAwait(false);
         var root = details.RootElement;
         if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("episodes",out var seasons) ||
@@ -304,9 +305,19 @@ public static partial class XtreamApiSource
                 !int.TryParse(Field(episode,"episode_num"),NumberStyles.None,CultureInfo.InvariantCulture,out int number) ||
                 number is < 1 or > 9999)
                 throw new FormatException("Numeração de episódio inválida na resposta Xtream.");
+            var extension = Extension(episode);
+            var identity = (season,number,extension);
+            if (!episodeIds.TryAdd(id,identity))
+            {
+                if (episodeIds[id] != identity)
+                    throw new FormatException("Identificador de episódio associado a numerações ou formatos diferentes.");
+                // A mesma mídia pode ser repetida no catálogo. Preservar a
+                // primeira entrada; episódios com IDs diferentes são variantes.
+                continue;
+            }
             var episodeTitle = Text(episode,"title");
             var name = $"{title} S{season:D2}E{number:D2}" + (episodeTitle.Length == 0 ? "" : " · " + episodeTitle);
-            rows.Add(new Channel($"xtream|series|{id}",name,group,access.Media("series",id,Extension(episode)),
+            rows.Add(new Channel($"xtream|series|{id}",name,group,access.Media("series",id,extension),
                 "",MediaKind.Series,artwork,metadata));
         }
         return rows;
@@ -325,9 +336,17 @@ public static partial class XtreamApiSource
         {
             foreach (var property in seasons.EnumerateObject())
             {
-                if (property.Value.ValueKind != JsonValueKind.Array)
-                    throw new FormatException("Temporada inválida na resposta Xtream.");
-                foreach (var episode in property.Value.EnumerateArray()) yield return (property.Name,episode);
+                if (property.Value.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var episode in property.Value.EnumerateArray()) yield return (property.Name,episode);
+                }
+                else if (property.Value.ValueKind == JsonValueKind.Object)
+                {
+                    // Em exportações associativas, a chave interna é apenas de
+                    // indexação. A identidade e o episódio vêm do próprio registro.
+                    foreach (var episode in property.Value.EnumerateObject()) yield return (property.Name,episode.Value);
+                }
+                else throw new FormatException("Temporada inválida na resposta Xtream.");
             }
             yield break;
         }

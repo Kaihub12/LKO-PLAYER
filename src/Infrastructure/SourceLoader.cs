@@ -74,36 +74,55 @@ public static class SourceLoader
         [EnumeratorCancellation] CancellationToken ct, long? length = null,
         IProgress<ImportReadProgress>? progress = null)
     {
+        ct.ThrowIfCancellationRequested();
         var buffer = new byte[81920];
         using var line = new MemoryStream();
+        using var idle = CancellationTokenSource.CreateLinkedTokenSource(ct);
         long total = 0;
-        bool first = true;
+        bool first = true, skipLf = false;
         long lastReport = Environment.TickCount64;
         progress?.Report(new(0, length));
         while (true)
         {
+            ct.ThrowIfCancellationRequested();
+            // Um byte extra basta para distinguir uma fonte no limite de uma fonte maior.
+            int requestBytes = (int)Math.Min(buffer.Length, limit - total + 1);
             int read;
-            using (var idle = CancellationTokenSource.CreateLinkedTokenSource(ct))
+            idle.CancelAfter(TimeSpan.FromMinutes(2));
+            try
             {
-                idle.CancelAfter(TimeSpan.FromMinutes(2));
-                read = await input.ReadAsync(buffer.AsMemory(), idle.Token).ConfigureAwait(false);
+                read = await input.ReadAsync(buffer.AsMemory(0, requestBytes), idle.Token).ConfigureAwait(false);
             }
+            finally
+            {
+                idle.CancelAfter(Timeout.InfiniteTimeSpan);
+            }
+            // O cronômetro cobre só a leitura; nunca o processamento ou a gravação pelo consumidor.
+            idle.Token.ThrowIfCancellationRequested();
             if (read == 0) break;
             total += read;
             if (total > limit) throw TooLarge();
-            for (int pos = 0; pos < read;)
+            int pos = skipLf && buffer[0] == (byte)'\n' ? 1 : 0;
+            skipLf = false;
+            while (pos < read)
             {
                 ct.ThrowIfCancellationRequested();
-                int newline = Array.IndexOf(buffer, (byte)10, pos, read - pos);
-                int end = newline < 0 ? read : newline;
+                int delimiter = buffer.AsSpan(pos, read - pos).IndexOfAny((byte)'\r', (byte)'\n');
+                int end = delimiter < 0 ? read : pos + delimiter;
                 if (line.Length + end - pos > MaxLineBytes)
                     throw new FormatException("Uma linha da lista excede 1 MiB.");
                 int start = pos, count = end - pos;
-                pos = newline < 0 ? read : end + 1;
-                if (newline < 0)
+                pos = end;
+                if (delimiter < 0)
                 {
                     line.Write(buffer, start, count);
                     continue;
+                }
+                pos++;
+                if (buffer[end] == (byte)'\r')
+                {
+                    if (pos == read) skipLf = true;
+                    else if (buffer[pos] == (byte)'\n') pos++;
                 }
                 if (line.Length == 0)
                 {
@@ -126,6 +145,7 @@ public static class SourceLoader
         }
         ct.ThrowIfCancellationRequested();
         if (line.Length > 0) yield return Decode(line.GetBuffer(), 0, (int)line.Length, first);
+        ct.ThrowIfCancellationRequested();
         progress?.Report(new(total, length));
     }
 
