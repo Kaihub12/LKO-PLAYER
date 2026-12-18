@@ -9,11 +9,11 @@
 Player pessoal para Windows · TV ao vivo · Filmes · Séries
 
 [![Windows](https://img.shields.io/badge/Windows-x64-7854CF?style=flat-square)](#requisitos)
-[![Código-fonte](https://img.shields.io/badge/MAIN-0.41.0-6D28D9?style=flat-square)](#versão-de-desenvolvimento)
+[![Código-fonte](https://img.shields.io/badge/MAIN-0.42.0-6D28D9?style=flat-square)](#versão-de-desenvolvimento)
 [![Pacote Windows](https://img.shields.io/badge/Windows%20ZIP-0.41.0-512BD4?style=flat-square)](#baixar-para-windows)
 
 [![Baixar aplicativo Windows 0.41.0](https://img.shields.io/badge/BAIXAR_APLICATIVO-0.41.0_Windows_x64-8B5CF6?style=for-the-badge)][zip-windows]
-[![Baixar código 0.41.0](https://img.shields.io/badge/BAIXAR_C%C3%93DIGO-0.41.0_main-4C1D95?style=for-the-badge)][zip-source]
+[![Baixar código 0.42.0](https://img.shields.io/badge/BAIXAR_C%C3%93DIGO-0.42.0_main-4C1D95?style=for-the-badge)][zip-source]
 
 [Releases](https://github.com/Kaihub12/LKO-PLAYER/releases) · [Instalação](#baixar-para-windows) · [Recursos](#recursos) · [Novidades](#novidades-da-0410) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)
 
@@ -26,11 +26,15 @@ Player pessoal para Windows · TV ao vivo · Filmes · Séries
 | Pacote | Versão | Conteúdo |
 |---|---|---|
 | [Aplicativo Windows x64][zip-windows] | **0.41.0** | Executável, runtime, LibVLC, instalador e manifesto. Pré-release oficial. |
-| [Código-fonte da main][zip-source] | **0.41.0** | Requer SDK .NET 10. Consulte a [CI Windows](https://github.com/Kaihub12/LKO-PLAYER/actions/workflows/build.yml). |
+| [Código-fonte da main][zip-source] | **0.42.0** | Requer SDK .NET 10. Consulte a [CI Windows](https://github.com/Kaihub12/LKO-PLAYER/actions/workflows/build.yml). |
 
 [zip-source]: https://github.com/Kaihub12/LKO-PLAYER/archive/refs/heads/main.zip
 
 > O ZIP de código-fonte não é o instalador. O binário oficial só muda após a validação no GitHub Actions. O atualizador do aplicativo continua usando as releases oficiais com verificação de integridade.
+
+## Em validação na main: 0.42.0
+
+Navegação com os destinos principais em destaque e uma aba Séries que mantém a página já carregada em caso de erro. Listas com episódios sem numeração reconhecível podem exibi-los como avulsos. O link do ZIP oficial continua apontando para a versão publicada e conferida.
 
 ## Novidades da 0.41.0
 
@@ -86,7 +90,7 @@ Reparo de séries com consulta direta a `get_series`, diagnóstico das associaç
 
 ## Versão de desenvolvimento
 
-Para usar o [ZIP da main][zip-source] (0.41.0), extraia tudo em uma pasta no Windows e abra `Abrir.cmd`. É necessário o SDK .NET 10; o script orienta a instalação quando necessário. Para apenas instalar e usar, prefira o pacote Windows publicado.
+Para usar o [ZIP da main][zip-source] (0.42.0), extraia tudo em uma pasta no Windows e abra `Abrir.cmd`. É necessário o SDK .NET 10; o script orienta a instalação quando necessário. Para apenas instalar e usar, prefira o pacote Windows publicado.
 
 ## Conheça o LKO PLAYER
 

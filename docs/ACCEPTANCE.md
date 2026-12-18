@@ -34,6 +34,13 @@ A [CI da 0.40.0](https://github.com/Kaihub12/LKO-PLAYER/actions/runs/50147648017
 | Diagnóstico localizado | Simular ausência de metadados, erro da fonte, falha de imagem, guia sem correspondência e erro de reprodução. Cada estado indica a ação pertinente e mantém biblioteca e atividade; logs de suporte sem URL de mídia, usuário, senha ou tokens. |
 | Desempenho e aceite real | Antes/depois com mesma versão de fixture, máquina, perfil de cache e catálogo; registrar p50/p95 da busca/detalhe, latência até retorno e pico de RAM. Em Windows modesto com fonte autorizada, registrar o que abriu e o estágio do que falhou, separadamente dos dados sintéticos. |
 
+## Aba Séries e navegação (0.42.0)
+
+- Abrir Séries com catálogo local já preenchido, inclusive sem conexão; capas não devem bloquear a seleção de títulos.
+- Com a mesma consulta visível, provocar uma falha transitória, verificar que os títulos já exibidos não somem e repetir a consulta sem reimportar. Testar também primeira consulta, busca sem resultados e troca de lista enquanto uma consulta anterior está pendente.
+- Navegar por Início, TV, Filmes e Séries em janela estreita e pelo teclado. Conferir que busca, categorias, favoritos, manutenção, temporadas e episódios continuam acessíveis.
+- Conferir a jornada no Windows e em uma biblioteca autorizada real separadamente. Testes com catálogos sintéticos não identificam por si só a causa no provedor.
+
 ## Protocolo manual pendente
 Usar somente fonte própria/autorizada, sem publicar URL, usuário ou senha. Anotar versão e commit do manifesto, Windows, CPU, GPU, RAM, resolução, escala e perfil de desempenho. Conferir hash do ZIP antes da instalação. Fazer backup antes de atualizar.
 1. Importar fonte local e fonte autorizada, cancelar atualização no meio e comprovar catálogo anterior.

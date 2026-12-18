@@ -6,6 +6,8 @@ Revisão de escopo aprovada pelo usuário em 15/12/2026. Substitui os requisitos
 
 Prioridade: sair da lista de pequenos ajustes e fechar jornadas que o usuário consegue verificar no Windows. Esta sequência organiza as próximas entregas; não atribui números de versão nem remove os requisitos P0. Veja [evidências, referências e limites da comparação](docs/COMPARATIVO-PLAYERS.md) e a [matriz de aceite](docs/ACCEPTANCE.md). A manutenção existente pode avançar em paralelo, sem contar como fechamento destes marcos.
 
+A 0.42.0 prioriza a abertura da aba Séries e a hierarquia da navegação. A confirmação com listas autorizadas e Windows real continua pendente; diagnóstico de abertura de um episódio específico é um caso separado.
+
 | Ordem | Entrega | Resultado verificável |
 |---|---|---|
 | 1 · P0 | Séries Xtream que abrem mesmo com itens incompletos | Uma resposta com episódio válido e outro sem extensão mantém o válido acessível; o incompleto recebe estado claro, sem inventar extensão. Resposta parcial não apaga episódios bons do cache nem cruza fontes ou IDs de série. |

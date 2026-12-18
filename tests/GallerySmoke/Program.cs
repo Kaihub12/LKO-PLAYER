@@ -39,6 +39,7 @@ static partial class Program
                 var library = new CatalogLibrary(folder.FullName,new Dpapi());
                 var store = library.Open(1);
                 library.Open(2);
+                SeedLooseGallery(library.Open(4));
                 async IAsyncEnumerable<Channel> Items()
                 {
                     await Task.Yield();
@@ -158,7 +159,9 @@ static partial class Program
                 if (gallery.IsVisible || query.Text.Length != 0)
                     throw new InvalidOperationException("Consulta anterior reabriu a galeria.");
                 Console.WriteLine("Galeria WPF preenchida: filmes, séries, paginação, tamanhos lógicos 720/910/1366 e retorno ao início aprovados.");
+                await CheckSeriesGalleryRecovery(window, folder.FullName);
                 await CheckGalleryReturn(window);
+                await CheckNavigationChrome(window);
                 await CheckMiniPlayer(window);
                 await CheckCacheOnlySeries(window,fixtureTraffic);
                 await CheckSeriesResume(window,library.Open(2));

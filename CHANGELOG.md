@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.42.0 — Navegação e recuperação da galeria
+
+- Mantém Início, TV ao vivo, Filmes e Séries na navegação principal. Listas e ferramentas secundárias ficam separadas; busca e seções continuam acessíveis na janela estreita.
+- A aba Séries exibe episódios avulsos quando a lista ou categoria só tem episódios sem numeração reconhecível. Não inventa temporadas nem substitui os resultados de uma busca ou os favoritos por itens de outra seleção.
+- Preserva os títulos já exibidos na mesma seleção se a consulta à biblioteca falhar. Separa carregamento, seleção vazia e erro, com **Tentar de novo** sem reimportar.
+- Simplifica as ações da galeria e a seleção de temporada/episódio nos detalhes. Adiciona testes de navegação e recuperação pela janela WPF.
+
 ## 0.41.0 — Séries, navegação e guia
 
 - Nos detalhes de séries Xtream, exibe episódios válidos mesmo se outros vierem incompletos. Mantém biblioteca e progresso; não supõe a extensão da mídia nem mistura identidades. A importação integral continua transacional.

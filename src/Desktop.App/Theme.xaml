@@ -76,6 +76,47 @@
     <Setter Property="Foreground" Value="{StaticResource ThemeAccent}"/>
   </Style>
 
+  <LinearGradientBrush x:Key="DetailSurface" StartPoint="0,0" EndPoint="1,1">
+    <GradientStop Color="#24202E" Offset="0"/><GradientStop Color="#15131B" Offset="0.72"/>
+  </LinearGradientBrush>
+  <Style x:Key="ShellSection" TargetType="TextBlock">
+    <Setter Property="FontSize" Value="11"/><Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="Foreground" Value="{StaticResource ThemeHighlight}"/><Setter Property="Margin" Value="4,8,0,2"/>
+  </Style>
+  <Style x:Key="DisclosureToggle" TargetType="ToggleButton">
+    <Setter Property="Foreground" Value="{StaticResource ThemeInk}"/><Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderBrush" Value="{StaticResource ThemeLine}"/><Setter Property="MinHeight" Value="34"/>
+    <Setter Property="Padding" Value="10,3"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ToggleButton">
+      <Border x:Name="Chrome" Background="{TemplateBinding Background}" BorderThickness="1" BorderBrush="{TemplateBinding BorderBrush}"
+              Padding="{TemplateBinding Padding}" CornerRadius="7">
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+          <ContentPresenter VerticalAlignment="Center"/>
+          <Path x:Name="Arrow" Data="M1,2 L5,6 9,2" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.5"
+                Margin="8,0,0,0" VerticalAlignment="Center"/>
+        </StackPanel>
+      </Border>
+      <ControlTemplate.Triggers>
+        <Trigger Property="IsChecked" Value="True"><Setter TargetName="Chrome" Property="Background" Value="{StaticResource ThemeRaised}"/><Setter TargetName="Arrow" Property="Data" Value="M1,6 L5,2 9,6"/></Trigger>
+        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Chrome" Property="BorderBrush" Value="{StaticResource ThemeMuted}"/></Trigger>
+        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Chrome" Property="BorderBrush" Value="{StaticResource ThemeHighlight}"/></Trigger>
+      </ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style x:Key="EpisodeItem" TargetType="ListBoxItem">
+    <Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="Foreground" Value="{StaticResource ThemeInk}"/>
+    <Setter Property="Padding" Value="6,3"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
+      <Border x:Name="Episode" Margin="2,1" Background="Transparent" BorderThickness="2,1,1,1" BorderBrush="Transparent"
+              CornerRadius="4" Padding="{TemplateBinding Padding}"><ContentPresenter/></Border>
+      <ControlTemplate.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Episode" Property="Background" Value="{StaticResource ThemeField}"/></Trigger>
+        <Trigger Property="IsSelected" Value="True"><Setter TargetName="Episode" Property="Background" Value="{StaticResource ThemeRaised}"/><Setter TargetName="Episode" Property="BorderBrush" Value="{StaticResource ThemeAccent}"/></Trigger>
+        <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="Episode" Property="BorderBrush" Value="{StaticResource ThemeHighlight}"/></Trigger>
+      </ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value></Setter>
+  </Style>
+
   <Style x:Key="CinemaNav" TargetType="Button" BasedOn="{StaticResource Ghost}">
     <Setter Property="Height" Value="36"/>
     <Setter Property="Padding" Value="12,4"/>

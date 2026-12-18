@@ -9,6 +9,7 @@ public sealed record SeriesTitle(string Title, string Group, int Episodes, int S
         (Group.Length == 0 ? "" : $" · {Group}");
 }
 public sealed record SeriesPage(IReadOnlyList<SeriesTitle> Titles, bool HasMore, long Ungrouped);
+public sealed record SeriesGalleryPage(SeriesPage Grouped, IReadOnlyList<ChannelRow> LooseEpisodes, bool HasMore);
 public sealed record EpisodeRow(ChannelRow Channel, int Season, int Episode)
 {
     public string Label => $"E{Episode:D2} · {Channel.Label}" +
@@ -71,7 +72,51 @@ public partial class ChannelStore
         token.ThrowIfCancellationRequested();
         using var db = Open();
         using var cancellation = SearchCancellation.Attach(db, token);
-        try { return ReadSeriesPage(db, text, group, offset, favorites, token); }
+        try
+        {
+            using var tx = db.BeginTransaction(deferred: true);
+            return ReadSeriesPage(db, text, group, offset, favorites, token);
+        }
+        catch (SqliteException ex) when (token.IsCancellationRequested && ex.SqliteErrorCode == 9)
+        { throw new OperationCanceledException(null, ex, token); }
+    }
+
+    // Uma lista pode conter episódios utilizáveis sem números de temporada reconhecíveis.
+    // Só mudar a apresentação se a seção inteira (ou categoria) não tiver série agrupável;
+    // não preencher buscas sem resultado, favoritos ou páginas além do fim com itens estranhos.
+    public SeriesGalleryPage ReadSeriesGallery(string text, string group, int offset = 0, bool favorites = false,
+        bool alphabetical = false, CancellationToken token = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(offset);
+        token.ThrowIfCancellationRequested();
+        using var db = Open();
+        using var cancellation = SearchCancellation.Attach(db, token);
+        try
+        {
+            using var tx = db.BeginTransaction(deferred: true);
+            var grouped = ReadSeriesPage(db, text, group, offset, favorites, token);
+            if (favorites || !string.IsNullOrWhiteSpace(text) || grouped.Titles.Count > 0 || grouped.Ungrouped == 0)
+                return new(grouped, [], grouped.HasMore);
+
+            if (offset > 0)
+            {
+                string category = group.Length == 0 ? "" : " AND c.grp=$p0";
+                string basicCategory = group.Length == 0 ? "" : " WHERE d.grp=$p0";
+                using var exists = Cmd(db, "SELECT EXISTS(SELECT 1 FROM deferred_series d" + basicCategory +
+                    ") OR EXISTS(SELECT 1 FROM series_episodes s JOIN channels c ON c.id=s.channel_id WHERE 1=1" + category + ")", group);
+                if (Convert.ToInt64(exists.ExecuteScalar()) != 0) return new(grouped, [], false);
+            }
+            var sql = ChannelSelect + "\nWHERE c.media_kind=$p0 AND NOT EXISTS(SELECT 1 FROM series_episodes s WHERE s.channel_id=c.id)" +
+                (group.Length == 0 ? "" : " AND c.grp=$p1") +
+                (alphabetical ? " ORDER BY c.name COLLATE NOCASE,c.id" : " ORDER BY c.id") + " LIMIT $p2 OFFSET $p3";
+            using var cmd = Cmd(db, sql, (int)MediaKind.Series, group, SeriesPageSize + 1, offset);
+            using var reader = cmd.ExecuteReader();
+            List<ChannelRow> rows = [];
+            while (reader.Read()) { token.ThrowIfCancellationRequested(); rows.Add(ReadRow(reader)); }
+            bool more = rows.Count > SeriesPageSize;
+            if (more) rows.RemoveAt(SeriesPageSize);
+            return new(grouped, rows.AsReadOnly(), more);
+        }
         catch (SqliteException ex) when (token.IsCancellationRequested && ex.SqliteErrorCode == 9)
         { throw new OperationCanceledException(null, ex, token); }
     }
@@ -79,7 +124,6 @@ public partial class ChannelStore
     static SeriesPage ReadSeriesPage(SqliteConnection db, string text, string group, int offset,
         bool favorites, CancellationToken token)
     {
-        using var tx = db.BeginTransaction(deferred: true);
         var normalized = EpgGuide.NormalizeName(text);
         long ungrouped = 0;
         if (!favorites)

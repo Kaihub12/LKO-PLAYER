@@ -14,8 +14,28 @@ public partial class MainWindow
     bool _posterRebuildQueued;
     List<VodCard>? _galleryCards;
 
+    sealed record GalleryView(int Generation, bool Movies, string Text, string Group, int Offset, bool Favorites,
+        bool Recent, bool Alphabetical)
+    {
+        public bool DefaultSeriesPage => !Movies && Text.Length == 0 && Group.Length == 0 && Offset == 0 && !Favorites && !Recent;
+    }
+    GalleryView? _mountedGallery;
+    // Uma única página, apenas metadados. A geração muda ao importar, restaurar ou trocar de lista.
+    // Não reter bitmaps nem guardar conteúdo de uma pesquisa para outra.
+    (GalleryView View, SeriesGalleryPage Page)? _lastSeriesPage;
+
+    void OnRetryGallery(object sender, RoutedEventArgs e)
+    {
+        if (!_saving && !IsWatching && SeriesGallery.IsVisible && GalleryRetry.IsVisible) Refresh();
+    }
+
+    static List<VodCard> CardsFor(SeriesGalleryPage page) => page.LooseEpisodes.Count > 0
+        ? page.LooseEpisodes.Select(row => new VodCard(row)).ToList()
+        : page.Grouped.Titles.Select(title => new VodCard(title)).ToList();
+
     void ClearPosterGallery()
     {
+        _mountedGallery = null;
         _galleryCards = null;
         SeriesCards.ItemsSource = null;
     }
@@ -80,19 +100,34 @@ public partial class MainWindow
     async Task LoadGallery(ChannelStore store, string text, string group, int seq, bool movies, bool fav, bool recent, bool alphabetical, CancellationToken token)
     {
         int offset = _galleryOffset;
-        _galleryMore = false;
+        var view = new GalleryView(_groupsGeneration, movies, text, group, offset, fav, recent, alphabetical);
+        bool Current() => seq == _seq && ReferenceEquals(store, _store) && view.Generation == _groupsGeneration;
+        if (_mountedGallery != view)
+        {
+            ClearPosterGallery();
+            if (_lastSeriesPage is { } last && last.View == view)
+            {
+                SetPosterGallery(CardsFor(last.Page));
+                _mountedGallery = view;
+                _galleryMore = last.Page.HasMore;
+            }
+            else _galleryMore = false;
+        }
+        bool retained = _galleryCards is { Count: > 0 };
         SeriesPrev.IsEnabled = SeriesNext.IsEnabled = false;
-        ClearPosterGallery();
         LoadArtwork.IsEnabled = false;
         LoadArtwork.Content = "Carregar capas";
-        SeriesHint.Text = movies ? "Carregando filmes…" : "Carregando séries…";
+        GalleryRetry.Visibility = Visibility.Collapsed;
+        GalleryLoading.Visibility = Visibility.Visible;
+        SeriesHint.Text = retained ? "Atualizando a página. Os títulos já carregados continuam disponíveis." : "Consultando a biblioteca local…";
         Results.Text = movies ? "Biblioteca de filmes" : "Biblioteca de séries";
-        SeriesPageLabel.Text = "";
+        SeriesPageLabel.Text = retained ? $"Página {offset / ChannelStore.SeriesPageSize + 1:N0}" : "";
         try
         {
             List<VodCard> cards;
             long ungrouped = 0;
-            bool more;
+            bool loose = false, more;
+            SeriesGalleryPage? seriesPage = null;
             if (movies)
             {
                 var rows = await Task.Run(() => store.Search(text, group, fav, ChannelStore.SeriesPageSize + 1,
@@ -103,34 +138,54 @@ public partial class MainWindow
             }
             else
             {
-                var result = await Task.Run(() => store.ReadSeries(text, group, offset, favorites: fav, token: token), token);
-                cards = result.Titles.Select(title => new VodCard(title)).ToList();
-                more = result.HasMore;
-                ungrouped = result.Ungrouped;
+                seriesPage = await Task.Run(() => store.ReadSeriesGallery(text, group, offset, fav, alphabetical, token), token);
+                cards = CardsFor(seriesPage);
+                more = seriesPage.HasMore;
+                loose = seriesPage.LooseEpisodes.Count > 0;
+                ungrouped = seriesPage.Grouped.Ungrouped;
             }
-            if (seq != _seq || !ReferenceEquals(store, _store)) return;
-            SetPosterGallery(cards);
+            if (!Current()) return;
+            if (view.DefaultSeriesPage && seriesPage is not null) _lastSeriesPage = (view, seriesPage);
+            // Manter os mesmos contêineres, foco e bitmaps se o resultado ainda é idêntico.
+            if (_mountedGallery != view || _galleryCards is not { } old || old.Count != cards.Count ||
+                !old.Zip(cards).All(pair => pair.First.Series == pair.Second.Series &&
+                    pair.First.Movie == pair.Second.Movie && pair.First.IsFavorite == pair.Second.IsFavorite))
+                SetPosterGallery(cards);
+            else SchedulePosterScan();
+            _mountedGallery = view;
             _galleryMore = more;
             LoadArtwork.IsEnabled = cards.Count > 0;
-            SeriesPageLabel.Text = $"Página {offset / ChannelStore.SeriesPageSize + 1:N0}";
-            string kind = movies ? "Filmes" : "Séries";
-            Results.Text = cards.Count == 0 ? "Nenhum conteúdo encontrado" :
-                $"{kind} {offset + 1:N0}–{offset + cards.Count:N0}";
-            SeriesHint.Text = (cards.Count == 0 ? "Tente outra busca ou consulte episódios avulsos." :
-                movies ? "Escolha um filme para assistir." : fav ? "Suas séries favoritas. Use episódios avulsos para favoritos individuais." : "Escolha uma série para acessar suas temporadas.") +
-                (ungrouped > 0 ? $" {ungrouped:N0} itens sem numeração reconhecida estão disponíveis em Ver episódios avulsos." : "");
-            // Capas automáticas são consultadas pelos contêineres realizados da galeria.
-            // O botão manual continua permitindo consultar a página inteira.
+            SeriesPageLabel.Text = cards.Count == 0 && offset == 0 ? "" : $"Página {offset / ChannelStore.SeriesPageSize + 1:N0}";
+            string kind = movies ? "Filmes" : loose ? "Episódios" : "Séries";
+            Results.Text = cards.Count > 0 ? $"{kind} {offset + 1:N0}–{offset + cards.Count:N0}" :
+                fav ? "Nenhum favorito nesta seleção" : text.Length > 0 || group.Length > 0 ? "Nenhum resultado" :
+                movies ? "Nenhum filme nesta lista" : "Nenhuma série nesta lista";
+            SeriesHint.Text = loose ? "A lista não informa a numeração. Escolha um episódio para ver os detalhes e assistir." :
+                cards.Count == 0
+                    ? fav ? "Os títulos marcados com a estrela aparecem aqui." :
+                      text.Length > 0 || group.Length > 0 ? "Tente outra busca ou limpe os filtros." :
+                      "Confira a lista ativa ou atualize esta seção pelo menu da lista."
+                    : movies ? "Escolha um filme para assistir." : "Escolha uma série para acessar suas temporadas.";
+            if (!movies && !loose && ungrouped > 0)
+                SeriesHint.Text += $" {ungrouped:N0} sem numeração em Ver episódios avulsos.";
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
-        catch (Exception)
+        catch (Exception ex)
         {
-            if (seq == _seq) SeriesHint.Text = "Não foi possível carregar os conteúdos.";
+            if (!Current()) return;
+            string reason = ex is Microsoft.Data.Sqlite.SqliteException { SqliteErrorCode: 5 or 6 }
+                ? "A biblioteca local está ocupada." : "Não foi possível ler a biblioteca local.";
+            Results.Text = retained ? "Exibindo a última página carregada" : "Biblioteca indisponível";
+            SeriesHint.Text = reason + (retained ? " Os títulos desta página foram mantidos." : " Sua lista não foi apagada.");
+            GalleryRetry.Visibility = Visibility.Visible;
+            LoadArtwork.IsEnabled = retained;
+            if (retained) SchedulePosterScan();
         }
         finally
         {
-            if (seq == _seq)
+            if (Current())
             {
+                GalleryLoading.Visibility = Visibility.Collapsed;
                 SeriesPrev.IsEnabled = offset > 0;
                 SeriesNext.IsEnabled = _galleryMore;
             }
@@ -173,7 +228,7 @@ public partial class MainWindow
     void OnOpenSeries(object sender, RoutedEventArgs e)
     {
         if (IsWatching || _saving || sender is not Button { DataContext: VodCard card }) return;
-        if (card.Series is not null || card.Movie?.Kind == MediaKind.Movie) { OpenDetailsPage(card, sender as Button); return; }
+        if (card.Series is not null || card.Movie?.Kind is MediaKind.Movie or MediaKind.Series) { OpenDetailsPage(card, sender as Button); return; }
         if (card.Movie is { } row) { Play(row); Refresh(); }
     }
 
