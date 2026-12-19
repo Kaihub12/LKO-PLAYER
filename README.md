@@ -15,7 +15,7 @@ Player pessoal para Windows · TV ao vivo · Filmes · Séries
 [![Baixar aplicativo Windows 0.42.0](https://img.shields.io/badge/BAIXAR_APLICATIVO-0.42.0_Windows_x64-8B5CF6?style=for-the-badge)][zip-windows]
 [![Baixar código 0.42.0](https://img.shields.io/badge/BAIXAR_C%C3%93DIGO-0.42.0_main-4C1D95?style=for-the-badge)][zip-source]
 
-[Releases](https://github.com/Kaihub12/LKO-PLAYER/releases) · [Instalação](#baixar-para-windows) · [Recursos](#recursos) · [Novidades](#novidades-da-0410) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)
+[Releases](https://github.com/Kaihub12/LKO-PLAYER/releases) · [Instalação](#baixar-para-windows) · [Recursos](#recursos) · [Novidades](#novidades-da-0420) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)
 
 </div>
 
@@ -32,9 +32,9 @@ Player pessoal para Windows · TV ao vivo · Filmes · Séries
 
 > O ZIP de código-fonte não é o instalador. O binário oficial só muda após a validação no GitHub Actions. O atualizador do aplicativo continua usando as releases oficiais com verificação de integridade.
 
-## Em validação na main: 0.42.0
+## Novidades da 0.42.0
 
-Navegação com os destinos principais em destaque e uma aba Séries que mantém a página já carregada em caso de erro. Listas com episódios sem numeração reconhecível podem exibi-los como avulsos. O link do ZIP oficial continua apontando para a versão publicada e conferida.
+Navegação com os destinos principais em destaque e uma aba Séries que mantém a página já carregada em caso de erro. Listas com episódios sem numeração reconhecível podem exibi-los como avulsos. O ZIP acima passou pela [CI Windows](https://github.com/Kaihub12/LKO-PLAYER/actions/runs/50415424586) e teve a [publicação verificada](https://github.com/Kaihub12/LKO-PLAYER/actions/runs/50416269426).
 
 ## Novidades da 0.41.0
 
